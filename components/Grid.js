@@ -3,29 +3,35 @@ import { StyleSheet, View, Text } from 'react-native';
 
 const Slot = ({ shapes, isCenter }) => {
   if (isCenter) return <View style={[styles.slot, styles.centerSlot]} />;
-  
+
+  // יצירת מערך קבוע של 4 מיקומים פנימיים (הצלב)
+  const innerPositions = [1, 2, 3, 4];
+
   return (
     <View style={styles.slot}>
-      {/* קווי עזר (צלב) בתוך המשבצת */}
-      <View style={styles.dividerH} />
-      <View style={styles.dividerV} />
-      
-      {/* רינדור הצורות לפי ה-index2 שלהן */}
-      {shapes.sort((a, b) => b.size - a.size).map((shape, i) => (
-        <View key={i} style={[
-          styles.shape, 
-          { 
-            backgroundColor: shape.color, 
-            width: `${shape.size * 22}%`, 
-            height: `${shape.size * 22}%`,
-            zIndex: shape.index2 // מבטיח שאינדקס 1 יהיה מעל 4
-          }
-        ]} />
-      ))}
+      {innerPositions.map((posIndex) => {
+        // מחפש אם יש צורה שה-index2 שלה מתאים למיקום הזה בריבוע
+        const shapeInPos = shapes.find(s => s.index2 === posIndex);
+        
+        return (
+          <View key={posIndex} style={styles.innerQuadrant}>
+            {shapeInPos && (
+              <View style={[
+                styles.shape, 
+                { 
+                  backgroundColor: shapeInPos.color, 
+                  // הגודל מחושב יחסית לרבע שבו הוא נמצא
+                  width: `${shapeInPos.size * 20 + 15}%`, 
+                  height: `${shapeInPos.size * 20 + 15}%` 
+                }
+              ]} />
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 };
-
 export const Grid = ({ locationNumber, allData }) => {
   // סינון הנתונים השייכים ללוח הספציפי הזה
   const boardData = allData.filter(item => item.location === locationNumber);
@@ -54,7 +60,23 @@ const styles = StyleSheet.create({
   boardTitle: { fontWeight: 'bold', marginBottom: 5 },
   grid: { width: 160, height: 160, flexDirection: 'row', flexWrap: 'wrap', borderWidth: 2, borderColor: '#C4A484' },
   targetBoard: { borderColor: '#8b4513', borderWidth: 3 }, // לוח 4 מודגש יותר
-  slot: { width: '33.33%', height: '33.33%', borderWidth: 0.5, borderColor: '#ccc', backgroundColor: 'white', justifyContent: 'center', alignItems: 'center' },
+ slot: { 
+    width: '33.33%', 
+    height: '33.33%', 
+    borderWidth: 0.5, 
+    borderColor: '#ccc', 
+    backgroundColor: 'white',
+    flexDirection: 'row', // מאפשר סידור לרוחב
+    flexWrap: 'wrap',    // גורם לחלקים 3 ו-4 לרדת שורה
+  },
+  innerQuadrant: { 
+    width: '50%',         // חצי מרוחב המשבצת
+    height: '50%',        // חצי מגובה המשבצת
+    justifyContent: 'center', 
+    alignItems: 'center',
+    borderWidth: 0.2,     // יוצר את קווי ה"צלב" העדינים שביקשת
+    borderColor: '#e0e0e0'
+  },
   centerSlot: { backgroundColor: '#A0522D' },
   shape: { position: 'absolute', borderRadius: 2 },
   dividerH: { position: 'absolute', width: '100%', height: 1, backgroundColor: '#f0f0f0' },

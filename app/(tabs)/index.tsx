@@ -1,5 +1,6 @@
 import { StyleSheet, View, Text, ScrollView, SafeAreaView } from 'react-native';
 import { Grid } from '../../components/Grid';
+import Arrow  from '../../components/Arrow';
 import { EXERCISE_DATA } from '../../constants/data';
 
 export default function HomeScreen() {
@@ -8,13 +9,15 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>תרגילי אימון מתווך</Text>
       </View>
-      
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.boardsRow}>
           {/* מציגים את הלוחות מימין לשמאל (RTL) */}
           <Grid locationNumber={4} allData={[]} /> {/* לוח 4 ריק להתחלה */}
+          <Arrow />
           <Grid locationNumber={3} allData={EXERCISE_DATA} />
+          <Arrow />
           <Grid locationNumber={2} allData={EXERCISE_DATA} />
+          <Arrow />
           <Grid locationNumber={1} allData={EXERCISE_DATA} />
         </View>
       </ScrollView>

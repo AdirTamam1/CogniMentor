@@ -3,7 +3,7 @@ export const EXERCISE_DATA = [
   { location: 1, index1: 4, index2: 4, color: "red", size: 4 },
   
   // לוח 2: קובייה אדומה בינונית במיקום 6, חלק בינוני (index2: 3)
-  { location: 2, index1: 6, index2: 3, color: "red", size: 3 },
+  { location: 2, index1: 4, index2: 3, color: "green", size: 3 },
   
   // לוח 3: קובייה אדומה קטנה במיקום 8, חלק קטן (index2: 2)
   { location: 3, index1: 8, index2: 2, color: "red", size: 2 },
