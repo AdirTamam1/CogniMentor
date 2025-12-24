@@ -5,30 +5,25 @@ import Arrow from '../../components/Arrow';
 import { EXERCISE_DATA } from '../../constants/data';
 
 export default function HomeScreen() {
-  const [selectedFromBank, setSelectedFromBank] = useState(null); // צורה נבחרת
-  const [userShapes, setUserShapes] = useState([]); // צורות בלוח 4
+  const [selectedFromBank, setSelectedFromBank] = useState(null);
+  const [userShapes, setUserShapes] = useState([]);
 
+  // פונקציה ריקה כרגע כדי שלא תהיה שגיאה
   const checkResult = () => {
     console.log("Button pressed - logic not implemented yet");
   };
 
   const handleSlotClick = (index1, index2) => {
-    // 1. האם המקום תפוס? אם כן - נמחק (התחרטות/הסרה)
     const existingIndex = userShapes.findIndex(s => s.index1 === index1 && s.index2 === index2);
-    
     if (existingIndex !== -1) {
       const updated = [...userShapes];
       updated.splice(existingIndex, 1);
       setUserShapes(updated);
       return;
     }
-
-    // 2. המקום פנוי? אם יש משהו נבחר בבנק - נציב אותו
     if (selectedFromBank) {
       const newShape = {
-        location: 4,
-        index1: index1,
-        index2: index2,
+        location: 4, index1, index2,
         color: selectedFromBank.color,
         size: selectedFromBank.size
       };
@@ -56,33 +51,35 @@ export default function HomeScreen() {
 
         {/* בנק צורות */}
         <View style={styles.bankContainer}>
-  <View style={styles.bankContentWrapper}>
-    <Text style={styles.bankTitle}>בנק צורות</Text>
-    <View style={styles.bankRow}>
-      {colors.map(color => (
-        <View key={color} style={styles.colorGroup}>
-          {sizes.map(size => {
-            const isSelected = selectedFromBank?.color === color && selectedFromBank?.size === size;
-            return (
-              <TouchableOpacity
-                key={`${color}-${size}`}
-                onPress={() => setSelectedFromBank({ color, size })}
-                style={[
-                  styles.bankItem,
-                  { backgroundColor: color, width: size * 10 + 10, height: size * 10 + 10 },
-                  isSelected && styles.selectedBankItem
-                ]}
-              >
-                <Text style={styles.sizeText}>{size}</Text>
-              </TouchableOpacity>
-            );
-          })}
+          <View style={styles.bankContentWrapper}>
+            <Text style={styles.bankTitle}>בנק צורות</Text>
+            <View style={styles.bankRow}>
+              {colors.map(color => (
+                <View key={color} style={styles.colorGroup}>
+                  {sizes.map(size => {
+                    const isSelected = selectedFromBank?.color === color && selectedFromBank?.size === size;
+                    return (
+                      <TouchableOpacity
+                        key={`${color}-${size}`}
+                        onPress={() => setSelectedFromBank({ color, size })}
+                        style={[
+                          styles.bankItem,
+                          { backgroundColor: color, width: size * 10 + 10, height: size * 10 + 10 },
+                          isSelected && styles.selectedBankItem
+                        ]}
+                      >
+                        <Text style={styles.sizeText}>{size}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          </View>
         </View>
-      ))}
-    </View>
-  </View>
-</View>
-       <View style={styles.bottomSection}>
+
+        {/* אזור הכפתור - צמוד לשמאל */}
+        <View style={styles.bottomSection}>
           <TouchableOpacity 
             style={styles.finishButton} 
             onPress={checkResult}
@@ -91,9 +88,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-   
       </ScrollView>
-      
     </SafeAreaView>
   );
 }
@@ -120,7 +115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', // ממרכז את כל אזור הבנק במסך
   },
   bankContentWrapper: {
-    // עוטף שגורם לכותרת ולשורת הצורות להתיישר אחת לפי השנייה
+    // גורם לכותרת ולשורת הצורות להתיישר אחת לפי השנייה
     alignItems: 'flex-end', 
     maxWidth: '95%',
   },
@@ -130,7 +125,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     color: '#000',
     textAlign: 'right',
-    paddingRight: 10, // התאמה עדינה כדי לשבת מעל הריבועים הירוקים
+    paddingRight: 15,
   },
   bankRow: { 
     flexDirection: 'row-reverse', 
@@ -166,19 +161,23 @@ const styles = StyleSheet.create({
     fontSize: 12, 
     fontWeight: 'bold' 
   },
+  bottomSection: {
+    width: '100%',
+    alignItems: 'flex-start', // דוחף את התוכן לשמאל
+    paddingLeft: 40,          // מרווח מהצד השמאלי
+    marginTop: 20,
+    marginBottom: 50,
+  },
   finishButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#388E3C', // ירוק כהה כמו בתמונה
     paddingHorizontal: 50,
     paddingVertical: 15,
     borderRadius: 10,
-    marginTop: 30,
-    marginBottom: 50,
-    alignSelf: 'center',
-    elevation: 2,
+    elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
-    shadowRadius: 2,
+    shadowRadius: 3,
   },
   finishButtonText: {
     color: 'white',
