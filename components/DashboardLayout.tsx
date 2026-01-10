@@ -1,0 +1,288 @@
+import React from 'react';
+import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { User, AppScreen } from '../types';
+import { getAvatarUri } from '../constants';
+const menuIconDemo = require('../assets/images/menu1.png');
+const menuIcon2 = require('../assets/images/menu2.png');
+const menuIcon3 = require('../assets/images/menu3.png');
+const menuIcon4 = require('../assets/images/menu4.png');
+const menuIcon5 = require('../assets/images/menu5.png');
+const menuIcon6 = require('../assets/images/menu6.png');
+const brandLogo = require('../assets/images/reallogo.png');
+
+interface DashboardLayoutProps {
+  user: User;
+  currentScreen: AppScreen;
+  title: string;
+  onNavigate: (screen: AppScreen) => void;
+  onLogout: () => void;
+  children: React.ReactNode;
+}
+
+interface AppHeaderProps {
+  title: string;
+  user: User;
+  onExit?: () => void;
+  onHome?: () => void;
+}
+
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHome }) => {
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerLeft}>
+        <View style={styles.brandLogoWrap}>
+          <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />
+        </View>
+        <Text style={styles.brandName}>CogniMentor</Text>
+        {onHome && (
+          <TouchableOpacity onPress={onHome} style={styles.homeButton} activeOpacity={0.85}>
+            <Text style={styles.homeIcon}>🏠</Text>
+          </TouchableOpacity>
+        )}
+        {onExit && (
+          <TouchableOpacity onPress={onExit} style={styles.exitButton} activeOpacity={0.85}>
+            <Text style={styles.exitIcon}>🤝</Text>
+            <Text style={styles.exitText}>סיום תיווך</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <Text style={styles.headerTitle}>{title}</Text>
+
+      <View style={styles.headerRight}>
+        <Text style={styles.userName}>תלמיד {user.firstName} {user.lastName}</Text>
+        <Image
+          source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
+          style={styles.avatar}
+        />
+      </View>
+    </View>
+  );
+};
+
+const NAV_ICONS: Record<string, string> = {
+  demo: '▶️',
+  mediated: '🎓',
+  training: '🎯',
+  emotion: '🌡️',
+  fwi: '📄',
+  avatar: '🙂',
+};
+
+const navButtonColor = '#00BCD4';
+
+export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentScreen, title, onNavigate, onLogout, children }) => {
+
+    const NavItem = ({ screen, label, color, icon, iconImage }: { screen: AppScreen | number; label: string; color: string; icon: string; iconImage?: any; }) => {
+        const isActive = currentScreen === screen;
+        return (
+            <TouchableOpacity
+              onPress={() => typeof screen === 'number' && screen >= 0 ? onNavigate(screen as AppScreen) : undefined}
+              style={[styles.navItem, isActive && styles.navItemActive]}
+            >
+                {iconImage ? (
+                  <Image source={iconImage} style={styles.navIconImageLarge} resizeMode="contain" />
+                ) : (
+                  <Text style={styles.navIcon}>{icon}</Text>
+                )}
+                <View style={[styles.navButton, { backgroundColor: color }]}>
+                  <Text style={styles.navLabel}>{label}</Text>
+                </View>
+            </TouchableOpacity>
+        );
+    };
+
+    return (
+        <SafeAreaView style={styles.root}>
+          <AppHeader title={title} user={user} onHome={() => onNavigate(AppScreen.Dashboard)} />
+
+            <View style={styles.body}>
+                <View style={styles.sidebar}>
+                  <View style={styles.navList}>
+                    <NavItem screen={AppScreen.ExerciseDemo} label="הדגמה" color={navButtonColor} icon={NAV_ICONS.demo} iconImage={menuIconDemo} />
+                    <NavItem screen={AppScreen.ExerciseMediated} label="אימון מתווך" color={navButtonColor} icon={NAV_ICONS.mediated} iconImage={menuIcon2} />
+                    <NavItem screen={AppScreen.ExerciseTraining} label="אימון" color={navButtonColor} icon={NAV_ICONS.training} iconImage={menuIcon3} />
+                    <NavItem screen={AppScreen.EmotionGauge} label="מד רגשות" color={navButtonColor} icon={NAV_ICONS.emotion} iconImage={menuIcon4} />
+                    <NavItem screen={-1} label="מבחן FWI-Heb" color={navButtonColor} icon={NAV_ICONS.fwi} iconImage={menuIcon5} />
+                    <NavItem screen={AppScreen.AvatarSelection} label="בחירת אווטר" color={navButtonColor} icon={NAV_ICONS.avatar} iconImage={menuIcon6} />
+                  </View>
+
+                    <TouchableOpacity onPress={onLogout} style={styles.logoutButton}>
+                        <Text style={styles.logoutIcon}>⏻</Text>
+                        <Text style={styles.logoutLabel}>התנתקות</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.content}>{children}</View>
+            </View>
+        </SafeAreaView>
+    );
+};
+
+export const DashboardLayout = DashboardShell;
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  header: {
+    height: 72,
+    backgroundColor: '#B2EBF2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandLogoWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+    padding: 2,
+    overflow: 'hidden',
+  },
+  brandLogo: {
+    width: 40,
+    height: 40,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+  },
+  brandName: {
+    fontWeight: '700',
+    color: '#1f2937',
+    fontSize: 16,
+    marginLeft: 8,
+  },
+  homeButton: {
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: '#E0F2F1',
+    borderRadius: 10,
+  },
+  homeIcon: {
+    fontSize: 18,
+  },
+  headerTitle: {
+    position: 'absolute',
+    left: '50%',
+    transform: [{ translateX: -80 }],
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1f2937',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  exitButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#00838F',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginLeft: 10,
+  },
+  exitIcon: { fontSize: 16, marginLeft: 6 },
+  exitText: { color: '#E8F5F9', fontWeight: '800', fontSize: 13 },
+  userName: {
+    fontWeight: '700',
+    fontSize: 14,
+    marginRight: 6,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#fff',
+  },
+  body: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+  },
+  sidebar: {
+    width: 120,
+    backgroundColor: '#80DEEA',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  navList: {
+    flex: 1,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  navItem: {
+    width: 110,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+  },
+  navItemActive: {
+    borderWidth: 2,
+    borderColor: '#B2EBF2',
+  },
+  navIcon: {
+    fontSize: 28,
+  },
+  navIconImageLarge: {
+    width: 44,
+    height: 44,
+    marginBottom: 2,
+  },
+  navButton: {
+    width: '100%',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  navLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  logoutButton: {
+    marginTop: 'auto',
+    backgroundColor: '#546E7A',
+    width: 86,
+    height: 52,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  logoutIcon: {
+    fontSize: 18,
+    color: '#fff',
+  },
+  logoutLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  content: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+});

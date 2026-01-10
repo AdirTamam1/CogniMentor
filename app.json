@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "MyCogniApp",
-    "slug": "MyCogniApp",
+    "name": "cognimentor-rn",
+    "slug": "cognimentor-rn",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mycogniapp",
+    "scheme": "cognimentorrn",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
