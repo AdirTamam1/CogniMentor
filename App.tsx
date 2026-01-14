@@ -8,7 +8,7 @@ import { ParticipantEntry } from './components/ParticipantEntry';
 import { Researcher } from './components/Researcher';
 import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
 import './serverMockData';
-import { AppScreen, LoginRequest, User } from './types';
+import { AppScreen, ExerciseMetrics, LoginRequest, User } from './types';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
 const finishOwl = require('./assets/images/finish_targil.png');
@@ -19,9 +19,12 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loginError, setLoginError] = useState('');
   const [demoIndex, setDemoIndex] = useState(0);
+  const [practiceIndex, setPracticeIndex] = useState(0); // מתקדם על כל התרגילים באימון/אימון מתווך
+  const [userMetrics, setUserMetrics] = useState<Record<string, ExerciseMetrics[]>>({});
   const [demoCongratsVisible, setDemoCongratsVisible] = useState(false);
   const [demoCountdown, setDemoCountdown] = useState(5);
   const [finalDemoVisible, setFinalDemoVisible] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(false);
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -54,6 +57,7 @@ export default function App() {
     if (found) {
       setLoginError('');
       setScreen(AppScreen.ParticipantEntry);
+      setStatsVisible(false);
     } else {
       setLoginError('מזהה או סיסמה שגויים');
     }
@@ -62,7 +66,37 @@ export default function App() {
   const handleParticipantEnter = (participant: User) => {
     setCurrentUser(participant);
     setScreen(AppScreen.Dashboard);
+    setStatsVisible(false);
   };
+
+  const recordMetrics = (metrics: ExerciseMetrics) => {
+    setUserMetrics((prev) => {
+      const nextForUser = [...(prev[metrics.userId] || []), metrics];
+      return { ...prev, [metrics.userId]: nextForUser };
+    });
+  };
+
+  const serializeUserMetrics = (allMetrics: Record<string, ExerciseMetrics[]>, userId: string) => ({
+    userId,
+    metrics: allMetrics[userId] || [],
+  });
+
+  const persistUserMetricsLocally = async (userId: string) => {
+    const payload = serializeUserMetrics(userMetrics, userId);
+    if (!payload.metrics.length) return;
+    try {
+      console.log('Metrics JSON:', JSON.stringify(payload, null, 2));
+    } catch (err) {
+      console.warn('Failed to log metrics locally', err);
+    }
+  };
+
+  // בכל כניסה למסכי האימון הרגילים מאפסים את האינדקס כדי לעבור על כל התרגילים לפי הסדר
+  useEffect(() => {
+    if (screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) {
+      setPracticeIndex(0);
+    }
+  }, [screen]);
 
   const getScreenTitle = (scr: AppScreen) => {
     switch (scr) {
@@ -196,26 +230,37 @@ export default function App() {
   }
 
   if (screen === AppScreen.EmotionGauge && currentUser) {
+    const metricsForUser = userMetrics[currentUser.id] || [];
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
 
-        <AppHeader title={getScreenTitle(screen)} user={currentUser} onHome={() => setScreen(AppScreen.Dashboard)} />
+        <AppHeader
+          title={getScreenTitle(screen)}
+          user={currentUser}
+          onHome={() => {
+            setStatsVisible(false);
+            setScreen(AppScreen.Dashboard);
+          }}
+          onStats={() => setStatsVisible(true)}
+        />
         <EmotionGauge
           gender={currentUser.gender}
           user={currentUser}
           onComplete={(_answers) => setScreen(AppScreen.Dashboard)}
           onBack={() => setScreen(AppScreen.Dashboard)}
         />
+        <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={metricsForUser} />
       </SafeAreaView>
     );
   }
 
   if (screen === AppScreen.ExerciseDemo || screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) {
+    const metricsForUser = currentUser ? userMetrics[currentUser.id] || [] : [];
     const isDemo = screen === AppScreen.ExerciseDemo;
-    const demoExercises = [MOCK_EXERCISES[0], MOCK_EXERCISES[1] ?? MOCK_EXERCISES[0]];
-    const exerciseIndex = screen === AppScreen.ExerciseTraining ? 1 : 0;
-    const exerciseToUse = isDemo ? demoExercises[demoIndex] : MOCK_EXERCISES[exerciseIndex];
+    const demoExercises = [MOCK_EXERCISES[0], MOCK_EXERCISES[1] , MOCK_EXERCISES[2]];
+    const practiceExercises = MOCK_EXERCISES.slice(0, 2); // באימון/אימון מתווך מציגים רק את שני התרגילים הראשונים
+    const exerciseToUse = isDemo ? demoExercises[demoIndex] : practiceExercises[practiceIndex];
     const mode = screen === AppScreen.ExerciseDemo ? 'demo' : screen === AppScreen.ExerciseTraining ? 'training' : 'mediated';
     const exitHandler = screen === AppScreen.ExerciseMediated ? () => setScreen(AppScreen.Dashboard) : undefined;
     const handleDemoComplete = () => {
@@ -223,6 +268,15 @@ export default function App() {
         setDemoCongratsVisible(true);
       } else {
         setFinalDemoVisible(true);
+      }
+    };
+    const handlePracticeComplete = async () => {
+      const nextIndex = practiceIndex + 1;
+      if (nextIndex < practiceExercises.length) {
+        setPracticeIndex(nextIndex);
+      } else {
+        await persistUserMetricsLocally(currentUser!.id);
+        setScreen(AppScreen.Dashboard);
       }
     };
     return (
@@ -234,24 +288,29 @@ export default function App() {
           onExit={exitHandler}
           onHome={() => {
             setDemoIndex(0);
+            setPracticeIndex(0);
             setDemoCongratsVisible(false);
             setFinalDemoVisible(false);
+            setStatsVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
+          onStats={() => setStatsVisible(true)}
         />
         <Exercise
           exercise={exerciseToUse}
           mode={mode as any}
           user={currentUser!}
-          onComplete={() => {
+          onComplete={(metrics) => {
+            recordMetrics(metrics);
             if (isDemo) {
               handleDemoComplete();
             } else {
-              setScreen(AppScreen.Dashboard);
+              void handlePracticeComplete();
             }
           }}
           onExit={() => {
             setDemoIndex(0);
+            setPracticeIndex(0);
             setDemoCongratsVisible(false);
             setFinalDemoVisible(false);
             setScreen(AppScreen.Dashboard);
@@ -280,6 +339,7 @@ export default function App() {
             </View>
           </Modal>
         )}
+        <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={metricsForUser} />
       </SafeAreaView>
     );
   }
@@ -296,13 +356,68 @@ export default function App() {
           setScreen(AppScreen.Login);
           setCurrentUser(null);
           setLoginError('');
+          setStatsVisible(false);
         }}
+        onShowStats={() => setStatsVisible(true)}
       >
         <View style={styles.content}>{renderDashboardContent()}</View>
       </DashboardShell>
+      <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={userMetrics[currentUser!.id] || []} />
     </SafeAreaView>
   );
 }
+
+const StatsModal: React.FC<{ visible: boolean; onClose: () => void; metrics: ExerciseMetrics[] }> = ({ visible, onClose, metrics }) => {
+  const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+  const responseTimes = metrics.map((m) => m.responseTimeMs).filter((v): v is number => v !== null);
+  const taskDurations = metrics.map((m) => m.taskDurationMs);
+  const moves = metrics.map((m) => m.moveCount);
+  const formatBoard = (board: ExerciseMetrics['userBoard']) => {
+    return Object.entries(board)
+      .map(([cellId, cell]) => {
+        const items = Object.values(cell.slots || {})
+          .map((c) => `${c.color}${c.size}`)
+          .join(',');
+        return `${cellId}:${items || '-'}`;
+      })
+      .join(' | ');
+  };
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.statsCard}>
+          <Text style={styles.modalTitle}>סטטיסטיקה</Text>
+          {metrics.length === 0 ? (
+            <Text style={styles.modalLine}>אין נתונים עדיין.</Text>
+          ) : (
+            <View style={{ maxHeight: 360 }}>
+              <Text style={styles.modalLine}>מספר תרגילים: {metrics.length}</Text>
+              <Text style={styles.modalLine}>ממוצע זמן תגובה: {avg(responseTimes).toFixed(0)} מ"ש</Text>
+              <Text style={styles.modalLine}>ממוצע משך תרגיל: {(avg(taskDurations) / 1000).toFixed(1)} שניות</Text>
+              <Text style={styles.modalLine}>ממוצע תנועות: {avg(moves).toFixed(1)}</Text>
+              <View style={styles.statsList}>
+                <ScrollView>
+                  {metrics.slice().reverse().map((m, idx) => (
+                    <View key={idx} style={styles.statsRow}>
+                      <Text style={styles.statsRowTitle}>{m.exerciseId} ({m.mode})</Text>
+                      <Text style={styles.statsRowText}>RT: {m.responseTimeMs ?? '-'} ms | Dur: {(m.taskDurationMs / 1000).toFixed(1)}s | Moves: {m.moveCount}</Text>
+                      <Text style={styles.statsRowText}>Abs: {m.absoluteScore} | Dim: C{m.dimensionScores.color} S{m.dimensionScores.size} N{m.dimensionScores.number} L{m.dimensionScores.location} | Success: {m.successRate.toFixed(0)}%</Text>
+                      <Text style={styles.statsRowText}>Board4: {formatBoard(m.userBoard)}</Text>
+                      <Text style={styles.statsRowText}>Target: {formatBoard(m.targetBoard)}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+          )}
+          <TouchableOpacity onPress={onClose} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+            <Text style={styles.completeButtonText}>סגור</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
@@ -508,5 +623,37 @@ const styles = StyleSheet.create({
     width: 120,
     height: 140,
     marginTop: 10,
+  },
+  statsCard: {
+    width: '100%',
+    maxWidth: 520,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
+    alignItems: 'stretch',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  statsList: {
+    marginTop: 10,
+    maxHeight: 300,
+  },
+  statsRow: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  statsRowTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  statsRowText: {
+    fontSize: 14,
+    color: '#374151',
   },
 });

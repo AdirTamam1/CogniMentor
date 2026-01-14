@@ -121,6 +121,54 @@ export const SERVER_MOCK_DATA = {
         { "3": { "slots": { "0": { "id": "b3-c1", "color": "ad", "size": 2 }, "1": { "id": "b3-c2", "color": "ad", "size": 2 }, "2": { "id": "b3-c3", "color": "ad", "size": 2 } } } }
       ],
       "targetBoard": { "4": { "slots": { "0": { "id": "t-c1", "color": "ad", "size": 2 }, "1": { "id": "t-c2", "color": "ad", "size": 2 }, "2": { "id": "t-c3", "color": "ad", "size": 2 }, "3": { "id": "t-c4", "color": "ad", "size": 2 } } } }
+    },
+    {
+      "id": "SQ13-L",
+      "sequence": "SQ13-L",
+      "page": 4,
+      "rules": [
+        "Number of sub-slots decreases by 1 (4 -> 3 -> 2 -> 1)",
+        "Color changes: Green (ya) -> Blue (ka) -> Red (ad) -> Yellow (tz)",
+        "Position remains constant at 8"
+      ],
+      "boards": [
+        { "8": { "slots": { "0": { "id": "b1-c1-s1", "color": "ya", "size": 4 }, "1": { "id": "b1-c1-s2", "color": "ya", "size": 4 }, "2": { "id": "b1-c1-s3", "color": "ya", "size": 4 }, "3": { "id": "b1-c1-s4", "color": "ya", "size": 4 } } } },
+        { "8": { "slots": { "0": { "id": "b2-c1-s1", "color": "ka", "size": 3 }, "1": { "id": "b2-c1-s2", "color": "ka", "size": 3 }, "2": { "id": "b2-c1-s3", "color": "ka", "size": 3 } } } },
+        { "8": { "slots": { "0": { "id": "b3-c1-s1", "color": "ad", "size": 2 }, "1": { "id": "b3-c1-s2", "color": "ad", "size": 2 } } } }
+      ],
+      "targetBoard": { "8": { "slots": { "0": { "id": "t-c1-s1", "color": "tz", "size": 1 } } } }
+    },
+    {
+      "id": "SQ14-L",
+      "sequence": "SQ14-L",
+      "page": 5,
+      "rules": [
+        "Number increases by 1 (1 -> 2 -> 3 -> 4)",
+        "Color changes: Red (ad) -> Green (ya) -> Yellow (tz) -> Blue (ka)",
+        "Position moves clockwise (4 -> 1 -> 2 -> 5)"
+      ],
+      "boards": [
+        { "4": { "slots": { "0": { "id": "b1-c1", "color": "ad", "size": 1 } } } },
+        { "1": { "slots": { "0": { "id": "b2-c1", "color": "ya", "size": 2 }, "1": { "id": "b2-c2", "color": "ya", "size": 2 } } } },
+        { "2": { "slots": { "0": { "id": "b3-c1", "color": "tz", "size": 3 }, "1": { "id": "b3-c2", "color": "tz", "size": 3 }, "2": { "id": "b3-c3", "color": "tz", "size": 3 } } } }
+      ],
+      "targetBoard": { "5": { "slots": { "0": { "id": "t-c1", "color": "ka", "size": 4 }, "1": { "id": "t-c2", "color": "ka", "size": 4 }, "2": { "id": "t-c3", "color": "ka", "size": 4 }, "3": { "id": "t-c4", "color": "ka", "size": 4 } } } }
+    },
+    {
+      "id": "SQ15-L",
+      "sequence": "SQ15-L",
+      "page": 6,
+      "rules": [
+        "Size remains constant (3)",
+        "Color changes: Green (ya) -> Yellow (tz) -> Red (ad) -> Blue (ka)",
+        "Position moves to corners clockwise (0 -> 2 -> 8 -> 6)"
+      ],
+      "boards": [
+        { "0": { "slots": { "0": { "id": "b1-c1", "color": "ya", "size": 3 } } } },
+        { "2": { "slots": { "0": { "id": "b2-c1", "color": "tz", "size": 3 } } } },
+        { "8": { "slots": { "0": { "id": "b3-c1", "color": "ad", "size": 3 } } } }
+      ],
+      "targetBoard": { "6": { "slots": { "0": { "id": "t-c1", "color": "ka", "size": 3 } } } }
     }
   ]
 };

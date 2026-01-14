@@ -99,3 +99,33 @@ export interface CubeFace {
   label: string;
   emoji: string;
 }
+
+export interface DimensionScores {
+  color: 0 | 1;
+  size: 0 | 1;
+  number: 0 | 1;
+  location: 0 | 1;
+}
+
+export interface ErrorFlags {
+  color: boolean;
+  size: boolean;
+  number: boolean;
+  location: boolean;
+}
+
+export interface ExerciseMetrics {
+  exerciseId: string;
+  mode: 'demo' | 'training' | 'mediated';
+  userId: string;
+  timestamp: number;
+  responseTimeMs: number | null;
+  taskDurationMs: number;
+  moveCount: number;
+  absoluteScore: 0 | 1;
+  dimensionScores: DimensionScores;
+  successRate: number;
+  errorFlags: ErrorFlags;
+  userBoard: BoardState;
+  targetBoard: BoardState;
+}

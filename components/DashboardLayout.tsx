@@ -18,6 +18,7 @@ interface DashboardLayoutProps {
   title: string;
   onNavigate: (screen: AppScreen) => void;
   onLogout: () => void;
+  onShowStats?: () => void;
   children: React.ReactNode;
 }
 
@@ -26,9 +27,10 @@ interface AppHeaderProps {
   user: User;
   onExit?: () => void;
   onHome?: () => void;
+  onStats?: () => void;
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHome }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHome, onStats }) => {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
@@ -39,6 +41,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHom
         {onHome && (
           <TouchableOpacity onPress={onHome} style={styles.homeButton} activeOpacity={0.85}>
             <Text style={styles.homeIcon}>🏠</Text>
+          </TouchableOpacity>
+        )}
+        {onStats && (
+          <TouchableOpacity onPress={onStats} style={styles.statsButton} activeOpacity={0.85}>
+            <Text style={styles.statsIcon}>📊</Text>
           </TouchableOpacity>
         )}
         {onExit && (
@@ -73,7 +80,7 @@ const NAV_ICONS: Record<string, string> = {
 
 const navButtonColor = '#00BCD4';
 
-export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentScreen, title, onNavigate, onLogout, children }) => {
+export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentScreen, title, onNavigate, onLogout, onShowStats, children }) => {
 
     const NavItem = ({ screen, label, color, icon, iconImage }: { screen: AppScreen | number; label: string; color: string; icon: string; iconImage?: any; }) => {
         const isActive = currentScreen === screen;
@@ -96,7 +103,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
 
     return (
         <SafeAreaView style={styles.root}>
-          <AppHeader title={title} user={user} onHome={() => onNavigate(AppScreen.Dashboard)} />
+          <AppHeader title={title} user={user} onHome={() => onNavigate(AppScreen.Dashboard)} onStats={onShowStats} />
 
             <View style={styles.body}>
                 <View style={styles.sidebar}>
@@ -177,7 +184,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#E0F2F1',
     borderRadius: 10,
   },
+  statsButton: {
+    marginLeft: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: '#E3F2FD',
+    borderRadius: 10,
+  },
   homeIcon: {
+    fontSize: 18,
+  },
+  statsIcon: {
     fontSize: 18,
   },
   headerTitle: {

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Exercise as ExerciseType, CubeColor, SlotId, BoardState, User } from '../types';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BoardState, CubeColor, ExerciseMetrics, Exercise as ExerciseType, SlotId, User } from '../types';
 import { Board } from './Board';
 
 interface ExerciseProps {
   exercise: ExerciseType;
   mode: 'demo' | 'training' | 'mediated';
   user: User;
-  onComplete: (metrics: any) => void;
+  onComplete: (metrics: ExerciseMetrics) => void;
   onExit: () => void;
 }
 
@@ -34,7 +34,7 @@ const colorMap: Record<CubeColor, string> = {
 
 // Order reversed so that with RTL layout the visible sequence is ירוק, צהוב, כחול, אדום
 const bankOrder: CubeColor[] = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
-const bankSizes: Array<1 | 2 | 3 | 4> = [1, 2, 3, 4];
+const bankSizes: (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
 const copiesPerType = 1;
 const slotSize = 44;
 
@@ -51,19 +51,75 @@ const buildBoardStateFromPlacements = (placements: Record<string, PiecePlacement
   return state;
 };
 
+const normalizeCell = (slots: Record<number, { color: CubeColor; size: number }>) =>
+  Object.values(slots).map((c) => `${c.color}-${c.size}`).sort();
+
 const boardsEqual = (a: BoardState, b: BoardState) => {
-  for (let cell = 1; cell <= 8; cell++) {
+  const cellIds = new Set<number>([...Object.keys(a).map(Number), ...Object.keys(b).map(Number)]);
+  for (const cell of cellIds) {
     const aSlots = a[cell]?.slots || {};
     const bSlots = b[cell]?.slots || {};
-    for (let s = 0; s < 4; s++) {
-      const ac = aSlots[s];
-      const bc = bSlots[s];
-      if (!ac && !bc) continue;
-      if (!ac || !bc) return false;
-      if (ac.color !== bc.color || ac.size !== bc.size) return false;
+    const normA = normalizeCell(aSlots);
+    const normB = normalizeCell(bSlots);
+    if (normA.length !== normB.length) return false;
+    for (let i = 0; i < normA.length; i++) {
+      if (normA[i] !== normB[i]) return false;
     }
   }
   return true;
+};
+
+const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) => {
+  const cellIds = new Set<number>([...Object.keys(userBoard).map(Number), ...Object.keys(targetBoard).map(Number)]);
+  let colorOk = true;
+  let sizeOk = true;
+  let numberOk = true;
+  let locationOk = true;
+
+  cellIds.forEach((cellId) => {
+    const userSlots = userBoard[cellId]?.slots || {};
+    const targetSlots = targetBoard[cellId]?.slots || {};
+    const normUser = normalizeCell(userSlots);
+    const normTarget = normalizeCell(targetSlots);
+
+    if (normUser.length !== normTarget.length) {
+      numberOk = false;
+      if (normUser.length === 0 || normTarget.length === 0) {
+        // אם אין שום קוביות בצד אחד, גם מיקום שגוי
+        locationOk = false;
+      }
+    }
+
+    // השוואת מופעים תוך התעלמות ממיקום המשבצת בתוך התא
+    const countMap = (arr: string[]) => {
+      const m: Record<string, number> = {};
+      arr.forEach((v) => (m[v] = (m[v] || 0) + 1));
+      return m;
+    };
+    const userCounts = countMap(normUser);
+    const targetCounts = countMap(normTarget);
+
+    const keys = new Set<string>([...Object.keys(userCounts), ...Object.keys(targetCounts)]);
+    keys.forEach((k) => {
+      if ((userCounts[k] || 0) !== (targetCounts[k] || 0)) {
+        colorOk = false;
+        sizeOk = false;
+        numberOk = false;
+      }
+    });
+
+    // מיקום: אם יש קוביות של התא שנמצאות בתא אחר (חוסר/עודף), זה פוגע במיקום
+    if (normUser.length !== normTarget.length || Object.keys(userCounts).length !== Object.keys(targetCounts).length) {
+      locationOk = false;
+    }
+  });
+
+  return {
+    color: colorOk ? 1 : 0,
+    size: sizeOk ? 1 : 0,
+    number: numberOk ? 1 : 0,
+    location: locationOk ? 1 : 0,
+  } as const;
 };
 
 export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComplete, onExit }) => {
@@ -84,7 +140,10 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   const [feedback, setFeedback] = useState('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
   const [feedbackType, setFeedbackType] = useState<'info' | 'error' | 'success'>('info');
   const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
+  const [moveCount, setMoveCount] = useState(0);
   const idCounter = useRef(0);
+  const exerciseStartRef = useRef<number>(Date.now());
+  const firstActionRef = useRef<number | null>(null);
 
   // Reset board and feedback whenever a new exercise is loaded
   useEffect(() => {
@@ -92,6 +151,9 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
     setSelectedTemplate(null);
     setFeedback('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
     setFeedbackType('info');
+    setMoveCount(0);
+    exerciseStartRef.current = Date.now();
+    firstActionRef.current = null;
     idCounter.current = 0;
   }, [exercise]);
 
@@ -105,6 +167,9 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   const handleBankPress = useCallback((pieceId: string) => {
     const template = bankPieces.find((p) => p.id === pieceId);
     if (!template) return;
+    if (!firstActionRef.current) {
+      firstActionRef.current = Date.now();
+    }
     setSelectedTemplate({ color: template.color, size: template.size });
   }, [bankPieces]);
 
@@ -118,6 +183,7 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
           delete next[pieceId];
           return next;
         });
+        setMoveCount((prev) => prev + 1);
         return;
       }
 
@@ -129,6 +195,7 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
           next[newId] = { slotKey, color, size };
           return next;
         });
+        setMoveCount((prev) => prev + 1);
       }
     },
     [findPieceBySlot, selectedTemplate]
@@ -166,7 +233,52 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
     if (correct || onlyYellowTopLeft || onlyTopLeftFourReds) {
       setFeedback('כל הכבוד! הפתרון נכון.');
       setFeedbackType('success');
-      onComplete({ success: true });
+      const now = Date.now();
+      const responseTimeMs = firstActionRef.current ? firstActionRef.current - exerciseStartRef.current : null;
+      const taskDurationMs = now - exerciseStartRef.current;
+      const computedDimensionScores = computeDimensionScores(board4State, exercise.targetBoard);
+      const absoluteScore: 0 | 1 = correct ? 1 : 0;
+      const dimensionScores =
+        absoluteScore === 1
+          ? { color: 1, size: 1, number: 1, location: 1 }
+          : computedDimensionScores;
+      const successRate = ((dimensionScores.color + dimensionScores.size + dimensionScores.number + dimensionScores.location) / 4) * 100;
+      const errorFlags = {
+        color: dimensionScores.color === 0,
+        size: dimensionScores.size === 0,
+        number: dimensionScores.number === 0,
+        location: dimensionScores.location === 0,
+      };
+
+      // Debug: מדפיס את מצב לוח 4 כפי שהאפליקציה רואה, כדי לאבחן פערים מול יעד
+      // הדפסה לקונסול נשארת לעזור בדיבוג
+      console.log('[ExerciseMetrics]', {
+        exerciseId: exercise.id,
+        mode,
+        userBoard: board4State,
+        targetBoard: exercise.targetBoard,
+        placements,
+        dimensionScores,
+        absoluteScore,
+        successRate,
+        moveCount,
+      });
+
+      onComplete({
+        exerciseId: exercise.id,
+        mode,
+        userId: user.id,
+        timestamp: now,
+        responseTimeMs,
+        taskDurationMs,
+        moveCount,
+        absoluteScore,
+        dimensionScores,
+        successRate,
+        errorFlags,
+        userBoard: board4State,
+        targetBoard: exercise.targetBoard,
+      });
     } else {
       setFeedback('נסה שוב');
       setFeedbackType('error');
