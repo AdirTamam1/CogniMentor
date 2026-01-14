@@ -1,0 +1,5 @@
+{
+  "name": "CogniMentor",
+  "description": "A computerized mediated visual-spatial working memory training system. Features participant and researcher interfaces, dynamic exercises with sequences of cubes, and AI-powered performance analysis.",
+  "requestFramePermissions": []
+}
