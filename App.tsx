@@ -7,16 +7,25 @@ import { Login } from './components/Login';
 import { ParticipantEntry } from './components/ParticipantEntry';
 import { Researcher } from './components/Researcher';
 import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
-import './serverMockData';
+import { SERVER_MOCK_DATA } from './serverMockData';
 import { AppScreen, LoginRequest, User } from './types';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
 const finishOwl = require('./assets/images/finish_targil.png');
 const wellDoneOwl = require('./assets/images/well_done.png');
+const SCREENS_REQUIRING_USER: AppScreen[] = [
+  AppScreen.Dashboard,
+  AppScreen.AvatarSelection,
+  AppScreen.EmotionGauge,
+  AppScreen.ExerciseDemo,
+  AppScreen.ExerciseTraining,
+  AppScreen.ExerciseMediated,
+];
 
 export default function App() {
-  const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(SERVER_MOCK_DATA.participants.find((user) => user.firstName === 'testUser') as User || null);
+    const [screen, setScreen] = useState<AppScreen>(AppScreen.ExerciseTraining); //todo remove, quick toggle for developing
+  // const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [loginError, setLoginError] = useState('');
   const [demoIndex, setDemoIndex] = useState(0);
   const [demoCongratsVisible, setDemoCongratsVisible] = useState(false);
@@ -48,6 +57,12 @@ export default function App() {
     }, 3000);
     return () => clearTimeout(timeout);
   }, [finalDemoVisible]);
+
+  useEffect(() => {
+    if (!currentUser && SCREENS_REQUIRING_USER.includes(screen)) {
+      setScreen(AppScreen.Login);
+    }
+  }, [currentUser, screen]);
 
   const handleLogin = (request: LoginRequest) => {
     const found = systemUsers.find((u) => u.id === request.userId && u.password === request.password);
@@ -113,7 +128,7 @@ export default function App() {
                   <Image source={dynamicLogo} style={styles.dashboardLogoHero} resizeMode="contain" />
                 </View>
                 <Text style={[styles.dashboardHeroTitle, styles.dashboardHeroTitleRed]}>Dynamic Assessment</Text>
-                <Text style={[styles.dashboardHeroSubtitle, styles.dashboardHeroSubtitleRed]}>David Tzuriel Prof.</Text>
+                <Text style={[styles.dashboardHeroSubtitle, styles.dashboardHeroSubtitleRed]}>David Tzuriel water Prof.</Text>
               </View>
             </View>
 

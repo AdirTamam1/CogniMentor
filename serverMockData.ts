@@ -19,6 +19,20 @@ export const SERVER_MOCK_DATA = {
   ],
   "participants": [
     {
+      "id": "09876",
+      "firstName": "testUser",
+      "lastName": "1",
+      "gender": 1,
+      "group": 1,
+      "school": "Begin Elementary",
+      "city": "Tel Aviv",
+      "avatarId": "01",
+      "sessionCount": 2,
+      "status": "Active",
+      "createdAt": "15-03-2025",
+      "updatedAt": "20-05-2025"
+    },
+    {
       "id": "12345",
       "firstName": "יוסי",
       "lastName": "כהן",
