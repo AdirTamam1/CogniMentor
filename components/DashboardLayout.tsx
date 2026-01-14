@@ -1,13 +1,15 @@
 import React from 'react';
-import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
-import { User, AppScreen } from '../types';
+import { Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getAvatarUri } from '../constants';
+import { AppScreen, User } from '../types';
 const menuIconDemo = require('../assets/images/menu1.png');
 const menuIcon2 = require('../assets/images/menu2.png');
 const menuIcon3 = require('../assets/images/menu3.png');
 const menuIcon4 = require('../assets/images/menu4.png');
 const menuIcon5 = require('../assets/images/menu5.png');
 const menuIcon6 = require('../assets/images/menu6.png');
+const menuIcon7 = require('../assets/images/menu7.png');
+const endTivuIcon = require('../assets/images/endtivu.png');
 const brandLogo = require('../assets/images/reallogo.png');
 
 interface DashboardLayoutProps {
@@ -41,7 +43,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHom
         )}
         {onExit && (
           <TouchableOpacity onPress={onExit} style={styles.exitButton} activeOpacity={0.85}>
-            <Text style={styles.exitIcon}>🤝</Text>
+            <Image source={endTivuIcon} style={styles.exitIconImage} resizeMode="contain" />
             <Text style={styles.exitText}>סיום תיווך</Text>
           </TouchableOpacity>
         )}
@@ -107,9 +109,11 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
                     <NavItem screen={AppScreen.AvatarSelection} label="בחירת אווטר" color={navButtonColor} icon={NAV_ICONS.avatar} iconImage={menuIcon6} />
                   </View>
 
-                    <TouchableOpacity onPress={onLogout} style={styles.logoutButton}>
-                        <Text style={styles.logoutIcon}>⏻</Text>
-                        <Text style={styles.logoutLabel}>התנתקות</Text>
+                    <TouchableOpacity onPress={onLogout} style={[styles.navItem, styles.logoutItem]}>
+                      <Image source={menuIcon7} style={styles.logoutIconImage} resizeMode="contain" />
+                      <View style={[styles.navButton, { backgroundColor: navButtonColor }]}>
+                        <Text style={styles.navLabel}>התנתקות</Text>
+                      </View>
                     </TouchableOpacity>
                 </View>
 
@@ -189,16 +193,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   exitButton: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
-    backgroundColor: '#00838F',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    borderRadius: 0,
     marginLeft: 10,
   },
-  exitIcon: { fontSize: 16, marginLeft: 6 },
-  exitText: { color: '#E8F5F9', fontWeight: '800', fontSize: 13 },
+  exitIconImage: {
+    width: 26,
+    height: 26,
+    marginLeft: 6,
+  },
+  exitText: {
+    marginTop: 2,
+    marginRight: 0,
+    marginLeft: 6,
+    color: '#1f2937',
+    fontWeight: '700',
+    fontSize: 12,
+  },
   userName: {
     fontWeight: '700',
     fontSize: 14,
@@ -249,6 +265,11 @@ const styles = StyleSheet.create({
     height: 44,
     marginBottom: 2,
   },
+  logoutIconImage: {
+    width: 36,
+    height: 36,
+    marginBottom: 2,
+  },
   navButton: {
     width: '100%',
     paddingVertical: 4,
@@ -262,24 +283,9 @@ const styles = StyleSheet.create({
     color: '#fff',
     textAlign: 'center',
   },
-  logoutButton: {
+  logoutItem: {
     marginTop: 'auto',
-    backgroundColor: '#546E7A',
-    width: 86,
-    height: 52,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 4,
-  },
-  logoutIcon: {
-    fontSize: 18,
-    color: '#fff',
-  },
-  logoutLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#fff',
   },
   content: {
     flex: 1,

@@ -1,22 +1,53 @@
-import React, { useState } from 'react';
-import { SafeAreaView, StatusBar, View, StyleSheet, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
-import { DashboardShell, AppHeader } from './components/DashboardLayout';
+import React, { useEffect, useState } from 'react';
+import { Image, Modal, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppHeader, DashboardShell } from './components/DashboardLayout';
+import { EmotionGauge } from './components/EmotionGauge';
+import { Exercise } from './components/Exercise';
 import { Login } from './components/Login';
 import { ParticipantEntry } from './components/ParticipantEntry';
-import { EmotionGauge } from './components/EmotionGauge';
 import { Researcher } from './components/Researcher';
-import { Exercise } from './components/Exercise';
+import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
+import './serverMockData';
 import { AppScreen, LoginRequest, User } from './types';
-import { systemUsers, participants, MOCK_EXERCISES, AVATARS, getAvatarUri } from './constants';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
-import './serverMockData';
+const finishOwl = require('./assets/images/finish_targil.png');
+const wellDoneOwl = require('./assets/images/well_done.png');
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loginError, setLoginError] = useState('');
   const [demoIndex, setDemoIndex] = useState(0);
+  const [demoCongratsVisible, setDemoCongratsVisible] = useState(false);
+  const [demoCountdown, setDemoCountdown] = useState(5);
+  const [finalDemoVisible, setFinalDemoVisible] = useState(false);
+
+  useEffect(() => {
+    if (!demoCongratsVisible) return;
+    setDemoCountdown(5);
+    const tick = setInterval(() => {
+      setDemoCountdown((prev) => (prev > 1 ? prev - 1 : 1));
+    }, 1000);
+    const timeout = setTimeout(() => {
+      setDemoCongratsVisible(false);
+      setDemoIndex(1);
+    }, 5000);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(timeout);
+    };
+  }, [demoCongratsVisible]);
+
+  useEffect(() => {
+    if (!finalDemoVisible) return;
+    const timeout = setTimeout(() => {
+      setFinalDemoVisible(false);
+      setDemoIndex(0);
+      setScreen(AppScreen.Dashboard);
+    }, 3000);
+    return () => clearTimeout(timeout);
+  }, [finalDemoVisible]);
 
   const handleLogin = (request: LoginRequest) => {
     const found = systemUsers.find((u) => u.id === request.userId && u.password === request.password);
@@ -186,13 +217,12 @@ export default function App() {
     const exerciseIndex = screen === AppScreen.ExerciseTraining ? 1 : 0;
     const exerciseToUse = isDemo ? demoExercises[demoIndex] : MOCK_EXERCISES[exerciseIndex];
     const mode = screen === AppScreen.ExerciseDemo ? 'demo' : screen === AppScreen.ExerciseTraining ? 'training' : 'mediated';
-    const exitHandler = isDemo ? undefined : () => setScreen(AppScreen.Dashboard);
+    const exitHandler = screen === AppScreen.ExerciseMediated ? () => setScreen(AppScreen.Dashboard) : undefined;
     const handleDemoComplete = () => {
       if (demoIndex === 0) {
-        setDemoIndex(1);
+        setDemoCongratsVisible(true);
       } else {
-        setDemoIndex(0);
-        setScreen(AppScreen.Dashboard);
+        setFinalDemoVisible(true);
       }
     };
     return (
@@ -204,6 +234,8 @@ export default function App() {
           onExit={exitHandler}
           onHome={() => {
             setDemoIndex(0);
+            setDemoCongratsVisible(false);
+            setFinalDemoVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
         />
@@ -220,9 +252,34 @@ export default function App() {
           }}
           onExit={() => {
             setDemoIndex(0);
+            setDemoCongratsVisible(false);
+            setFinalDemoVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
         />
+        {isDemo && (
+          <Modal visible={demoCongratsVisible} transparent animationType="fade">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalCard}>
+                <Text style={styles.modalTitle}>כל הכבוד!</Text>
+                <Text style={styles.modalLine}>סיימת את התרגיל.</Text>
+                <Text style={styles.modalLine}>התרגיל הבא יופיע בעוד {demoCountdown} שניות</Text>
+                <Image source={finishOwl} style={styles.modalOwl} resizeMode="contain" />
+              </View>
+            </View>
+          </Modal>
+        )}
+        {isDemo && (
+          <Modal visible={finalDemoVisible} transparent animationType="fade">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalCard}>
+                <Text style={styles.modalTitle}>כל הכבוד!</Text>
+                <Text style={styles.modalLine}>סיימת את תרגילי ההדגמה!</Text>
+                <Image source={wellDoneOwl} style={styles.modalOwl} resizeMode="contain" />
+              </View>
+            </View>
+          </Modal>
+        )}
       </SafeAreaView>
     );
   }
@@ -412,5 +469,44 @@ const styles = StyleSheet.create({
   avatarButtonTextSecondary: {
     color: '#4b5563',
     fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingVertical: 28,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    marginBottom: 10,
+    color: '#111827',
+  },
+  modalLine: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  modalOwl: {
+    width: 120,
+    height: 140,
+    marginTop: 10,
   },
 });
