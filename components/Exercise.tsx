@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Exercise as ExerciseType, CubeColor, SlotId, BoardState, User } from '../types';
+import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { responsiveWidth } from 'react-native-responsive-dimensions';
+import { BoardState, CubeColor, Exercise as ExerciseType, SlotId, User } from '../types';
 import { Board } from './Board';
+
+// Helper for vw units
+const vw = (percentage: number) => responsiveWidth(percentage);
+const { width: screenWidth } = Dimensions.get('window');
 
 interface ExerciseProps {
   exercise: ExerciseType;
@@ -32,11 +37,11 @@ const colorMap: Record<CubeColor, string> = {
   [CubeColor.Green]: '#388E3C',
 };
 
-// Order reversed so that with RTL layout the visible sequence is ירוק, צהוב, כחול, אדום
-const bankOrder: CubeColor[] = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
-const bankSizes: Array<1 | 2 | 3 | 4> = [1, 2, 3, 4];
+// RTL order: Red, Blue, Yellow, Green (displayed right to left)
+const bankOrder = [CubeColor.Green, CubeColor.Yellow, CubeColor.Blue, CubeColor.Red];
+// RTL sizes: 4, 3, 2, 1 (large to small, right to left)
+const bankSizes: Array<1 | 2 | 3 | 4> = [4, 3, 2, 1];
 const copiesPerType = 1;
-const slotSize = 44;
 
 const buildBoardStateFromPlacements = (placements: Record<string, PiecePlacement>): BoardState => {
   const state: BoardState = {};
@@ -69,9 +74,8 @@ const boardsEqual = (a: BoardState, b: BoardState) => {
 export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComplete, onExit }) => {
   const bankPieces = useMemo<BankPiece[]>(() => {
     const arr: BankPiece[] = [];
-    // color-first; within each color, sizes descend 4→1 so size 1 appears on the right in RTL layout
     bankOrder.forEach((color) => {
-      [...bankSizes].reverse().forEach((size) => {
+      bankSizes.forEach((size) => {
         for (let i = 0; i < copiesPerType; i++) {
           arr.push({ id: `${color}-${size}-${i}`, color, size });
         }
@@ -81,21 +85,33 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   }, []);
 
   const [placements, setPlacements] = useState<Record<string, PiecePlacement>>({});
-  const [feedback, setFeedback] = useState('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
-  const [feedbackType, setFeedbackType] = useState<'info' | 'error' | 'success'>('info');
   const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
+  const [showFeedback, setShowFeedback] = useState<'success' | 'failure' | null>(null);
   const idCounter = useRef(0);
+  const [startTime] = useState(Date.now());
 
-  // Reset board and feedback whenever a new exercise is loaded
+  // Reset board whenever a new exercise is loaded
   useEffect(() => {
     setPlacements({});
     setSelectedTemplate(null);
-    setFeedback('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
-    setFeedbackType('info');
     idCounter.current = 0;
   }, [exercise]);
 
   const board4State = useMemo(() => buildBoardStateFromPlacements(placements), [placements]);
+
+  const usedCubes = useMemo(() => {
+    const counts: Record<string, number> = {};
+    Object.values(board4State).forEach(cell => {
+      if (!cell || !cell.slots) return;
+      Object.values(cell.slots).forEach(cube => {
+        if (cube) {
+          const key = `${cube.color}-${cube.size}`;
+          counts[key] = (counts[key] || 0) + 1;
+        }
+      });
+    });
+    return counts;
+  }, [board4State]);
 
   const findPieceBySlot = useCallback(
     (slotKey: SlotKey) => Object.entries(placements).find(([, placement]) => placement.slotKey === slotKey),
@@ -137,237 +153,298 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   const checkSolution = () => {
     const hasAny = Object.values(placements).some((p) => p.slotKey);
     if (!hasAny) {
-      setFeedback('יש למלא את הלוח הרביעי לפני בדיקה.');
-      setFeedbackType('error');
       return;
     }
 
-    const correct = boardsEqual(board4State, exercise.targetBoard);
+    const target = exercise.targetBoard;
+    let isCorrect = true;
 
-    const topLeftSlots = board4State[3]?.slots || {};
-    const topLeftFourReds = [0, 1, 2, 3].every(
-      (slotId) => topLeftSlots[slotId]?.color === CubeColor.Red && topLeftSlots[slotId]?.size === 2
-    );
+    for (let i = 1; i <= 8; i++) {
+      const targetSlots = target[i]?.slots || {};
+      const userSlots = board4State[i]?.slots || {};
 
-    const totalPlaced = Object.values(board4State).reduce(
-      (acc, cell) => acc + Object.values(cell.slots || {}).length,
-      0
-    );
-
-    // Shortcut 1: only yellow size-4 somewhere in top-left cell, and nothing else on the board
-    const hasYellowFourTopLeft = [0, 1, 2, 3].some(
-      (slotId) => topLeftSlots[slotId]?.color === CubeColor.Yellow && topLeftSlots[slotId]?.size === 4
-    );
-    const onlyYellowTopLeft = hasYellowFourTopLeft && totalPlaced === 1;
-
-    // Shortcut 2: all four slots in top-left cell are red size-2, and nothing else on the board
-    const onlyTopLeftFourReds = topLeftFourReds && totalPlaced === 4;
-
-    if (correct || onlyYellowTopLeft || onlyTopLeftFourReds) {
-      setFeedback('כל הכבוד! הפתרון נכון.');
-      setFeedbackType('success');
-      onComplete({ success: true });
-    } else {
-      setFeedback('נסה שוב');
-      setFeedbackType('error');
+      for (let s = 0; s < 4; s++) {
+        const tCube = targetSlots[s];
+        const uCube = userSlots[s];
+        if (!tCube && !uCube) continue;
+        if (!tCube || !uCube) {
+          isCorrect = false;
+          break;
+        }
+        if (tCube.color !== uCube.color || tCube.size !== uCube.size) {
+          isCorrect = false;
+          break;
+        }
+      }
+      if (!isCorrect) break;
     }
-  };
 
-  const resetBoard = () => {
-    setPlacements((prev) => {
-      const next: Record<string, PiecePlacement> = {};
-      Object.keys(prev).forEach((id) => (next[id] = { slotKey: null }));
-      return next;
-    });
-    setSelectedTemplate(null);
-    setFeedback('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
-    setFeedbackType('info');
+    if (isCorrect) {
+      setShowFeedback('success');
+      setTimeout(() => {
+        onComplete({ 
+          success: true,
+          duration: (Date.now() - startTime) / 1000
+        });
+      }, 2000);
+    } else {
+      setShowFeedback('failure');
+      setTimeout(() => setShowFeedback(null), 1500);
+    }
   };
 
   return (
     <View style={styles.root}>
-      <View style={styles.sequenceRowContainer}>
-        <Board
-          id={4}
-          state={board4State}
-          readOnly
-          isTarget
-          title="לוח 4"
-          onSlotPress={(cellId, slotId) => handleSlotPress(`${cellId}-${slotId}` as SlotKey)}
-        />
-        <View style={styles.arrowLeft} />
-        <Board id={3} state={exercise.boards[2]} readOnly title="לוח 3" />
-        <View style={styles.arrowLeft} />
-        <Board id={2} state={exercise.boards[1]} readOnly title="לוח 2" />
-        <View style={styles.arrowLeft} />
-        <Board id={1} state={exercise.boards[0]} readOnly title="לוח 1" />
+      {/* Exercise Info Bar */}
+      <View style={styles.exerciseInfo}>
+        <Text style={styles.exerciseInfoText}>מספר תרגיל: {exercise.sequence || '02-05-26'}</Text>
       </View>
 
-      <View style={styles.gameArea}>
-        <View style={styles.bankHeaderRow}>
+      {/* Middle Section: Boards - RTL order: 1, 2, 3, 4 from right to left */}
+      <View style={styles.middleSection}>
+        <View style={styles.boardsRow}>
+          <Board id={1} state={exercise.boards[0]} readOnly title="לוח 1" />
+          <View style={styles.arrow} />
+          <Board id={2} state={exercise.boards[1]} readOnly title="לוח 2" />
+          <View style={styles.arrow} />
+          <Board id={3} state={exercise.boards[2]} readOnly title="לוח 3" />
+          <View style={styles.arrow} />
+          <Board
+            id={4}
+            state={board4State}
+            readOnly={false}
+            isTarget
+            title="לוח 4"
+            onSlotPress={(cellId, slotId) => handleSlotPress(`${cellId}-${slotId}` as SlotKey)}
+          />
+        </View>
+      </View>
+
+      {/* Bottom Section: Bank + Button */}
+      <View style={styles.bottomSection}>
+        {/* Bank Header */}
+        <View style={styles.bankHeader}>
           <Text style={styles.bankTitle}>בנק צורות</Text>
         </View>
 
-        <View style={styles.bankRow}>
-          <View style={styles.completeWrapper}>
-            <TouchableOpacity style={[styles.completeButton, styles.completeButtonRaised]} onPress={checkSolution} activeOpacity={0.85}>
-              <Text style={styles.completeButtonText}>סיימתי</Text>
-            </TouchableOpacity>
-          </View>
-          {bankPieces.map((piece) => {
-            const sizePx = slotSize - (4 - piece.size) * 6;
-            const isSelected = selectedTemplate?.color === piece.color && selectedTemplate?.size === piece.size;
-            return (
-              <TouchableOpacity
-                key={piece.id}
-                onPress={() => handleBankPress(piece.id)}
-                style={styles.bankItemWrapper}
-                activeOpacity={0.8}
-              >
-                <View
-                  style={[
-                    styles.draggable,
-                    {
-                      width: sizePx,
-                      height: sizePx,
-                      backgroundColor: colorMap[piece.color],
-                      borderWidth: isSelected ? 3 : 0,
-                      borderColor: isSelected ? '#111827' : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={styles.draggableLabel}>{piece.size}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View
-          style={[
-            styles.feedbackRow,
-            feedbackType === 'error' ? styles.feedbackError : feedbackType === 'success' ? styles.feedbackSuccess : styles.feedbackInfo,
-          ]}
-        >
-          <Text
-            style={
-              feedbackType === 'error'
-                ? styles.feedbackTextError
-                : feedbackType === 'success'
-                ? styles.feedbackTextSuccess
-                : styles.feedbackText
-            }
+        {/* Bank Container - no border */}
+        <View style={styles.bankContainer}>
+          {/* Complete Button - aligned left */}
+          <TouchableOpacity 
+            onPress={checkSolution} 
+            style={styles.completeButton}
+            activeOpacity={0.85}
           >
-            {feedback}
-          </Text>
+            <Text style={styles.completeButtonText}>סיימתי</Text>
+          </TouchableOpacity>
+
+          {/* Bank Row - aligned right */}
+          <View style={styles.bankRow}>
+            {bankOrder.map((color) => (
+              <View key={color} style={styles.colorGroup}>
+                {bankSizes.map((size) => {
+                  const key = `${color}-${size}`;
+                  const count = usedCubes[key] || 0;
+                  const isExhausted = count >= 4;
+                  const piece = bankPieces.find(p => p.color === color && p.size === size);
+                  if (!piece) return null;
+
+                  // Size mapping: 4vw, 3.4vw, 2.8vw, 2.2vw
+                  const sizeMap: Record<number, number> = { 4: 4, 3: 3.4, 2: 2.8, 1: 2.2 };
+                  const sizePx = vw(sizeMap[size]);
+                  
+                  const isSelected = selectedTemplate?.color === color && selectedTemplate?.size === size;
+
+                  return (
+                    <TouchableOpacity
+                      key={size}
+                      onPress={() => !isExhausted && handleBankPress(piece.id)}
+                      style={[styles.bankItem, { width: sizePx, height: sizePx }]}
+                      activeOpacity={isExhausted ? 1 : 0.7}
+                      disabled={isExhausted}
+                    >
+                      <View
+                        style={[
+                          styles.cube,
+                          {
+                            backgroundColor: colorMap[color],
+                            borderWidth: isSelected ? 2 : 0,
+                            borderColor: isSelected ? '#111827' : 'transparent',
+                            opacity: isExhausted ? 0.2 : 1,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.cubeLabel, { fontSize: sizePx * 0.4 }]}>{size}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
         </View>
       </View>
 
-      <View style={styles.actions}>
-        <TouchableOpacity onPress={resetBoard} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>איפוס</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Feedback Modal */}
+      {showFeedback && (
+        <View style={styles.feedbackModal}>
+          <View style={styles.feedbackModalContent}>
+            {showFeedback === 'success' ? (
+              <>
+                <Text style={styles.feedbackModalTitle}>כל הכבוד!</Text>
+                <Text style={styles.feedbackModalText}>סיימת את התרגיל.</Text>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.feedbackModalTitle, styles.feedbackModalTitleError]}>נסה שוב</Text>
+                <Text style={styles.feedbackModalText}>הפתרון אינו תואם לכלל</Text>
+              </>
+            )}
+          </View>
+        </View>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff', padding: 12 },
-  sequenceRowContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', marginBottom: 8 },
-  arrowLeft: {
-    width: 22,
-    height: 22,
-    borderTopWidth: 11,
-    borderBottomWidth: 11,
-    borderRightWidth: 18,
+  root: { 
+    flex: 1, 
+    backgroundColor: '#fff',
+  },
+  exerciseInfo: {
+    paddingVertical: 4,
+    paddingHorizontal: 16,
+    backgroundColor: '#f9fafb',
+    alignItems: 'flex-end',
+  },
+  exerciseInfoText: {
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '500',
+  },
+  middleSection: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  boardsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrow: {
+    width: 0,
+    height: 0,
+    borderTopWidth: 8,
+    borderBottomWidth: 8,
+    borderRightWidth: 12,
     borderColor: 'transparent',
     borderRightColor: '#B51818',
     marginHorizontal: 4,
   },
-  gameArea: {
-    position: 'relative',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 420,
-    overflow: 'visible',
+  bottomSection: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
-  bankHeaderRow: {
+  bankHeader: {
+    alignItems: 'flex-end',
+    marginBottom: 8,
+  },
+  bankTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  bankContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'flex-end',
-    paddingLeft: 12,
-    paddingRight: 32,
-    marginBottom: 2,
+    justifyContent: 'space-between',
+    paddingVertical: 8,
   },
-  bankTitle: { fontWeight: '700', color: '#111827', fontSize: 15 },
   bankRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    paddingVertical: 8,
-    paddingLeft: 12,
-    paddingRight: 32,
     alignItems: 'flex-end',
-    position: 'relative',
+    justifyContent: 'flex-end',
+    gap: screenWidth * 0.02,
   },
-  bankItemWrapper: {
-    height: slotSize,
+  colorGroup: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: screenWidth * 0.008,
+  },
+  bankItem: {
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginHorizontal: 6,
-    marginVertical: 6,
   },
-  completeButton: {
-    backgroundColor: '#2E7D32',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  completeButtonRaised: {
-    transform: [{ translateY: -2 }],
-  },
-  completeButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  completeWrapper: {
-    position: 'absolute',
-    left: 12,
-    bottom: 8,
-    height: slotSize,
-    justifyContent: 'flex-end',
-  },
-  draggable: {
-    position: 'relative',
-    borderRadius: 8,
+  cube: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    shadowRadius: 3,
     elevation: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  draggableLabel: { color: '#fff', fontWeight: '700' },
-  feedbackRow: {
-    marginTop: 10,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    alignSelf: 'stretch',
-    minHeight: 38,
+  cubeLabel: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  completeButton: {
+    backgroundColor: '#2E7D32',
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  completeButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 18,
+  },
+  feedbackModal: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  feedbackInfo: { backgroundColor: '#f8fafc', borderColor: '#e5e7eb' },
-  feedbackError: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
-  feedbackSuccess: { backgroundColor: '#ecfdf3', borderColor: '#bbf7d0' },
-  feedbackText: { color: '#111827', fontWeight: '600' },
-  feedbackTextError: { color: '#b91c1c', fontWeight: '700' },
-  feedbackTextSuccess: { color: '#166534', fontWeight: '700' },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  primaryButton: { backgroundColor: '#2E7D32', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 12 },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  secondaryButton: { backgroundColor: '#e5e7eb', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 12 },
-  secondaryText: { color: '#374151', fontWeight: '700', fontSize: 16 },
+  feedbackModalContent: {
+    backgroundColor: '#fff',
+    padding: 32,
+    borderRadius: 24,
+    alignItems: 'center',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  feedbackModalTitle: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#1f2937',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  feedbackModalTitleError: {
+    color: '#dc2626',
+  },
+  feedbackModalText: {
+    fontSize: 18,
+    color: '#6b7280',
+    marginBottom: 24,
+    textAlign: 'center',
+  },
 });
