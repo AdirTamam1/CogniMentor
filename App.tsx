@@ -5,12 +5,13 @@ import { AddExercise } from './components/AddExercise';
 import { AppHeader, DashboardShell } from './components/DashboardLayout';
 import { EmotionGauge } from './components/EmotionGauge';
 import { Exercise } from './components/Exercise';
+import { FWIHeb } from './components/FWIHeb';
 import { Login } from './components/Login';
 import { ParticipantEntry } from './components/ParticipantEntry';
 import { Researcher } from './components/Researcher';
 import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
 import './serverMockData';
-import { AppScreen, ExerciseMetrics, Exercise as ExerciseType, Group, LoginRequest, User } from './types';
+import { AppScreen, ExerciseMetrics, Exercise as ExerciseType, FWITestResult, Group, LoginRequest, User } from './types';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
 const finishOwl = require('./assets/images/finish_targil.png');
@@ -217,6 +218,8 @@ export default function App() {
         return 'אימות משתתף';
       case AppScreen.ResearcherDashboard:
         return 'דשבורד חוקר';
+      case AppScreen.FWIHeb:
+        return 'אתגר הצורות - FWI-Heb';
       case AppScreen.Dashboard:
       default:
         return 'מסך ראשי';
@@ -422,6 +425,28 @@ export default function App() {
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (screen === AppScreen.FWIHeb && currentUser) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <AppHeader
+          title={getScreenTitle(screen)}
+          user={currentUser}
+          onHome={() => setScreen(AppScreen.Dashboard)}
+        />
+        <FWIHeb
+          user={currentUser}
+          onComplete={(result: FWITestResult) => {
+            console.log('FWI-Heb Result:', JSON.stringify(result, null, 2));
+            // TODO: Persist FWI result to storage
+            setScreen(AppScreen.Dashboard);
+          }}
+          onExit={() => setScreen(AppScreen.Dashboard)}
+        />
       </SafeAreaView>
     );
   }

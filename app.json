@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "cognimentor-rn",
-    "slug": "cognimentor-rn",
+    "name": "cognimentor",
+    "slug": "cognimentor",
     "version": "1.0.0",
     "orientation": "landscape",
     "icon": "./assets/images/icon.png",
-    "scheme": "cognimentorrn",
+    "scheme": "cognimentor",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
