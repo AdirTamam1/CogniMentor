@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { AuthRequest, requireAuth } from '../middleware/auth';
 import { User } from '../models/User';
+import { signToken } from '../utils/jwt';
 
 const router = Router();
 
@@ -20,11 +22,19 @@ router.post('/login', async (req, res) => {
     }
 
     const { password: _p, ...userSafe } = user as any;
-    return res.json({ user: userSafe });
+    const token = signToken({ id: user.id });
+    return res.json({ token, user: userSafe });
   } catch (err) {
     console.error('login error', err);
     return res.status(500).json({ error: 'server error' });
   }
+});
+
+// GET /auth/me
+router.get('/me', requireAuth, async (req: AuthRequest, res) => {
+  const user = req.user;
+  const { password: _p, ...userSafe } = user as any;
+  return res.json({ user: userSafe });
 });
 
 export default router;
