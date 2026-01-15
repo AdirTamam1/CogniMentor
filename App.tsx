@@ -1,6 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppHeader, DashboardShell } from './components/DashboardLayout';
 import { EmotionGauge } from './components/EmotionGauge';
 import { Exercise } from './components/Exercise';
