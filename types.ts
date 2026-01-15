@@ -71,8 +71,29 @@ export enum AppScreen {
   EmotionGauge,
   ResearcherDashboard,
   AvatarSelection,
-  AddExercise
+  AddExercise,
+  FWIHeb
 }
+
+export type FWIShapeType = 'triangle' | 'square' | 'circle';
+export type FWISize = 'big' | 'small';
+
+export interface FWIGridCell {
+  id: string; // e.g., 'A1', 'C2'
+  shape: FWIShapeType;
+  color: CubeColor;
+  size: FWISize;
+  row: number; // 1-3
+  col: number; // 1-6
+}
+
+export interface FWIQuestion {
+  id: string;
+  instruction: string;
+  grid: FWIGridCell[];
+  correctAnswerIds: string[]; // List of cell IDs that should be selected
+}
+
 
 export interface LogEntry {
   timestamp: number;

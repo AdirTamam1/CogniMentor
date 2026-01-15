@@ -123,7 +123,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
                     <NavItem screen={AppScreen.ExerciseMediated} label="אימון מתווך" color={navButtonColor} icon={NAV_ICONS.mediated} iconImage={menuIcon2} />
                     <NavItem screen={AppScreen.ExerciseTraining} label="אימון" color={navButtonColor} icon={NAV_ICONS.training} iconImage={menuIcon3} />
                     <NavItem screen={AppScreen.EmotionGauge} label="מד רגשות" color={navButtonColor} icon={NAV_ICONS.emotion} iconImage={menuIcon4} />
-                    <NavItem screen={-1} label="מבחן FWI-Heb" color={navButtonColor} icon={NAV_ICONS.fwi} iconImage={menuIcon5} />
+                    <NavItem screen={AppScreen.FWIHeb} label="מבחן FWI-Heb" color={navButtonColor} icon={NAV_ICONS.fwi} iconImage={menuIcon5} />
                     <NavItem screen={AppScreen.AvatarSelection} label="בחירת אווטר" color={navButtonColor} icon={NAV_ICONS.avatar} iconImage={menuIcon6} />
                   </View>
 
