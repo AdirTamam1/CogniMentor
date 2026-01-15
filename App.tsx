@@ -56,8 +56,13 @@ export default function App() {
     const found = systemUsers.find((u) => u.id === request.userId && u.password === request.password);
     if (found) {
       setLoginError('');
-      setScreen(AppScreen.ParticipantEntry);
       setStatsVisible(false);
+      setCurrentUser(found);
+      if (found.type === 'researcher') {
+        setScreen(AppScreen.ResearcherDashboard);
+      } else {
+        setScreen(AppScreen.ParticipantEntry);
+      }
     } else {
       setLoginError('מזהה או סיסמה שגויים');
     }
@@ -201,10 +206,21 @@ export default function App() {
   }
 
   if (screen === AppScreen.ResearcherDashboard) {
+    if (!currentUser) {
+      setScreen(AppScreen.Login);
+    }
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
-        <Researcher />
+        <Researcher
+          user={currentUser!}
+          onLogout={() => {
+            setCurrentUser(null);
+            setScreen(AppScreen.Login);
+          }}
+          onShowStats={() => setStatsVisible(true)}
+          onAddExercises={() => console.log('Add exercises tapped')}
+        />
       </SafeAreaView>
     );
   }

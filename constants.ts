@@ -1,11 +1,12 @@
-import { User, ExerciseItem, EmotionState, CubeFace, Exercise } from './types';
 import { SERVER_MOCK_DATA } from './serverMockData';
+import { CubeFace, EmotionState, Exercise, ExerciseItem, User } from './types';
 
 export const systemUsers: User[] = SERVER_MOCK_DATA.systemUsers.map((u) => ({
     id: u.id,
     firstName: u.firstName,
     lastName: u.lastName,
     password: u.password,
+    type: (u as any).type || 'teacher',
     gender: 1,
     group: 1,
     school: '',

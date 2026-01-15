@@ -25,12 +25,13 @@ interface DashboardLayoutProps {
 interface AppHeaderProps {
   title: string;
   user: User;
+  roleLabel?: string;
   onExit?: () => void;
   onHome?: () => void;
   onStats?: () => void;
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHome, onStats }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', onExit, onHome, onStats }) => {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
@@ -59,7 +60,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHom
       <Text style={styles.headerTitle}>{title}</Text>
 
       <View style={styles.headerRight}>
-        <Text style={styles.userName}>תלמיד {user.firstName} {user.lastName}</Text>
+        <Text style={styles.userName}>{roleLabel} {user.firstName} {user.lastName}</Text>
         <Image
           source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
           style={styles.avatar}
@@ -103,7 +104,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
 
     return (
         <SafeAreaView style={styles.root}>
-          <AppHeader title={title} user={user} onHome={() => onNavigate(AppScreen.Dashboard)} onStats={onShowStats} />
+          <AppHeader title={title} user={user} roleLabel="תלמיד" onHome={() => onNavigate(AppScreen.Dashboard)} onStats={onShowStats} />
 
             <View style={styles.body}>
                 <View style={styles.sidebar}>

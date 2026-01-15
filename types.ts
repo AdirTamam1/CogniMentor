@@ -43,6 +43,7 @@ export interface User {
   id: string;
   firstName: string;
   lastName: string;
+  type?: 'teacher' | 'researcher';
   gender: Gender;
   group: Group;
   school: string;

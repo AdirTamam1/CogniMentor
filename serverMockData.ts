@@ -3,9 +3,10 @@ export const SERVER_MOCK_DATA = {
     {
       "id": "23456",
       "password": "password",
-      "firstName": "Yonit",
-      "lastName": "Levi",
+      "firstName": "יהודית",
+      "lastName": "לוי",
       "role": "Researcher",
+      "type": "researcher",
       "status": "Active"
     },
     {
@@ -14,6 +15,7 @@ export const SERVER_MOCK_DATA = {
       "firstName": "Admin",
       "lastName": "User",
       "role": "Admin",
+      "type": "teacher",
       "status": "Active"
     }
   ],
