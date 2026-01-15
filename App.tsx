@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppHeader, DashboardShell } from './components/DashboardLayout';
 import { EmotionGauge } from './components/EmotionGauge';
 import { Exercise } from './components/Exercise';
@@ -25,6 +26,10 @@ export default function App() {
   const [demoCountdown, setDemoCountdown] = useState(5);
   const [finalDemoVisible, setFinalDemoVisible] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
+  const [researcherMetricsVisible, setResearcherMetricsVisible] = useState(false);
+  const [researcherMetrics, setResearcherMetrics] = useState<Record<string, ExerciseMetrics[]>>({});
+  const [selectedResearcherId, setSelectedResearcherId] = useState<string | null>(null);
+  const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] = useState(false);
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -79,6 +84,44 @@ export default function App() {
       const nextForUser = [...(prev[metrics.userId] || []), metrics];
       return { ...prev, [metrics.userId]: nextForUser };
     });
+    // persist this metric immediately (per-step)
+    void persistMetricToStorage(metrics);
+  };
+
+  const METRICS_KEY = (userId: string) => `metrics:${userId}`;
+  const PROGRESS_KEY = (userId: string) => `progress:${userId}`;
+
+  const persistMetricToStorage = async (metrics: ExerciseMetrics) => {
+    try {
+      const key = METRICS_KEY(metrics.userId);
+      const existing = await AsyncStorage.getItem(key);
+      const arr: ExerciseMetrics[] = existing ? JSON.parse(existing) : [];
+      arr.push(metrics);
+      await AsyncStorage.setItem(key, JSON.stringify(arr));
+    } catch (e) {
+      console.warn('Failed to persist metric', e);
+    }
+  };
+
+  const persistUserProgress = async (userId: string, sessionCount: number, stepIndex: number) => {
+    try {
+      const key = PROGRESS_KEY(userId);
+      await AsyncStorage.setItem(key, JSON.stringify({ sessionCount, stepIndex }));
+    } catch (e) {
+      console.warn('Failed to persist user progress', e);
+    }
+  };
+
+  const loadUserProgress = async (userId: string) => {
+    try {
+      const key = PROGRESS_KEY(userId);
+      const raw = await AsyncStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw) as { sessionCount: number; stepIndex: number };
+    } catch (e) {
+      console.warn('Failed to load user progress', e);
+      return null;
+    }
   };
 
   const serializeUserMetrics = (allMetrics: Record<string, ExerciseMetrics[]>, userId: string) => ({
@@ -90,10 +133,51 @@ export default function App() {
     const payload = serializeUserMetrics(userMetrics, userId);
     if (!payload.metrics.length) return;
     try {
+      // log to console for debugging
       console.log('Metrics JSON:', JSON.stringify(payload, null, 2));
+      // also persist full metrics array to AsyncStorage (backup)
+      await AsyncStorage.setItem(METRICS_KEY(userId), JSON.stringify(payload.metrics));
     } catch (err) {
-      console.warn('Failed to log metrics locally', err);
+      console.warn('Failed to persist metrics locally', err);
     }
+  };
+
+  const loadAllParticipantMetrics = async () => {
+    const result: Record<string, ExerciseMetrics[]> = {};
+    try {
+      for (const p of participants) {
+        try {
+          const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
+          result[p.id] = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
+        } catch (e) {
+          console.warn('Failed to load metrics for', p.id, e);
+          result[p.id] = [];
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to load participant metrics', e);
+    }
+    // merge in-memory metrics (current run) so researcher sees fresh data even before reload
+    Object.entries(userMetrics).forEach(([uid, arr]) => {
+      if (!result[uid]) result[uid] = [];
+      // avoid duplicates by appending only new items not already present by timestamp+exerciseId
+      const existing = new Set(result[uid].map((m) => `${m.exerciseId}-${m.timestamp}`));
+      arr.forEach((m) => {
+        const key = `${m.exerciseId}-${m.timestamp}`;
+        if (!existing.has(key)) {
+          result[uid].push(m);
+        }
+      });
+    });
+    console.log('Loaded participant metrics counts:', Object.fromEntries(Object.keys(result).map((k) => [k, result[k].length])));
+    return result;
+  };
+
+  const loadAllParticipantMetricsAndShow = async () => {
+    const all = await loadAllParticipantMetrics();
+    setResearcherMetrics(all);
+    console.log('Researcher metrics prepared, opening modal');
+    setResearcherMetricsVisible(true);
   };
 
   // בכל כניסה למסכי האימון הרגילים מאפסים את האינדקס כדי לעבור על כל התרגילים לפי הסדר
@@ -218,9 +302,72 @@ export default function App() {
             setCurrentUser(null);
             setScreen(AppScreen.Login);
           }}
-          onShowStats={() => setStatsVisible(true)}
+          onShowStats={() => void loadAllParticipantMetricsAndShow()}
           onAddExercises={() => console.log('Add exercises tapped')}
         />
+        {/* researcher metrics modals available inside researcher screen */}
+        <Modal visible={researcherMetricsVisible} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <View style={styles.statsCard}>
+              <Text style={styles.modalTitle}>Metrics per participant</Text>
+              <ScrollView style={{ maxHeight: 360 }}>
+                {participants.map((p) => {
+                  const arr = researcherMetrics[p.id] || [];
+                  return (
+                    <View key={p.id} style={styles.statsRow}>
+                      <Text style={styles.statsRowTitle}>{p.firstName} {p.lastName} ({p.id})</Text>
+                      <Text style={styles.statsRowText}>Records: {arr.length}</Text>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setSelectedResearcherId(p.id);
+                            setSelectedResearcherJsonVisible(true);
+                          }}
+                          style={[styles.completeButton, styles.completeButtonRaised]}
+                        >
+                          <Text style={styles.completeButtonText}>View JSON</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={async () => {
+                            try {
+                              const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
+                              const arr = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
+                              setResearcherMetrics((prev) => ({ ...prev, [p.id]: arr }));
+                            } catch (e) {
+                              console.warn('Failed to reload metrics for', p.id, e);
+                            }
+                          }}
+                          style={[styles.completeButton, styles.completeButtonOutlined, { marginLeft: 8 }]}
+                        >
+                          <Text style={[styles.completeButtonText, { color: '#1f2937' }]}>Refresh</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+              {Object.values(researcherMetrics).every((arr) => (arr || []).length === 0) && (
+                <Text style={[styles.modalLine, { marginTop: 8 }]}>אין נתונים שמורים עדיין. יש להשלים שלבים כתלמיד ואז לחזור לכאן.</Text>
+              )}
+              <TouchableOpacity onPress={() => setResearcherMetricsVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+                <Text style={styles.completeButtonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={selectedResearcherJsonVisible} transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View style={[styles.statsCard, { maxHeight: 520 }]}>
+              <Text style={styles.modalTitle}>Participant JSON</Text>
+              <ScrollView style={{ maxHeight: 420 }}>
+                <Text style={styles.modalLine}>{selectedResearcherId ? JSON.stringify(researcherMetrics[selectedResearcherId] || [], null, 2) : 'No data'}</Text>
+              </ScrollView>
+              <TouchableOpacity onPress={() => setSelectedResearcherJsonVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+                <Text style={styles.completeButtonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     );
   }
@@ -289,24 +436,26 @@ export default function App() {
     };
     const handlePracticeComplete = async () => {
       const nextIndex = practiceIndex + 1;
+      if (!currentUser) return;
       if (nextIndex < practiceExercises.length) {
         setPracticeIndex(nextIndex);
+        // persist progress (user is now at next step)
+        await persistUserProgress(currentUser.id, sessionNumber, nextIndex);
       } else {
-        await persistUserMetricsLocally(currentUser!.id);
-        // increment participant sessionCount so next time they start exercises they'll get the next session
-        setCurrentUser((prev) => {
-          if (!prev) return prev;
-          const newCount = (prev.sessionCount || 1) + 1;
-          const nextUser = { ...prev, sessionCount: newCount };
-          // update in-memory participants list for consistency
-          try {
-            const idx = participants.findIndex((p) => p.id === prev.id);
-            if (idx >= 0) participants[idx].sessionCount = newCount;
-          } catch (e) {
-            // ignore if participants not mutable
-          }
-          return nextUser;
-        });
+        // persist metric backups and then advance session
+        await persistUserMetricsLocally(currentUser.id);
+        const prev = currentUser;
+        const newCount = (prev.sessionCount || 1) + 1;
+        // update in-memory participants list for consistency
+        try {
+          const idx = participants.findIndex((p) => p.id === prev.id);
+          if (idx >= 0) participants[idx].sessionCount = newCount;
+        } catch (e) {
+          // ignore if participants not mutable
+        }
+        // update current user and persist new progress (start of next session)
+        setCurrentUser({ ...prev, sessionCount: newCount });
+        await persistUserProgress(prev.id, newCount, 0);
         setScreen(AppScreen.Dashboard);
       }
     };
@@ -332,7 +481,13 @@ export default function App() {
           mode={mode as any}
           user={currentUser!}
           onComplete={(metrics) => {
-            recordMetrics(metrics);
+            // attach session / step metadata so stored metrics are ready for DB upload
+            const augmented = {
+              ...metrics,
+              session: (exerciseToUse.session ?? sessionNumber) as number,
+              step: (exerciseToUse.step ?? (practiceIndex + 1)) as number,
+            } as ExerciseMetrics & { session?: number; step?: number };
+            recordMetrics(augmented);
             if (isDemo) {
               handleDemoComplete();
             } else {
@@ -375,7 +530,7 @@ export default function App() {
     );
   }
 
-  const handleNavigate = (target: AppScreen) => {
+  const handleNavigate = async (target: AppScreen) => {
     // enforce participant group access rules:
     // Group.Mediated (1) => only ExerciseMediated
     // Group.Training (0) => only ExerciseTraining
@@ -386,6 +541,18 @@ export default function App() {
     if (target === AppScreen.ExerciseTraining) {
       if (!currentUser) return;
       if (currentUser.group !== Group.Training) return;
+    }
+    // if navigating to an exercise screen, try to restore progress for this user
+    if ((target === AppScreen.ExerciseTraining || target === AppScreen.ExerciseMediated) && currentUser) {
+      const prog = await loadUserProgress(currentUser.id);
+      if (prog) {
+        // restore sessionCount and practiceIndex
+        setCurrentUser((prev) => (prev ? { ...prev, sessionCount: prog.sessionCount } : prev));
+        setPracticeIndex(prog.stepIndex || 0);
+      } else {
+        // ensure starting at beginning of session
+        setPracticeIndex(0);
+      }
     }
     setScreen(target);
   };
@@ -410,6 +577,67 @@ export default function App() {
         <View style={styles.content}>{renderDashboardContent()}</View>
       </DashboardShell>
       <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={userMetrics[currentUser!.id] || []} />
+      <Modal visible={researcherMetricsVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.statsCard}>
+            <Text style={styles.modalTitle}>Metrics per participant</Text>
+            <ScrollView style={{ maxHeight: 360 }}>
+              {participants.map((p) => {
+                const arr = researcherMetrics[p.id] || [];
+                return (
+                  <View key={p.id} style={styles.statsRow}>
+                    <Text style={styles.statsRowTitle}>{p.firstName} {p.lastName} ({p.id})</Text>
+                    <Text style={styles.statsRowText}>Records: {arr.length}</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setSelectedResearcherId(p.id);
+                          setSelectedResearcherJsonVisible(true);
+                        }}
+                        style={[styles.completeButton, styles.completeButtonRaised]}
+                      >
+                        <Text style={styles.completeButtonText}>View JSON</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={async () => {
+                          // quick reload for this participant
+                          try {
+                            const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
+                            const arr = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
+                            setResearcherMetrics((prev) => ({ ...prev, [p.id]: arr }));
+                          } catch (e) {
+                            console.warn('Failed to reload metrics for', p.id, e);
+                          }
+                        }}
+                        style={[styles.completeButton, styles.completeButtonOutlined, { marginLeft: 8 }]}
+                      >
+                        <Text style={[styles.completeButtonText, { color: '#1f2937' }]}>Refresh</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+            {Object.keys(researcherMetrics).length === 0 && <Text style={[styles.modalLine, { marginTop: 8 }]}>No persisted metrics found. Make sure participants completed steps first.</Text>}
+            <TouchableOpacity onPress={() => setResearcherMetricsVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+              <Text style={styles.completeButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={selectedResearcherJsonVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.statsCard, { maxHeight: 520 }]}>
+            <Text style={styles.modalTitle}>Participant JSON</Text>
+            <ScrollView style={{ maxHeight: 420 }}>
+              <Text style={styles.modalLine}>{selectedResearcherId ? JSON.stringify(researcherMetrics[selectedResearcherId] || [], null, 2) : 'No data'}</Text>
+            </ScrollView>
+            <TouchableOpacity onPress={() => setSelectedResearcherJsonVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+              <Text style={styles.completeButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -703,4 +931,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#374151',
   },
+  completeButton: {
+    backgroundColor: '#2E7D32',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  completeButtonRaised: {
+    transform: [{ translateY: -2 }],
+  },
+  completeButtonOutlined: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  completeButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
 });

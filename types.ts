@@ -131,4 +131,6 @@ export interface ExerciseMetrics {
   errorFlags: ErrorFlags;
   userBoard: BoardState;
   targetBoard: BoardState;
+  session?: number;
+  step?: number;
 }
