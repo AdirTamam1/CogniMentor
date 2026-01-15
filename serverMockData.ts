@@ -30,6 +30,7 @@ export const SERVER_MOCK_DATA = {
       "city": "Tel Aviv",
       "avatarId": "01",
       "sessionCount": 1,
+      "practiceIndex": 0,
       "status": "Active",
       "createdAt": "15-03-2025",
       "updatedAt": "20-05-2025"
@@ -44,6 +45,7 @@ export const SERVER_MOCK_DATA = {
       "city": "Haifa",
       "avatarId": "02",
       "sessionCount": 1,
+      "practiceIndex": 0,
       "status": "Inactive",
       "createdAt": "10-02-2025",
       "updatedAt": "18-05-2025"
@@ -58,6 +60,7 @@ export const SERVER_MOCK_DATA = {
       "city": "Jerusalem",
       "avatarId": "04",
       "sessionCount": 1,
+      "practiceIndex": 0,
       "status": "Active",
       "createdAt": "25-04-2025",
       "updatedAt": "24-05-2025"
@@ -72,6 +75,7 @@ export const SERVER_MOCK_DATA = {
       "city": "Be'er Sheva",
       "avatarId": "05",
       "sessionCount": 1,
+      "practiceIndex": 0,
       "status": "Active",
       "createdAt": "05-01-2025",
       "updatedAt": "22-05-2025"
@@ -86,6 +90,7 @@ export const SERVER_MOCK_DATA = {
       "city": "Netanya",
       "avatarId": "06",
       "sessionCount": 1,
+      "practiceIndex": 0,
       "status": "Inactive",
       "createdAt": "12-03-2025",
       "updatedAt": "19-05-2025"

@@ -12,6 +12,7 @@ export const systemUsers: User[] = SERVER_MOCK_DATA.systemUsers.map((u) => ({
     school: '',
     city: '',
     sessionCount: 0,
+    practiceIndex: 0,
     status: u.status as 'Active' | 'Inactive',
     createdAt: '',
     updatedAt: '',
@@ -19,6 +20,7 @@ export const systemUsers: User[] = SERVER_MOCK_DATA.systemUsers.map((u) => ({
 
 export const participants: User[] = SERVER_MOCK_DATA.participants.map((u) => ({
     ...u,
+    practiceIndex: (u as any).practiceIndex ?? 0,
     status: u.status as 'Active' | 'Inactive',
 }));
 

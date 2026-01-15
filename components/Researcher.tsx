@@ -14,9 +14,10 @@ interface ResearcherProps {
   onLogout: () => void;
   onShowStats?: () => void;
   onAddExercises?: () => void;
+  onHome?: () => void;
 }
 
-export const Researcher: React.FC<ResearcherProps> = ({ user, onLogout, onShowStats, onAddExercises }) => {
+export const Researcher: React.FC<ResearcherProps> = ({ user, onLogout, onShowStats, onAddExercises, onHome }) => {
   const NavButton = ({ label, onPress, iconImage }: { label: string; onPress?: () => void; iconImage?: any }) => (
     <TouchableOpacity onPress={onPress} style={[styles.navItem, styles.navSpacing]}>
       {iconImage ? (
@@ -32,7 +33,7 @@ export const Researcher: React.FC<ResearcherProps> = ({ user, onLogout, onShowSt
 
   return (
     <SafeAreaView style={styles.root}>
-      <AppHeader title="מסך חוקר" user={user} roleLabel="חוקר" roleIconSymbol={'🔍'} onHome={onLogout} onStats={onShowStats} />
+      <AppHeader title="מסך חוקר" user={user} roleLabel="חוקר" roleIconSymbol={'🔍'} onHome={onHome} onStats={onShowStats} />
 
       <View style={styles.body}>
         <View style={styles.sidebar}>

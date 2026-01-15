@@ -52,6 +52,7 @@ export interface User {
   city: string;
   avatarId?: string;
   sessionCount: number;
+  practiceIndex?: number;
   status: 'Active' | 'Inactive';
   createdAt: string;
   updatedAt: string;
@@ -69,7 +70,8 @@ export enum AppScreen {
   ExerciseMediated,
   EmotionGauge,
   ResearcherDashboard,
-  AvatarSelection
+  AvatarSelection,
+  AddExercise
 }
 
 export interface LogEntry {

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AddExercise } from './components/AddExercise';
 import { AppHeader, DashboardShell } from './components/DashboardLayout';
 import { EmotionGauge } from './components/EmotionGauge';
 import { Exercise } from './components/Exercise';
@@ -9,7 +10,7 @@ import { ParticipantEntry } from './components/ParticipantEntry';
 import { Researcher } from './components/Researcher';
 import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
 import './serverMockData';
-import { AppScreen, ExerciseMetrics, Group, LoginRequest, User } from './types';
+import { AppScreen, ExerciseMetrics, Exercise as ExerciseType, Group, LoginRequest, User } from './types';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
 const finishOwl = require('./assets/images/finish_targil.png');
@@ -30,6 +31,7 @@ export default function App() {
   const [researcherMetrics, setResearcherMetrics] = useState<Record<string, ExerciseMetrics[]>>({});
   const [selectedResearcherId, setSelectedResearcherId] = useState<string | null>(null);
   const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] = useState(false);
+  const [extraExercises, setExtraExercises] = useState<ExerciseType[]>([]);
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -110,6 +112,18 @@ export default function App() {
     } catch (e) {
       console.warn('Failed to persist user progress', e);
     }
+  };
+
+  const addNewExercise = (exercise: ExerciseType) => {
+    const session = exercise.session ?? 1;
+    const all = [...MOCK_EXERCISES, ...extraExercises];
+    const maxStep = all
+      .filter((ex) => (ex.session ?? 1) === session)
+      .reduce((acc, ex) => Math.max(acc, ex.step ?? 0), 0);
+    const nextStep = (maxStep || 0) + 1;
+    const withStep = { ...exercise, step: nextStep, session };
+    setExtraExercises((prev) => [...prev, withStep]);
+    setScreen(AppScreen.ResearcherDashboard);
   };
 
   const loadUserProgress = async (userId: string) => {
@@ -303,7 +317,8 @@ export default function App() {
             setScreen(AppScreen.Login);
           }}
           onShowStats={() => void loadAllParticipantMetricsAndShow()}
-          onAddExercises={() => console.log('Add exercises tapped')}
+          onHome={() => setScreen(AppScreen.ResearcherDashboard)}
+          onAddExercises={() => setScreen(AppScreen.AddExercise)}
         />
         {/* researcher metrics modals available inside researcher screen */}
         <Modal visible={researcherMetricsVisible} transparent animationType="slide">
@@ -381,6 +396,25 @@ export default function App() {
     );
   }
 
+  if (screen === AppScreen.AddExercise) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <AppHeader
+          title="הוספת תרגיל"
+          user={currentUser || systemUsers[0]}
+          roleLabel="חוקר"
+          roleIconSymbol={'🔍'}
+          onHome={() => setScreen(AppScreen.ResearcherDashboard)}
+        />
+        <AddExercise
+          onSave={(ex) => addNewExercise(ex)}
+          onCancel={() => setScreen(AppScreen.ResearcherDashboard)}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if ((screen === AppScreen.ExerciseDemo || screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) && !currentUser) {
     return (
       <SafeAreaView style={styles.container}>
@@ -421,10 +455,20 @@ export default function App() {
   if (screen === AppScreen.ExerciseDemo || screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) {
     const metricsForUser = currentUser ? userMetrics[currentUser.id] || [] : [];
     const isDemo = screen === AppScreen.ExerciseDemo;
-    const demoExercises = [MOCK_EXERCISES[0], MOCK_EXERCISES[1] , MOCK_EXERCISES[2]];
+    const allExercises = [...MOCK_EXERCISES, ...extraExercises];
+    const demoExercises = [allExercises[0], allExercises[1] , allExercises[2]].filter(Boolean);
     const sessionNumber = currentUser ? (currentUser.sessionCount || 1) : 1;
-    const practiceExercises = MOCK_EXERCISES.filter((ex) => (ex.session ?? 1) === sessionNumber).sort((a, b) => (a.step ?? 0) - (b.step ?? 0)); // אימון מבוסס על session
+    const practiceExercises = allExercises
+      .filter((ex) => (ex.session ?? 1) === sessionNumber)
+      .sort((a, b) => (a.step ?? 0) - (b.step ?? 0)); // אימון מבוסס על session
     const exerciseToUse = isDemo ? demoExercises[demoIndex] : practiceExercises[practiceIndex];
+
+    // אם לא נמצא תרגיל (אינדקס מחוץ לטווח), חוזרים לדשבורד ומאפסים אינדקסים כדי למנוע קריסה
+    if (!exerciseToUse) {
+      setPracticeIndex(0);
+      setScreen(AppScreen.Dashboard);
+      return null;
+    }
     const mode = screen === AppScreen.ExerciseDemo ? 'demo' : screen === AppScreen.ExerciseTraining ? 'training' : 'mediated';
     const exitHandler = screen === AppScreen.ExerciseMediated ? () => setScreen(AppScreen.Dashboard) : undefined;
     const handleDemoComplete = () => {
@@ -441,6 +485,14 @@ export default function App() {
         setPracticeIndex(nextIndex);
         // persist progress (user is now at next step)
         await persistUserProgress(currentUser.id, sessionNumber, nextIndex);
+        // also reflect on user object and participants list for crash recovery display
+        setCurrentUser((prev) => (prev ? { ...prev, practiceIndex: nextIndex } : prev));
+        try {
+          const idx = participants.findIndex((p) => p.id === currentUser.id);
+          if (idx >= 0) participants[idx].practiceIndex = nextIndex;
+        } catch (e) {
+          // ignore if participants not mutable
+        }
       } else {
         // persist metric backups and then advance session
         await persistUserMetricsLocally(currentUser.id);
@@ -449,12 +501,15 @@ export default function App() {
         // update in-memory participants list for consistency
         try {
           const idx = participants.findIndex((p) => p.id === prev.id);
-          if (idx >= 0) participants[idx].sessionCount = newCount;
+          if (idx >= 0) {
+            participants[idx].sessionCount = newCount;
+            participants[idx].practiceIndex = 0;
+          }
         } catch (e) {
           // ignore if participants not mutable
         }
         // update current user and persist new progress (start of next session)
-        setCurrentUser({ ...prev, sessionCount: newCount });
+        setCurrentUser({ ...prev, sessionCount: newCount, practiceIndex: 0 });
         await persistUserProgress(prev.id, newCount, 0);
         setScreen(AppScreen.Dashboard);
       }
@@ -547,11 +602,11 @@ export default function App() {
       const prog = await loadUserProgress(currentUser.id);
       if (prog) {
         // restore sessionCount and practiceIndex
-        setCurrentUser((prev) => (prev ? { ...prev, sessionCount: prog.sessionCount } : prev));
+        setCurrentUser((prev) => (prev ? { ...prev, sessionCount: prog.sessionCount, practiceIndex: prog.stepIndex || 0 } : prev));
         setPracticeIndex(prog.stepIndex || 0);
       } else {
         // ensure starting at beginning of session
-        setPracticeIndex(0);
+        setPracticeIndex(currentUser.practiceIndex ?? 0);
       }
     }
     setScreen(target);
