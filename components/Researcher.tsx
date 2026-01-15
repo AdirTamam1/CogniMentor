@@ -7,6 +7,7 @@ const cogniLogo = require('../assets/images/reallogo.png');
 const dynamicLogo = require('../assets/images/main1.png');
 const menuIconLogout = require('../assets/images/menu7.png');
 const stepsIcon = require('../assets/images/steps.png');
+// use an emoji symbol for the research role icon instead of an image
 
 interface ResearcherProps {
   user: User;
@@ -31,7 +32,7 @@ export const Researcher: React.FC<ResearcherProps> = ({ user, onLogout, onShowSt
 
   return (
     <SafeAreaView style={styles.root}>
-      <AppHeader title="מסך חוקר" user={user} roleLabel="חוקר" onHome={onLogout} onStats={onShowStats} />
+      <AppHeader title="מסך חוקר" user={user} roleLabel="חוקר" roleIconSymbol={'🔍'} onHome={onLogout} onStats={onShowStats} />
 
       <View style={styles.body}>
         <View style={styles.sidebar}>

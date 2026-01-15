@@ -8,7 +8,7 @@ import { ParticipantEntry } from './components/ParticipantEntry';
 import { Researcher } from './components/Researcher';
 import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
 import './serverMockData';
-import { AppScreen, ExerciseMetrics, LoginRequest, User } from './types';
+import { AppScreen, ExerciseMetrics, Group, LoginRequest, User } from './types';
 const cogniLogo = require('./assets/images/reallogo.png');
 const dynamicLogo = require('./assets/images/main1.png');
 const finishOwl = require('./assets/images/finish_targil.png');
@@ -275,7 +275,8 @@ export default function App() {
     const metricsForUser = currentUser ? userMetrics[currentUser.id] || [] : [];
     const isDemo = screen === AppScreen.ExerciseDemo;
     const demoExercises = [MOCK_EXERCISES[0], MOCK_EXERCISES[1] , MOCK_EXERCISES[2]];
-    const practiceExercises = MOCK_EXERCISES.slice(0, 2); // באימון/אימון מתווך מציגים רק את שני התרגילים הראשונים
+    const sessionNumber = currentUser ? (currentUser.sessionCount || 1) : 1;
+    const practiceExercises = MOCK_EXERCISES.filter((ex) => (ex.session ?? 1) === sessionNumber).sort((a, b) => (a.step ?? 0) - (b.step ?? 0)); // אימון מבוסס על session
     const exerciseToUse = isDemo ? demoExercises[demoIndex] : practiceExercises[practiceIndex];
     const mode = screen === AppScreen.ExerciseDemo ? 'demo' : screen === AppScreen.ExerciseTraining ? 'training' : 'mediated';
     const exitHandler = screen === AppScreen.ExerciseMediated ? () => setScreen(AppScreen.Dashboard) : undefined;
@@ -292,6 +293,20 @@ export default function App() {
         setPracticeIndex(nextIndex);
       } else {
         await persistUserMetricsLocally(currentUser!.id);
+        // increment participant sessionCount so next time they start exercises they'll get the next session
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const newCount = (prev.sessionCount || 1) + 1;
+          const nextUser = { ...prev, sessionCount: newCount };
+          // update in-memory participants list for consistency
+          try {
+            const idx = participants.findIndex((p) => p.id === prev.id);
+            if (idx >= 0) participants[idx].sessionCount = newCount;
+          } catch (e) {
+            // ignore if participants not mutable
+          }
+          return nextUser;
+        });
         setScreen(AppScreen.Dashboard);
       }
     };
@@ -360,14 +375,30 @@ export default function App() {
     );
   }
 
+  const handleNavigate = (target: AppScreen) => {
+    // enforce participant group access rules:
+    // Group.Mediated (1) => only ExerciseMediated
+    // Group.Training (0) => only ExerciseTraining
+    if (target === AppScreen.ExerciseMediated) {
+      if (!currentUser) return;
+      if (currentUser.group !== Group.Mediated) return;
+    }
+    if (target === AppScreen.ExerciseTraining) {
+      if (!currentUser) return;
+      if (currentUser.group !== Group.Training) return;
+    }
+    setScreen(target);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
+
       <DashboardShell
         user={currentUser!}
         currentScreen={screen}
         title={getScreenTitle(screen)}
-        onNavigate={setScreen}
+        onNavigate={handleNavigate}
         onLogout={() => {
           setScreen(AppScreen.Login);
           setCurrentUser(null);

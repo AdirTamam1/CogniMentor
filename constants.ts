@@ -33,11 +33,25 @@ export const getAvatarUri = (avatarId?: string, fallbackSeed?: string) => {
     return `https://api.dicebear.com/7.x/avataaars/png?seed=${seed}`;
 };
 
-export const MOCK_EXERCISES: Exercise[] = SERVER_MOCK_DATA.exercises.map((ex) => ({
-    ...ex,
-    boards: ex.boards as [any, any, any],
-    targetBoard: ex.targetBoard as any,
-}));
+export const MOCK_EXERCISES: Exercise[] = ((): Exercise[] => {
+    if ((SERVER_MOCK_DATA as any).sessions) {
+        // flatten sessions into ordered exercises, preserving session and step
+        return (SERVER_MOCK_DATA as any).sessions.flatMap((s: any) =>
+            s.exercises.map((ex: any, idx: number) => ({
+                ...ex,
+                boards: ex.boards as [any, any, any],
+                targetBoard: ex.targetBoard as any,
+                session: ex.session ?? s.sessionNumber,
+                step: ex.step ?? idx + 1,
+            }))
+        );
+    }
+    return SERVER_MOCK_DATA.exercises.map((ex: any) => ({
+        ...ex,
+        boards: ex.boards as [any, any, any],
+        targetBoard: ex.targetBoard as any,
+    }));
+})();
 
 export const mockEmotion: EmotionState = 65;
 

@@ -26,12 +26,14 @@ interface AppHeaderProps {
   title: string;
   user: User;
   roleLabel?: string;
+  roleIcon?: any;
+  roleIconSymbol?: string;
   onExit?: () => void;
   onHome?: () => void;
   onStats?: () => void;
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', onExit, onHome, onStats }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', roleIcon, roleIconSymbol, onExit, onHome, onStats }) => {
   return (
     <View style={styles.header}>
       <View style={styles.headerLeft}>
@@ -61,10 +63,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = '
 
       <View style={styles.headerRight}>
         <Text style={styles.userName}>{roleLabel} {user.firstName} {user.lastName}</Text>
-        <Image
-          source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
-          style={styles.avatar}
-        />
+        {roleIcon ? (
+          <Image source={roleIcon} style={styles.avatar} />
+        ) : roleIconSymbol ? (
+          <View style={[styles.avatar, styles.roleSymbolWrap]}>
+            <Text style={styles.roleSymbol}>{roleIconSymbol}</Text>
+          </View>
+        ) : (
+          <Image
+            source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
+            style={styles.avatar}
+          />
+        )}
       </View>
     </View>
   );
@@ -237,6 +247,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
     marginRight: 6,
+  },
+  roleSymbolWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  roleSymbol: {
+    fontSize: 18,
   },
   avatar: {
     width: 40,

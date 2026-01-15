@@ -5,9 +5,9 @@ export enum Gender {
 }
 
 export enum Group {
-  Experimental = 1,
-  Control = 2,
-  Unassigned = 3
+  Training = 0,
+  Mediated = 1,
+  Unassigned = 2
 }
 
 export enum CubeColor {
@@ -37,6 +37,8 @@ export interface Exercise {
   boards: [BoardState, BoardState, BoardState];
   targetBoard: BoardState;
   rules: string[];
+  session?: number;
+  step?: number;
 }
 
 export interface User {
