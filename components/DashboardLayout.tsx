@@ -28,14 +28,15 @@ interface AppHeaderProps {
   roleLabel?: string;
   roleIcon?: any;
   roleIconSymbol?: string;
+  backgroundColor?: string;
   onExit?: () => void;
   onHome?: () => void;
   onStats?: () => void;
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', roleIcon, roleIconSymbol, onExit, onHome, onStats }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', roleIcon, roleIconSymbol, backgroundColor, onExit, onHome, onStats }) => {
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, backgroundColor ? { backgroundColor } : null]}>
       <View style={styles.headerLeft}>
         <View style={styles.brandLogoWrap}>
           <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />

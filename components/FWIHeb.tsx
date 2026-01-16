@@ -1,7 +1,9 @@
 import { AVPlaybackStatus, ResizeMode, Video } from 'expo-av';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import FWI_QUESTIONS from '../serverMockData-FWI.json';
 import { CubeColor, Diagnosis, FWIGridCell, FWIPhase, FWIQuestion, FWIQuestionResult, FWIShapeType, FWISize, FWITestResult, Gender, User } from '../types';
+import { computeCorrectAnswers } from './FWI-solver';
 import { FWIGrid } from './FWIGrid';
 
 // Demo video
@@ -116,130 +118,33 @@ const generateRandomGrid = (questionId: string): FWIGridCell[] => {
   return grid;
 };
 
-// The 10 FWI-Heb questions
-const FWI_QUESTIONS: Omit<FWIQuestion, 'grid' | 'correctAnswerIds'>[] = [
-  {
-    id: 'fwi-1',
-    instruction: 'סמן/י את כל המשולשים.',
-    instructionMale: 'סמן את כל המשולשים.',
-    instructionFemale: 'סמני את כל המשולשים.',
-    instructionOther: 'סמנו את כל המשולשים.',
-  },
-  {
-    id: 'fwi-2',
-    instruction: 'סמן/י את כל המשולשים האדומים.',
-    instructionMale: 'סמן את כל המשולשים האדומים.',
-    instructionFemale: 'סמני את כל המשולשים האדומים.',
-    instructionOther: 'סמנו את כל המשולשים האדומים.',
-  },
-  {
-    id: 'fwi-3',
-    instruction: 'סמן/י את הריבוע הכחול הגדול.',
-    instructionMale: 'סמן את הריבוע הכחול הגדול.',
-    instructionFemale: 'סמני את הריבוע הכחול הגדול.',
-    instructionOther: 'סמנו את הריבוע הכחול הגדול.',
-  },
-  {
-    id: 'fwi-4',
-    instruction: 'סמן/י את העיגול הצהוב הקטן, ואחריו את המשולש האדום הגדול.',
-    instructionMale: 'סמן את העיגול הצהוב הקטן, ואחריו סמן את המשולש האדום הגדול.',
-    instructionFemale: 'סמני את העיגול הצהוב הקטן, ואחריו סמני את המשולש האדום הגדול.',
-    instructionOther: 'סמנו את העיגול הצהוב הקטן, ואחריו סמנו את המשולש האדום הגדול.',
-    requiresOrder: true,
-  },
-  {
-    id: 'fwi-5',
-    instruction: 'סמן/י את כל הריבועים, חוץ מהריבוע הצהוב הקטן.',
-    instructionMale: 'סמן את כל הריבועים, חוץ מהריבוע הצהוב הקטן.',
-    instructionFemale: 'סמני את כל הריבועים, חוץ מהריבוע הצהוב הקטן.',
-    instructionOther: 'סמנו את כל הריבועים, חוץ מהריבוע הצהוב הקטן.',
-  },
-  {
-    id: 'fwi-6',
-    instruction: 'סמן/י את כל הצורות שאינן בצבע כחול.',
-    instructionMale: 'סמן את כל הצורות שאינן בצבע כחול.',
-    instructionFemale: 'סמני את כל הצורות שאינן בצבע כחול.',
-    instructionOther: 'סמנו את כל הצורות שאינן בצבע כחול.',
-  },
-  {
-    id: 'fwi-7',
-    instruction: 'סמן/י את כל העיגולים הגדולים ואחר כך את כל המשולשים הקטנים.',
-    instructionMale: 'סמן את כל העיגולים הגדולים ואחר כך את כל המשולשים הקטנים.',
-    instructionFemale: 'סמני את כל העיגולים הגדולים ואחר כך את כל המשולשים הקטנים.',
-    instructionOther: 'סמנו את כל העיגולים הגדולים ואחר כך את כל המשולשים הקטנים.',
-    requiresOrder: true,
-  },
-  {
-    id: 'fwi-8',
-    instruction: 'סמן/י בדיוק שני משולשים אדומים ואת העיגול הכחול הקטן.',
-    instructionMale: 'סמן בדיוק שני משולשים אדומים ואת העיגול הכחול הקטן.',
-    instructionFemale: 'סמני בדיוק שני משולשים אדומים ואת העיגול הכחול הקטן.',
-    instructionOther: 'סמנו בדיוק שני משולשים אדומים ואת העיגול הכחול הקטן.',
-  },
-  {
-    id: 'fwi-9',
-    instruction: 'סמן/י את הצורות האדומות הגדולות ואחר כך את הצורות הצהובות הקטנות.',
-    instructionMale: 'סמן את הצורות האדומות הגדולות ואחר כך את הצורות הצהובות הקטנות.',
-    instructionFemale: 'סמני את הצורות האדומות הגדולות ואחר כך את הצורות הצהובות הקטנות.',
-    instructionOther: 'סמנו את הצורות האדומות הגדולות ואחר כך את הצורות הצהובות הקטנות.',
-    requiresOrder: true,
-  },
-  {
-    id: 'fwi-10',
-    instruction: 'סמן/י את כל הצורות שהן לא עיגול וגם לא בצבע אדום.',
-    instructionMale: 'סמן את כל הצורות שהן לא עיגול וגם לא בצבע אדום.',
-    instructionFemale: 'סמני את כל הצורות שהן לא עיגול וגם לא בצבע אדום.',
-    instructionOther: 'סמנו את כל הצורות שהן לא עיגול וגם לא בצבע אדום.',
-  },
-];
-
-// Compute correct answers based on question and grid
-const computeCorrectAnswers = (questionId: string, grid: FWIGridCell[]): string[] => {
-  switch (questionId) {
-    case 'fwi-1': // All triangles
-      return grid.filter(c => c.shape === 'triangle').map(c => c.id);
-    case 'fwi-2': // All red triangles
-      return grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red).map(c => c.id);
-    case 'fwi-3': // Big blue square
-      return grid.filter(c => c.shape === 'square' && c.color === CubeColor.Blue && c.size === 'big').map(c => c.id);
-    case 'fwi-4': // Small yellow circle, then big red triangle (order matters)
-      const smallYellowCircle = grid.filter(c => c.shape === 'circle' && c.color === CubeColor.Yellow && c.size === 'small').map(c => c.id);
-      const bigRedTriangle = grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red && c.size === 'big').map(c => c.id);
-      return [...smallYellowCircle, ...bigRedTriangle];
-    case 'fwi-5': // All squares except small yellow square
-      return grid.filter(c => c.shape === 'square' && !(c.color === CubeColor.Yellow && c.size === 'small')).map(c => c.id);
-    case 'fwi-6': // All shapes not blue
-      return grid.filter(c => c.color !== CubeColor.Blue).map(c => c.id);
-    case 'fwi-7': // Big circles then small triangles (order matters)
-      const bigCircles = grid.filter(c => c.shape === 'circle' && c.size === 'big').map(c => c.id);
-      const smallTriangles = grid.filter(c => c.shape === 'triangle' && c.size === 'small').map(c => c.id);
-      return [...bigCircles, ...smallTriangles];
-    case 'fwi-8': // Exactly 2 red triangles + small blue circle
-      const redTriangles = grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red).map(c => c.id).slice(0, 2);
-      const smallBlueCircle = grid.filter(c => c.shape === 'circle' && c.color === CubeColor.Blue && c.size === 'small').map(c => c.id);
-      return [...redTriangles, ...smallBlueCircle];
-    case 'fwi-9': // Big red shapes then small yellow shapes (order matters)
-      const bigRed = grid.filter(c => c.color === CubeColor.Red && c.size === 'big').map(c => c.id);
-      const smallYellow = grid.filter(c => c.color === CubeColor.Yellow && c.size === 'small').map(c => c.id);
-      return [...bigRed, ...smallYellow];
-    case 'fwi-10': // Not circle AND not red
-      return grid.filter(c => c.shape !== 'circle' && c.color !== CubeColor.Red).map(c => c.id);
+const genderizedWelcome = (user: User): string => {
+  switch (user.gender) {
+    case Gender.Male:
+      return "ברוך הבא";
+    case Gender.Female:
+      return "ברוכה הבאה";
     default:
-      return [];
+      return "ברוכים הבאים";
   }
 };
 
 // Get greeting text based on gender
 const getGreeting = (user: User): string => {
   const name = user.firstName;
+  var welcome: string;
   switch (user.gender) {
     case Gender.Male:
-      return `${name}, ברוך הבא לאתגר הצורות! לפני שנתחיל, נעבור על הסבר קצר כדי להבין איך משחקים.`;
+      welcome = "ברוך הבא"; 
+      break;
     case Gender.Female:
-      return `${name}, ברוכה הבאה לאתגר הצורות! לפני שנתחיל, נעבור על הסבר קצר כדי להבין איך משחקים.`;
+      welcome = "ברוכה הבאה"; 
+      break;
     default:
-      return `${name}, ברוכים הבאים לאתגר הצורות! לפני שנתחיל, נעבור על הסבר קצר כדי להבין איך משחקים.`;
+      welcome = "ברוכים הבאים"; 
+      break;
   }
+  return `${name}, ${genderizedWelcome(user)} לאתגר הצורות! לפני שנתחיל, נעבור על הסבר קצר כדי להבין איך משחקים.`;
 };
 
 // Get instruction text based on gender
@@ -293,15 +198,14 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
     const answers = computeCorrectAnswers(baseQuestion.id, grid);
     
     // Ensure there's at least one correct answer; regenerate if needed
-    if (answers.length === 0) {
+    while (answers.length === 0) { // todo, prone to (effectively) infinite loop if the question is impossible - add a hand made Q&A as fallback after N tries
       const newGrid = generateRandomGrid(baseQuestion.id);
       const newAnswers = computeCorrectAnswers(baseQuestion.id, newGrid);
       setCurrentGrid(newGrid);
       setCorrectAnswers(newAnswers);
-    } else {
-      setCurrentGrid(grid);
-      setCorrectAnswers(answers);
-    }
+    } 
+    setCurrentGrid(grid);
+    setCorrectAnswers(answers);
     
     setSelectedCells([]);
     setShowInstruction(true);
@@ -448,22 +352,47 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
     switch (phase) {
       case 'opening':
         return (
-          <View style={styles.centeredContainer}>
-            <Text style={styles.greetingText}>{getGreeting(user)}</Text>
-          </View>
+          <TouchableOpacity style={styles.openingContainer} onPress={() => setPhase('howToPlay')}>
+
+            <View style={styles.openingContent}>
+              <Text style={styles.participantName}>{user.firstName}</Text>
+              <Text style={styles.welcomeLarge}>{genderizedWelcome(user)} לאתגר הצורות!</Text>
+              <Text style={styles.openingSubtitle}>לפני שנתחיל, נעבור על הסבר קצר כדי להבין איך משחקים.</Text>
+            </View>
+
+            <View style={styles.openingFooter}>
+              <View style={styles.footerLeft}>
+                <Image source={require('../assets/images/reallogo.png')} style={styles.footerLogo} />
+                <View style={styles.footerBrand}>
+                  <Text style={styles.footerBrandName}>CogniMentor</Text>
+                  <Text style={styles.footerBrandSub}>FWI-Heb: Following Written Instructions (Hebrew)</Text>
+                </View>
+              </View>
+
+              <Text style={styles.footerCopyright}>All Rights Reserved ©</Text>
+
+              <View style={styles.footerRight}>
+                <Image source={require('../assets/images/main1.png')} style={styles.dynamicImage} />
+                <Text style={styles.dynamicAssessmentText}>Dynamic Assessment</Text>
+                <Text style={styles.professorText}>David Tzuriel Prof.</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
         );
       
       case 'howToPlay':
         return (
-          <View style={styles.centeredContainer}>
-            <Text style={styles.titleText}>איך משחקים?</Text>
-            <View style={styles.stepsContainer}>
-              <Text style={styles.stepText}>1. קוראים את ההוראה שמופיעה למעלה.</Text>
-              <Text style={styles.stepText}>2. מסמנים את הצורות המתאימות בלוח.</Text>
-              <Text style={styles.stepText}>3. לוחצים על כפתור "סיימתי".</Text>
+          <View style={styles.howToPlayContainer}>
+            <View style={styles.howToPlayContent}>
+              <Text style={styles.titleText}>איך משחקים?</Text>
+              <View style={styles.stepsContainer}>
+                <Text style={styles.stepText}>1. קוראים את ההוראה שמופיעה למעלה.</Text>
+                <Text style={styles.stepText}>2. מסמנים את הצורות המתאימות בלוח.</Text>
+                <Text style={styles.stepText}>3. לוחצים על כפתור "סיימתי".</Text>
+              </View>
             </View>
-            <TouchableOpacity style={styles.continueButton} onPress={() => setPhase('demo')}>
-              <Text style={styles.continueButtonText}>המשך</Text>
+            <TouchableOpacity style={styles.arrowButton} onPress={() => setPhase('demo')}>
+              <Text style={styles.arrowButtonText}>המשך</Text>
             </TouchableOpacity>
           </View>
         );
@@ -524,9 +453,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
                 <Text style={styles.instructionText}>
                   {getInstruction(currentQuestionBase, user.gender)}
                 </Text>
-              ) : (
-                <Text style={styles.instructionHiddenText}>שאלה {questionIndex + 1} מתוך 10</Text>
-              )}
+              ) : ""}
             </View>
             
             <View style={styles.gridWrapper}>
@@ -578,13 +505,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
       {renderPhase()}
       
       {/* Navigation buttons for non-test phases */}
-      {(phase === 'opening' || phase === 'howToPlay' || phase === 'demo' || phase === 'transition') && (
-        <View style={styles.navButtons}>
-          <TouchableOpacity style={styles.backButton} onPress={onExit}>
-            <Text style={styles.backButtonText}>חזור</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {(phase === 'opening' || phase === 'demo' || phase === 'transition')}
     </View>
   );
 };
@@ -608,7 +529,7 @@ const styles = StyleSheet.create({
     lineHeight: 42,
   },
   titleText: {
-    fontSize: 32,
+    fontSize: 36, // Increased font size
     fontWeight: '700',
     color: '#1f2937',
     marginBottom: 24,
@@ -702,11 +623,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    padding: 4,
+    width: '100%',
   },
   bottomPanel: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#f3f4f6',
@@ -770,5 +692,138 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  howToPlayContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+    justifyContent: 'space-between',
+    paddingBottom: 40,
+  },
+  howToPlayContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  arrowButton: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginLeft: 24,
+    alignSelf: 'flex-start',
+  },
+  arrowButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  openingContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  header: {
+    height: 64,
+    backgroundColor: '#9b59b6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+  },
+  headerSide: {
+    width: 48,
+  },
+  headerTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  openingContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  participantName: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  welcomeLarge: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+  openingSubtitle: {
+    fontSize: 20,
+    color: '#374151',
+    textAlign: 'center',
+  },
+  openingFooter: {
+    height: 80,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+  },
+  footerLogoText: {
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '700',
+  },
+  footerCopyright: {
+    fontSize: 12,
+    color: '#9ca3af',
+  },
+  dynamicImage: {
+    width: 100,
+    height: 100,
+    resizeMode: 'contain',
+    alignSelf: 'center',
+    marginBottom: 8,
+  },
+  dynamicAssessmentText: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: 'red', // Changed color to red
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  professorText: {
+    fontSize: 16, // Smaller font size
+    color: '#4b5563',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  footerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  footerLogo: {
+    width: 46,
+    height: 46,
+    resizeMode: 'contain',
+    marginRight: 8,
+  },
+  footerBrand: {
+    flexDirection: 'column',
+  },
+  footerBrandName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  footerBrandSub: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  footerRight: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

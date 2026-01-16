@@ -13,8 +13,8 @@ interface FWIGridProps {
 const getShapeImage = (shape: FWIShapeType, color: CubeColor, size: FWISize) => {
   const colorName = color === CubeColor.Red ? 'red' : color === CubeColor.Blue ? 'blue' : 'yellow';
   
-  // Static require mapping for all shape combinations
-  const images: Record<string, any> = {
+  // Define a more specific type for the image mapping
+  const images: Record<`${FWISize}-${'red' | 'blue' | 'yellow'}-${FWIShapeType}`, any> = {
     'big-red-triangle': require('../assets/images/FWI-big-red-triangle.png'),
     'big-red-square': require('../assets/images/FWI-big-red-square.png'),
     'big-red-circle': require('../assets/images/FWI-big-red-circle.png'),
@@ -42,13 +42,18 @@ const getShapeImage = (shape: FWIShapeType, color: CubeColor, size: FWISize) => 
 export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPress, disabled = false }) => {
   const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
   const rows = [1, 2, 3];
+  // Calculate responsive cell size: (container width - padding - margins) / 6 columns
+  // Assuming container is 100% width - 24px padding = ~350px on most phones
+  // With 6 columns and margins: (350 - 24 - 60) / 6 = ~44px per cell
+  // But we want it as large as possible, so use a percentage-based approach
+  const cellSize = 80; // Base size, will be scaled based on screen
 
   const getCellByPosition = (col: string, row: number): FWIGridCell | undefined => {
     return cells.find(c => c.id === `${col}${row}`);
   };
 
   return (
-    <View style={styles.gridContainer}>
+    <View style={[styles.gridContainer, { flex: 1 }]}>
       {/* Grid rows */}
       {rows.map(row => (
         <View key={row} style={styles.gridRow}>
@@ -58,6 +63,7 @@ export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPres
             
             const isSelected = selectedIds.includes(cell.id);
             const shapeImage = getShapeImage(cell.shape, cell.color, cell.size);
+            const shapeImageStyle = cell.size === 'small' ? [styles.shapeImage, styles.smallShapeImage] : styles.shapeImage;
             
             return (
               <TouchableOpacity
@@ -67,7 +73,7 @@ export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPres
                 activeOpacity={0.7}
                 disabled={disabled}
               >
-                <Image source={shapeImage} style={styles.shapeImage} resizeMode="contain" />
+                <Image source={shapeImage} style={shapeImageStyle} resizeMode="contain" />
                 <Text style={styles.cellLabel}>{cell.id}</Text>
               </TouchableOpacity>
             );
@@ -80,31 +86,37 @@ export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPres
 
 const styles = StyleSheet.create({
   gridContainer: {
+    flex: 1,
     backgroundColor: '#f8f9fa',
     borderRadius: 16,
-    padding: 12,
+    padding: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    flex: 1,
   },
   cell: {
-    width: 90,
-    height: 90,
+    flex: 1,
+    aspectRatio: 1,
     backgroundColor: '#fff',
     borderRadius: 8,
-    margin: 4,
+    margin: 1,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
     borderColor: '#e5e7eb',
     position: 'relative',
+    maxHeight: '100%',
+    maxWidth: '100%',
   },
   cellSelected: {
     borderColor: '#FFEB3B',
@@ -112,13 +124,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDE7',
   },
   emptyCell: {
-    width: 90,
-    height: 90,
-    margin: 4,
+    flex: 1,
+    aspectRatio: 1,
+    margin: 1,
   },
   shapeImage: {
-    width: 65,
-    height: 65,
+      width: '75%',
+    height: '75%',
+  },
+  smallShapeImage: {
+    width: '35%',
+    height: '35%',
   },
   cellLabel: {
     position: 'absolute',

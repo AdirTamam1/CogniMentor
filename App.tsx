@@ -219,7 +219,7 @@ export default function App() {
       case AppScreen.ResearcherDashboard:
         return 'דשבורד חוקר';
       case AppScreen.FWIHeb:
-        return 'אתגר הצורות - FWI-Heb';
+        return 'אתגר הצורות';
       case AppScreen.Dashboard:
       default:
         return 'מסך ראשי';
@@ -436,6 +436,7 @@ export default function App() {
         <AppHeader
           title={getScreenTitle(screen)}
           user={currentUser}
+          backgroundColor="#9966ff"
           onHome={() => setScreen(AppScreen.Dashboard)}
         />
         <FWIHeb
