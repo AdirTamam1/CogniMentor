@@ -19,7 +19,7 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
   const [verifyError, setVerifyError] = useState('');
 
   const handleVerify = () => {
-    const user = participants.find((u) => u.id === participantId.trim());
+    const user = participants.find((u) => u.participantId === participantId.trim());
     if (user) {
       setFirstName(user.firstName);
       setLastName(user.lastName);
