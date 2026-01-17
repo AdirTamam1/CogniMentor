@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import FWI_QUESTIONS from '../serverMockData-FWI.json';
 import { CubeColor, Diagnosis, FWIGridCell, FWIPhase, FWIQuestion, FWIQuestionResult, FWIShapeType, FWISize, FWITestResult, Gender, User } from '../types';
-import { computeCorrectAnswers } from './FWI-solver';
+import { computeCorrectAnswers, getCorrectAnswers } from './FWI-solver';
 import { FWIGrid } from './FWIGrid';
 
 // Demo video
@@ -195,17 +195,24 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   const initializeQuestion = useCallback((index: number) => {
     const baseQuestion = FWI_QUESTIONS[index];
     const grid = generateRandomGrid(baseQuestion.id);
-    const answers = computeCorrectAnswers(baseQuestion.id, grid);
+    const answers = getCorrectAnswers(baseQuestion.id, grid);
     
     // Ensure there's at least one correct answer; regenerate if needed
-    while (answers.length === 0) { // todo, prone to (effectively) infinite loop if the question is impossible - add a hand made Q&A as fallback after N tries
+    let attempts = 0;
+    let finalGrid = grid;
+    let finalAnswers = answers;
+    
+    while (finalAnswers.length === 0 && attempts < 10) {
       const newGrid = generateRandomGrid(baseQuestion.id);
-      const newAnswers = computeCorrectAnswers(baseQuestion.id, newGrid);
-      setCurrentGrid(newGrid);
-      setCorrectAnswers(newAnswers);
-    } 
-    setCurrentGrid(grid);
-    setCorrectAnswers(answers);
+      finalAnswers = getCorrectAnswers(baseQuestion.id, newGrid);
+      if (finalAnswers.length > 0) {
+        finalGrid = newGrid;
+      }
+      attempts++;
+    }
+    
+    setCurrentGrid(finalGrid);
+    setCorrectAnswers(finalAnswers);
     
     setSelectedCells([]);
     setShowInstruction(true);
@@ -289,17 +296,20 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   const checkAnswer = (): boolean => {
     if (!currentQuestionBase || correctAnswers.length === 0) return false;
     
-    const selected = selectedCells;
+    // Reorder the grid based on the order shapes were selected
+    const reorderedGrid = selectedCells
+      .map(id => currentGrid.find(cell => cell.id === id))
+      .filter(Boolean) as FWIGridCell[];
     
-    if (currentQuestionBase.requiresOrder) {
-      // For ordered questions, check exact sequence
-      if (selected.length !== correctAnswers.length) return false;
-      return selected.every((id, idx) => correctAnswers[idx] === id);
-    } else {
-      // For unordered, check set equality
-      if (selected.length !== correctAnswers.length) return false;
-      return selected.every(id => correctAnswers.includes(id)) && correctAnswers.every(id => selected.includes(id));
-    }
+    const result = computeCorrectAnswers(
+      currentQuestionBase.id,
+      reorderedGrid,
+      selectedCells,
+      currentQuestionBase.requiresOrder
+    );
+    
+    // result: -1 = unsolvable, 0 = incorrect, 1 = correct
+    return result === 1;
   };
 
   const handleSubmit = () => {

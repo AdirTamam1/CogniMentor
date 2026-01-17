@@ -1,6 +1,7 @@
 import { CubeColor, FWIGridCell } from '../types';
 
-export const computeCorrectAnswers = (questionId: string, grid: FWIGridCell[]): string[] => {
+// Helper function to compute the correct answers for a given question
+const getCorrectAnswersForQuestion = (questionId: string, grid: FWIGridCell[]): string[] => {
   switch (questionId) {
     case 'fwi-1': // All triangles
       return grid.filter(c => c.shape === 'triangle').map(c => c.id);
@@ -34,5 +35,45 @@ export const computeCorrectAnswers = (questionId: string, grid: FWIGridCell[]): 
       return [];
   }
 };
+
+/**
+ * Validates a suggested solution for a given FWI question.
+ * @param questionId - The ID of the question (e.g., 'fwi-1')
+ * @param grid - The grid of cells for the question
+ * @param suggestedSolution - The user's suggested solution (array of cell IDs)
+ * @param requiresOrder - Whether the question requires a specific order
+ * @returns -1 if unsolvable, 1 if correct, 0 if incorrect
+ */
+export const computeCorrectAnswers = (
+  questionId: string,
+  grid: FWIGridCell[],
+  suggestedSolution: string[],
+  requiresOrder: boolean = false
+): number => {
+  // First, compute the correct answers for this question
+  const correctAnswers = getCorrectAnswersForQuestion(questionId, grid);
+  
+  // Check if the grid is unsolvable (no correct answers exist)
+  if (correctAnswers.length === 0) {
+    return -1;
+  }
+  
+  // Check if the suggested solution matches the correct answers
+  if (requiresOrder) {
+    // For ordered questions, check exact sequence
+    if (suggestedSolution.length !== correctAnswers.length) return 0;
+    const isCorrect = suggestedSolution.every((id, idx) => correctAnswers[idx] === id);
+    return isCorrect ? 1 : 0;
+  } else {
+    // For unordered questions, check set equality
+    if (suggestedSolution.length !== correctAnswers.length) return 0;
+    const isCorrect = suggestedSolution.every(id => correctAnswers.includes(id)) && 
+                      correctAnswers.every(id => suggestedSolution.includes(id));
+    return isCorrect ? 1 : 0;
+  }
+};
+
+// Export the helper function for use in initialization
+export const getCorrectAnswers = getCorrectAnswersForQuestion;
 
 export default computeCorrectAnswers;
