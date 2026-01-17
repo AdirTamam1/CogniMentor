@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { BoardState, CubeColor, Exercise, SlotId } from '../types';
 import { Board } from './Board';
 
@@ -41,7 +41,7 @@ interface AddExerciseProps {
 
 export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
   const [exerciseId] = useState('new');
-  const [sessionNumber] = useState('1');
+  const [sessionNumber, setSessionNumber] = useState('1');
   const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
   const [placements, setPlacements] = useState<Record<number, Record<string, PiecePlacement>>>({});
   const idCounter = useRef(0);
@@ -119,10 +119,18 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
         </View>
 
         <View style={styles.bankRow}>
-          <View style={styles.completeWrapper}>
+          <View style={styles.inlineControls}>
             <TouchableOpacity style={[styles.completeButton, styles.completeButtonRaised]} onPress={handleSave} activeOpacity={0.85}>
               <Text style={styles.completeButtonText}>הוסף</Text>
             </TouchableOpacity>
+            <TextInput
+              value={sessionNumber}
+              onChangeText={setSessionNumber}
+              keyboardType="number-pad"
+              style={styles.sessionInput}
+              placeholder="מפגש"
+              placeholderTextColor="#9ca3af"
+            />
           </View>
           {bankOrder.map((color) =>
             [...bankSizes].reverse().map((size) => {
@@ -211,6 +219,23 @@ const styles = StyleSheet.create({
     marginHorizontal: 6,
     marginVertical: 6,
   },
+  inlineControls: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    marginRight: 12,
+    marginBottom: 4,
+  },
+  sessionInput: {
+    width: 72,
+    height: 40,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    textAlign: 'center',
+    fontWeight: '700',
+  },
   completeButton: {
     backgroundColor: '#2E7D32',
     paddingHorizontal: 16,
@@ -221,13 +246,6 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -2 }],
   },
   completeButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  completeWrapper: {
-    position: 'absolute',
-    left: 12,
-    bottom: 8,
-    height: slotSize,
-    justifyContent: 'flex-end',
-  },
   draggable: {
     position: 'relative',
     borderRadius: 8,

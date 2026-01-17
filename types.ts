@@ -64,6 +64,14 @@ export interface User {
   school: string;
   city: string;
   avatarId?: string;
+  participantId?: string;
+  age?: number;
+  subgroup?: number;
+  schoolId?: number;
+  cityId?: number;
+  diagnosis?: number;
+  medication?: number;
+  ses?: number;
   sessionCount: number;
   practiceIndex?: number;
   status: 'Active' | 'Inactive';
