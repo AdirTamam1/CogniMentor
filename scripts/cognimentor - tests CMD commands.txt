@@ -1,0 +1,19 @@
+REM tablet emulator using phone resources; l-alt+o to turn off the physical display
+
+scrcpy --start-app=com.anonymous.cognimentorrn --new-display=1920x1200/206 --max-fps=60 --no-vd-system-decorations --select-usb --turn-screen-off --stay-awake --no-power-on
+
+REM alternative:
+--start-app=host.exp.exponent
+
+npm run android
+
+npx expo run:android
+
+REM tablet emulator using Android studio's VM
+
+C:\Users\zohr5\AppData\Local\Android\Sdk\emulator\emulator.exe -no-boot-anim -avd Samsung_Galaxy_Tab_A9
+
+REM add to cold boot
+-no-snapshot-load
+
+REM until we get our hands on the physical tablet
