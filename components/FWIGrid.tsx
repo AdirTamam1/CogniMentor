@@ -14,7 +14,8 @@ const getShapeImage = (shape: FWIShapeType, color: CubeColor, size: FWISize) => 
   const colorName = color === CubeColor.Red ? 'red' : color === CubeColor.Blue ? 'blue' : 'yellow';
   
   // Define a more specific type for the image mapping
-  const images: Record<`${FWISize}-${'red' | 'blue' | 'yellow'}-${FWIShapeType}`, any> = {
+  type ImageKey = `${FWISize}-${'red' | 'blue' | 'yellow'}-${FWIShapeType}`;
+  const images: Record<ImageKey, any> = {
     'big-red-triangle': require('../assets/images/FWI-big-red-triangle.png'),
     'big-red-square': require('../assets/images/FWI-big-red-square.png'),
     'big-red-circle': require('../assets/images/FWI-big-red-circle.png'),
@@ -35,7 +36,7 @@ const getShapeImage = (shape: FWIShapeType, color: CubeColor, size: FWISize) => 
     'small-yellow-circle': require('../assets/images/FWI-small-yellow-circle.png'),
   };
   
-  const key = `${size}-${colorName}-${shape}`;
+  const key: ImageKey = `${size}-${colorName}-${shape}`;
   return images[key];
 };
 

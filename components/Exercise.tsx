@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { BoardState, CubeColor, ExerciseMetrics, Exercise as ExerciseType, SlotId, User } from '../types';
+import { BoardState, CubeColor, DimensionScores, ExerciseMetrics, Exercise as ExerciseType, SlotId, User } from '../types';
 import { Board } from './Board';
 
 interface ExerciseProps {
@@ -13,11 +13,7 @@ interface ExerciseProps {
 
 type SlotKey = `${number}-${number}`; // cell-slot
 
-interface PiecePlacement {
-  slotKey: SlotKey | null;
-  color: CubeColor;
-  size: 1 | 2 | 3 | 4;
-}
+type PiecePlacement = { slotKey: SlotKey; color: CubeColor; size: 1 | 2 | 3 | 4 } | { slotKey: null };
 
 type BankPiece = {
   id: string;
@@ -240,7 +236,7 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
       const absoluteScore: 0 | 1 = correct ? 1 : 0;
       const dimensionScores =
         absoluteScore === 1
-          ? { color: 1, size: 1, number: 1, location: 1 }
+          ? { color: 1, size: 1, number: 1, location: 1 } as DimensionScores
           : computedDimensionScores;
       const successRate = ((dimensionScores.color + dimensionScores.size + dimensionScores.number + dimensionScores.location) / 4) * 100;
       const errorFlags = {
