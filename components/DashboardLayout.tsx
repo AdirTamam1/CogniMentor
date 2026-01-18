@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   header: {
     height: 72,
-    backgroundColor: '#B2EBF2',
+    backgroundColor: '#ace6fe',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

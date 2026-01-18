@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { responsiveWidth } from 'react-native-responsive-dimensions';
-import { BoardState, CubeColor, Exercise as ExerciseType, SlotId, User } from '../types';
+import { BoardState, CubeColor, ErrorFlags, ExerciseMetrics, Exercise as ExerciseType, SlotId, User } from '../types';
 import { Board } from './Board';
 
 // Helper for vw units
@@ -18,7 +18,7 @@ interface ExerciseProps {
 
 type SlotKey = `${number}-${number}`; // cell-slot
 
-type PiecePlacement = { slotKey: SlotKey; color: CubeColor; size: 1 | 2 | 3 | 4 } | { slotKey: null };
+type PiecePlacement = { slotKey: SlotKey | null; color: CubeColor; size: 1 | 2 | 3 | 4 } | { slotKey: null };
 
 type BankPiece = {
   id: string;
@@ -27,14 +27,14 @@ type BankPiece = {
 };
 
 const colorMap: Record<CubeColor, string> = {
-  [CubeColor.Red]: '#D32F2F',
-  [CubeColor.Blue]: '#1976D2',
-  [CubeColor.Yellow]: '#FBC02D',
-  [CubeColor.Green]: '#388E3C',
+  [CubeColor.Green]: '#06A54F',
+  [CubeColor.Yellow]: '#DDBE00',
+  [CubeColor.Blue]: '#0A85EF',
+  [CubeColor.Red]: '#D70808',
 };
 
 // RTL order: Red, Blue, Yellow, Green (displayed right to left)
-const bankOrder = [CubeColor.Green, CubeColor.Yellow, CubeColor.Blue, CubeColor.Red];
+const bankOrder = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
 // RTL sizes: 4, 3, 2, 1 (large to small, right to left)
 const bankSizes: Array<1 | 2 | 3 | 4> = [4, 3, 2, 1];
 const copiesPerType = 1;
@@ -137,15 +137,26 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   }, []);
 
   const [placements, setPlacements] = useState<Record<string, PiecePlacement>>({});
+  const [feedback, setFeedback] = useState('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
+  const [feedbackType, setFeedbackType] = useState<'info' | 'error' | 'success'>('info');
+  const [moveCount, setMoveCount] = useState(0);
+
   const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
   const [showFeedback, setShowFeedback] = useState<'success' | 'failure' | null>(null);
   const idCounter = useRef(0);
-  const [startTime] = useState(Date.now());
+  const startTime = useRef(Date.now());
+  const firstActionRef = useRef<number | null>(null);
 
-  // Reset board whenever a new exercise is loaded
+  // Reset board and feedback whenever a new exercise is loaded
   useEffect(() => {
     setPlacements({});
     setSelectedTemplate(null);
+    setFeedback('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
+    setFeedbackType('info');
+    setMoveCount(0);
+    setShowFeedback(null); // Close the "כל הכבוד!" popup when loading new exercise
+    startTime.current = Date.now();
+    firstActionRef.current = null;
     idCounter.current = 0;
   }, [exercise]);
 
@@ -237,12 +248,31 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
     }
 
     if (isCorrect) {
+      const dimensionScores = computeDimensionScores(board4State, exercise.targetBoard);
+      const errorFlags: ErrorFlags = {
+        color: dimensionScores.color === 0,
+        size: dimensionScores.size === 0,
+        number: dimensionScores.number === 0,
+        location: dimensionScores.location === 0,
+      };
+      const metrics: ExerciseMetrics = {
+        exerciseId: exercise.id,
+        mode,
+        userId: user.id,
+        timestamp: Date.now(),
+        responseTimeMs: firstActionRef.current ? Date.now() - firstActionRef.current : null,
+        taskDurationMs: Date.now() - startTime.current,
+        moveCount,
+        absoluteScore: 1,
+        dimensionScores,
+        successRate: 1,
+        errorFlags,
+        userBoard: board4State,
+        targetBoard: exercise.targetBoard,
+      };
       setShowFeedback('success');
       setTimeout(() => {
-        onComplete({ 
-          success: true,
-          duration: (Date.now() - startTime) / 1000
-        });
+        onComplete(metrics);
       }, 2000);
     } else {
       setShowFeedback('failure');
@@ -257,15 +287,10 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
         <Text style={styles.exerciseInfoText}>מספר תרגיל: {exercise.sequence || '02-05-26'}</Text>
       </View>
 
-      {/* Middle Section: Boards - RTL order: 1, 2, 3, 4 from right to left */}
+      {/* Middle Section: Boards - RTL order: Board 1 on right, Board 4 on left */}
       <View style={styles.middleSection}>
         <View style={styles.boardsRow}>
-          <Board id={1} state={exercise.boards[0]} readOnly title="לוח 1" />
-          <View style={styles.arrow} />
-          <Board id={2} state={exercise.boards[1]} readOnly title="לוח 2" />
-          <View style={styles.arrow} />
-          <Board id={3} state={exercise.boards[2]} readOnly title="לוח 3" />
-          <View style={styles.arrow} />
+          {/* Reversed order per Figma: Board 4 (target) on left, Board 1 on right */}
           <Board
             id={4}
             state={board4State}
@@ -274,6 +299,12 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
             title="לוח 4"
             onSlotPress={(cellId, slotId) => handleSlotPress(`${cellId}-${slotId}` as SlotKey)}
           />
+          <View style={styles.arrow} />
+          <Board id={3} state={exercise.boards[2]} readOnly title="לוח 3" />
+          <View style={styles.arrow} />
+          <Board id={2} state={exercise.boards[1]} readOnly title="לוח 2" />
+          <View style={styles.arrow} />
+          <Board id={1} state={exercise.boards[0]} readOnly title="לוח 1" />
         </View>
       </View>
 
@@ -393,12 +424,13 @@ const styles = StyleSheet.create({
   arrow: {
     width: 0,
     height: 0,
-    borderTopWidth: 8,
-    borderBottomWidth: 8,
+    borderTopWidth: 16,
+    borderBottomWidth: 16,
     borderRightWidth: 12,
     borderColor: 'transparent',
     borderRightColor: '#B51818',
     marginHorizontal: 4,
+    alignSelf: 'center',
   },
   bottomSection: {
     paddingHorizontal: 16,
@@ -409,9 +441,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   bankTitle: {
-    fontSize: 16,
+    fontSize: 24,
     fontWeight: '700',
-    color: '#374151',
+    color: '#000',
   },
   bankContainer: {
     flexDirection: 'row',

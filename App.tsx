@@ -207,7 +207,7 @@ export default function App() {
       case AppScreen.ExerciseDemo:
         return 'תרגילי הדגמה';
       case AppScreen.ExerciseMediated:
-        return 'אימון מתווך';
+        return 'תרגילי אימון מתווך';
       case AppScreen.ExerciseTraining:
         return 'אימון';
       case AppScreen.EmotionGauge:

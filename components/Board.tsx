@@ -12,14 +12,14 @@ const darkWood = require('../assets/images/dark-wood.png');
 const screenHeight = Dimensions.get('window').height;
 // Board size: min(22vw, calc(100vh - 18rem))
 const boardSize = Math.min(vw(22), screenHeight - 288);
-const cellSize = (boardSize - 16) / 3; // board padding + gaps
-const slotSize = (cellSize - 4) / 2; // cell padding + gap
+const cellSize = (boardSize - 40) / 3; // board padding + gaps
+const slotSize = (cellSize - 4) / 2; // fill cell with minimal gap
 
 const colorMap: Record<CubeColor, string> = {
-  [CubeColor.Red]: '#D32F2F',
-  [CubeColor.Blue]: '#1976D2',
-  [CubeColor.Yellow]: '#FBC02D',
-  [CubeColor.Green]: '#388E3C',
+  [CubeColor.Red]: '#D70808',
+  [CubeColor.Blue]: '#0A85EF',
+  [CubeColor.Yellow]: '#DDBE00',
+  [CubeColor.Green]: '#06A54F',
 };
 
 interface BoardProps {
@@ -61,10 +61,32 @@ export const Board: React.FC<BoardProps> = ({
     const sizePercent = cube ? { 4: 1, 3: 0.85, 2: 0.7, 1: 0.55 }[cube.size] || 1 : 0;
     const cubeDisplaySize = slotSize * sizePercent * 0.85;
     
+    // Determine which borders to show (thin gray lines between slots)
+    // SlotIds: 0=top-left, 1=top-right, 2=bottom-left, 3=bottom-right
+    const showRightBorder = slotId === 0 || slotId === 2; // left column slots
+    const showBottomBorder = slotId === 0 || slotId === 1; // top row slots
+    
+    // Determine which corners should be rounded (only external corners)
+    const borderRadii = {
+      borderTopLeftRadius: slotId === 0 ? 8 : 0,
+      borderTopRightRadius: slotId === 1 ? 8 : 0,
+      borderBottomLeftRadius: slotId === 2 ? 8 : 0,
+      borderBottomRightRadius: slotId === 3 ? 8 : 0,
+    };
+    
     return (
       <SlotWrapper
         key={`${cellId}-${slotId}`}
-        style={[styles.slot, { width: slotSize, height: slotSize }]}
+        style={[
+          styles.slot,
+          {
+            width: slotSize,
+            height: slotSize,
+            borderRightWidth: showRightBorder ? 0.5 : 0,
+            borderBottomWidth: showBottomBorder ? 0.5 : 0,
+          },
+          borderRadii,
+        ]}
         onPress={onSlotPress && !readOnly ? () => onSlotPress(cellId, slotId) : undefined}
         activeOpacity={0.7}
       >
@@ -126,15 +148,14 @@ const styles = StyleSheet.create({
   },
   title: { 
     fontWeight: '700', 
-    fontSize: 14, 
-    color: '#374151', 
-    marginBottom: 4,
+    fontSize: 18, 
+    color: '#000', 
+    marginBottom: 6,
   },
   frame: {
-    padding: 4,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#8B7355',
+    padding: 6,
+    borderRadius: 16,
+    borderWidth: 0,
     shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowOffset: { width: 0, height: 2 },
@@ -148,11 +169,11 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   bgImageStyle: {
-    borderRadius: 6,
+    borderRadius: 12,
   },
   grid: {
     flex: 1,
-    padding: 4,
+    padding: 6,
     justifyContent: 'space-between',
   },
   gridRow: {
@@ -164,8 +185,9 @@ const styles = StyleSheet.create({
   },
   cell: {
     backgroundColor: 'transparent',
-    borderRadius: 4,
+    borderRadius: 8,
     overflow: 'hidden',
+    padding: 2,
   },
   slotsGrid: {
     flex: 1,
@@ -175,21 +197,20 @@ const styles = StyleSheet.create({
     alignContent: 'space-between',
   },
   slot: {
-    backgroundColor: '#FFF8E7',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 0.5,
-    borderColor: '#C4A484',
+    borderColor: '#9CA3AF',
   },
   cubeInSlot: {
-    borderRadius: 3,
+    borderRadius: 4,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOpacity: 0.25,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 4,
+    elevation: 3,
   },
   cubeLabel: {
     color: '#fff',
