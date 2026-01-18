@@ -18,19 +18,25 @@ interface DashboardLayoutProps {
   title: string;
   onNavigate: (screen: AppScreen) => void;
   onLogout: () => void;
+  onShowStats?: () => void;
   children: React.ReactNode;
 }
 
 interface AppHeaderProps {
   title: string;
   user: User;
+  roleLabel?: string;
+  roleIcon?: any;
+  roleIconSymbol?: string;
+  backgroundColor?: string;
   onExit?: () => void;
   onHome?: () => void;
+  onStats?: () => void;
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHome }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, roleLabel = 'תלמיד', roleIcon, roleIconSymbol, backgroundColor, onExit, onHome, onStats }) => {
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, backgroundColor ? { backgroundColor } : null]}>
       <View style={styles.headerLeft}>
         <View style={styles.brandLogoWrap}>
           <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />
@@ -39,6 +45,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHom
         {onHome && (
           <TouchableOpacity onPress={onHome} style={styles.homeButton} activeOpacity={0.85}>
             <Text style={styles.homeIcon}>🏠</Text>
+          </TouchableOpacity>
+        )}
+        {onStats && (
+          <TouchableOpacity onPress={onStats} style={styles.statsButton} activeOpacity={0.85}>
+            <Text style={styles.statsIcon}>📊</Text>
           </TouchableOpacity>
         )}
         {onExit && (
@@ -52,11 +63,19 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, user, onExit, onHom
       <Text style={styles.headerTitle}>{title}</Text>
 
       <View style={styles.headerRight}>
-        <Text style={styles.userName}>תלמיד {user.firstName} {user.lastName}</Text>
-        <Image
-          source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
-          style={styles.avatar}
-        />
+        <Text style={styles.userName}>{roleLabel} {user.firstName} {user.lastName}</Text>
+        {roleIcon ? (
+          <Image source={roleIcon} style={styles.avatar} />
+        ) : roleIconSymbol ? (
+          <View style={[styles.avatar, styles.roleSymbolWrap]}>
+            <Text style={styles.roleSymbol}>{roleIconSymbol}</Text>
+          </View>
+        ) : (
+          <Image
+            source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
+            style={styles.avatar}
+          />
+        )}
       </View>
     </View>
   );
@@ -73,7 +92,7 @@ const NAV_ICONS: Record<string, string> = {
 
 const navButtonColor = '#00BCD4';
 
-export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentScreen, title, onNavigate, onLogout, children }) => {
+export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentScreen, title, onNavigate, onLogout, onShowStats, children }) => {
 
     const NavItem = ({ screen, label, color, icon, iconImage }: { screen: AppScreen | number; label: string; color: string; icon: string; iconImage?: any; }) => {
         const isActive = currentScreen === screen;
@@ -96,7 +115,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
 
     return (
         <SafeAreaView style={styles.root}>
-          <AppHeader title={title} user={user} onHome={() => onNavigate(AppScreen.Dashboard)} />
+          <AppHeader title={title} user={user} roleLabel="תלמיד" onHome={() => onNavigate(AppScreen.Dashboard)} onStats={onShowStats} />
 
             <View style={styles.body}>
                 <View style={styles.sidebar}>
@@ -105,7 +124,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({ user, currentSc
                     <NavItem screen={AppScreen.ExerciseMediated} label="אימון מתווך" color={navButtonColor} icon={NAV_ICONS.mediated} iconImage={menuIcon2} />
                     <NavItem screen={AppScreen.ExerciseTraining} label="אימון" color={navButtonColor} icon={NAV_ICONS.training} iconImage={menuIcon3} />
                     <NavItem screen={AppScreen.EmotionGauge} label="מד רגשות" color={navButtonColor} icon={NAV_ICONS.emotion} iconImage={menuIcon4} />
-                    <NavItem screen={-1} label="מבחן FWI-Heb" color={navButtonColor} icon={NAV_ICONS.fwi} iconImage={menuIcon5} />
+                    <NavItem screen={AppScreen.FWIHeb} label="מבחן FWI-Heb" color={navButtonColor} icon={NAV_ICONS.fwi} iconImage={menuIcon5} />
                     <NavItem screen={AppScreen.AvatarSelection} label="בחירת אווטר" color={navButtonColor} icon={NAV_ICONS.avatar} iconImage={menuIcon6} />
                   </View>
 
@@ -177,7 +196,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#E0F2F1',
     borderRadius: 10,
   },
+  statsButton: {
+    marginLeft: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: '#E3F2FD',
+    borderRadius: 10,
+  },
   homeIcon: {
+    fontSize: 18,
+  },
+  statsIcon: {
     fontSize: 18,
   },
   headerTitle: {
@@ -219,6 +248,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
     marginRight: 6,
+  },
+  roleSymbolWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  roleSymbol: {
+    fontSize: 18,
   },
   avatar: {
     width: 40,

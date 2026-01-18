@@ -12,17 +12,13 @@ interface ExerciseProps {
   exercise: ExerciseType;
   mode: 'demo' | 'training' | 'mediated';
   user: User;
-  onComplete: (metrics: any) => void;
+  onComplete: (metrics: ExerciseMetrics) => void;
   onExit: () => void;
 }
 
 type SlotKey = `${number}-${number}`; // cell-slot
 
-interface PiecePlacement {
-  slotKey: SlotKey | null;
-  color: CubeColor;
-  size: 1 | 2 | 3 | 4;
-}
+type PiecePlacement = { slotKey: SlotKey; color: CubeColor; size: 1 | 2 | 3 | 4 } | { slotKey: null };
 
 type BankPiece = {
   id: string;
@@ -56,19 +52,75 @@ const buildBoardStateFromPlacements = (placements: Record<string, PiecePlacement
   return state;
 };
 
+const normalizeCell = (slots: Record<number, { color: CubeColor; size: number }>) =>
+  Object.values(slots).map((c) => `${c.color}-${c.size}`).sort();
+
 const boardsEqual = (a: BoardState, b: BoardState) => {
-  for (let cell = 1; cell <= 8; cell++) {
+  const cellIds = new Set<number>([...Object.keys(a).map(Number), ...Object.keys(b).map(Number)]);
+  for (const cell of cellIds) {
     const aSlots = a[cell]?.slots || {};
     const bSlots = b[cell]?.slots || {};
-    for (let s = 0; s < 4; s++) {
-      const ac = aSlots[s];
-      const bc = bSlots[s];
-      if (!ac && !bc) continue;
-      if (!ac || !bc) return false;
-      if (ac.color !== bc.color || ac.size !== bc.size) return false;
+    const normA = normalizeCell(aSlots);
+    const normB = normalizeCell(bSlots);
+    if (normA.length !== normB.length) return false;
+    for (let i = 0; i < normA.length; i++) {
+      if (normA[i] !== normB[i]) return false;
     }
   }
   return true;
+};
+
+const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) => {
+  const cellIds = new Set<number>([...Object.keys(userBoard).map(Number), ...Object.keys(targetBoard).map(Number)]);
+  let colorOk = true;
+  let sizeOk = true;
+  let numberOk = true;
+  let locationOk = true;
+
+  cellIds.forEach((cellId) => {
+    const userSlots = userBoard[cellId]?.slots || {};
+    const targetSlots = targetBoard[cellId]?.slots || {};
+    const normUser = normalizeCell(userSlots);
+    const normTarget = normalizeCell(targetSlots);
+
+    if (normUser.length !== normTarget.length) {
+      numberOk = false;
+      if (normUser.length === 0 || normTarget.length === 0) {
+        // אם אין שום קוביות בצד אחד, גם מיקום שגוי
+        locationOk = false;
+      }
+    }
+
+    // השוואת מופעים תוך התעלמות ממיקום המשבצת בתוך התא
+    const countMap = (arr: string[]) => {
+      const m: Record<string, number> = {};
+      arr.forEach((v) => (m[v] = (m[v] || 0) + 1));
+      return m;
+    };
+    const userCounts = countMap(normUser);
+    const targetCounts = countMap(normTarget);
+
+    const keys = new Set<string>([...Object.keys(userCounts), ...Object.keys(targetCounts)]);
+    keys.forEach((k) => {
+      if ((userCounts[k] || 0) !== (targetCounts[k] || 0)) {
+        colorOk = false;
+        sizeOk = false;
+        numberOk = false;
+      }
+    });
+
+    // מיקום: אם יש קוביות של התא שנמצאות בתא אחר (חוסר/עודף), זה פוגע במיקום
+    if (normUser.length !== normTarget.length || Object.keys(userCounts).length !== Object.keys(targetCounts).length) {
+      locationOk = false;
+    }
+  });
+
+  return {
+    color: colorOk ? 1 : 0,
+    size: sizeOk ? 1 : 0,
+    number: numberOk ? 1 : 0,
+    location: locationOk ? 1 : 0,
+  } as const;
 };
 
 export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComplete, onExit }) => {
@@ -121,6 +173,9 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   const handleBankPress = useCallback((pieceId: string) => {
     const template = bankPieces.find((p) => p.id === pieceId);
     if (!template) return;
+    if (!firstActionRef.current) {
+      firstActionRef.current = Date.now();
+    }
     setSelectedTemplate({ color: template.color, size: template.size });
   }, [bankPieces]);
 
@@ -134,6 +189,7 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
           delete next[pieceId];
           return next;
         });
+        setMoveCount((prev) => prev + 1);
         return;
       }
 
@@ -145,6 +201,7 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
           next[newId] = { slotKey, color, size };
           return next;
         });
+        setMoveCount((prev) => prev + 1);
       }
     },
     [findPieceBySlot, selectedTemplate]

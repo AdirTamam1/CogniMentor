@@ -1,64 +1,128 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React from 'react';
+import { Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { User } from '../types';
+import { AppHeader } from './DashboardLayout';
 
-export const Researcher: React.FC = () => {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const sections = [
-    { title: 'ממשקים', content: '• ממשקי משתתף ומתווך\n• מצבי תרגול שונים\n• מדידת רגשות בזמן אמת' },
-    { title: 'נתוני למידה', content: '• ביצועי משתתף בתרגילים\n• בחירות אבטאר\n• התקדמות לפי מצב רגש' },
-    { title: 'דוחות', content: '• ייצוא נתוני אימון\n• מעקב הצלחות שיחות' },
-  ];
+const cogniLogo = require('../assets/images/reallogo.png');
+const dynamicLogo = require('../assets/images/main1.png');
+const menuIconLogout = require('../assets/images/menu7.png');
+const stepsIcon = require('../assets/images/steps.png');
+// use an emoji symbol for the research role icon instead of an image
+
+interface ResearcherProps {
+  user: User;
+  onLogout: () => void;
+  onShowStats?: () => void;
+  onAddExercises?: () => void;
+  onHome?: () => void;
+}
+
+export const Researcher: React.FC<ResearcherProps> = ({ user, onLogout, onShowStats, onAddExercises, onHome }) => {
+  const NavButton = ({ label, onPress, iconImage }: { label: string; onPress?: () => void; iconImage?: any }) => (
+    <TouchableOpacity onPress={onPress} style={[styles.navItem, styles.navSpacing]}>
+      {iconImage ? (
+        <Image source={iconImage} style={styles.navIconImageLarge} resizeMode="contain" />
+      ) : (
+        <Text style={styles.navIcon}>📊</Text>
+      )}
+      <View style={[styles.navButton, { backgroundColor: '#00BCD4' }]}>
+        <Text style={styles.navLabel}>{label}</Text>
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
-    <View style={styles.root}>
-      <View style={styles.header}>
-        <Text style={styles.title}>מסך החוקר</Text>
-        <Text style={styles.subtitle}>חקר ביצועי המשתתף והמערכת</Text>
-      </View>
+    <SafeAreaView style={styles.root}>
+      <AppHeader title="מסך חוקר" user={user} roleLabel="חוקר" roleIconSymbol={'🔍'} onHome={onHome} onStats={onShowStats} />
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>למה משמש מסך זה?</Text>
-        <Text style={styles.cardBody}>
-          במסך החוקר ניתן לצפות בנתוני התרגילים, מצב רגשי של המשתתפים, ובחירות האבטרים.
-          גרסת מובייל מציגה סקירה אינפורמטיבית ללא עורך נתונים מלא.
-        </Text>
-      </View>
-
-      <View style={styles.accordion}>
-        {sections.map((section, idx) => {
-          const isOpen = openIndex === idx;
-          return (
-            <View key={section.title} style={styles.accordionItem}>
-              <TouchableOpacity style={styles.accordionHeader} onPress={() => setOpenIndex(isOpen ? null : idx)}>
-                <Text style={styles.accordionTitle}>{section.title}</Text>
-                <Text style={styles.accordionIcon}>{isOpen ? '−' : '+'}</Text>
-              </TouchableOpacity>
-              {isOpen && (
-                <View style={styles.accordionContent}>
-                  <Text style={styles.accordionText}>{section.content}</Text>
-                </View>
-              )}
+      <View style={styles.body}>
+        <View style={styles.sidebar}>
+          <View style={styles.navList}>
+            <NavButton label="הוספת תרגילים" onPress={onAddExercises} iconImage={stepsIcon} />
+            <NavButton label="נתונים סטטיסטיים" onPress={onShowStats} />
+          </View>
+          <TouchableOpacity onPress={onLogout} style={[styles.navItem, styles.logoutItem]}>
+            <Image source={menuIconLogout} style={styles.logoutIconImage} resizeMode="contain" />
+            <View style={[styles.navButton, { backgroundColor: '#00BCD4' }]}>
+              <Text style={styles.navLabel}>התנתקות</Text>
             </View>
-          );
-        })}
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.dashboardRowCenter}>
+            <View style={styles.dashboardCardHero}>
+              <View style={styles.dashboardCircleHero}>
+                <Image source={cogniLogo} style={styles.dashboardLogoHero} resizeMode="contain" />
+              </View>
+              <Text style={styles.dashboardHeroTitle}>CogniMentor</Text>
+              <Text style={styles.dashboardHeroSubtitle}>Computerized Mediated Visuospatial Working Memory Training</Text>
+            </View>
+
+            <View style={styles.dashboardCardHero}>
+              <View style={styles.dashboardCircleHeroAlt}>
+                <Image source={dynamicLogo} style={styles.dashboardLogoHero} resizeMode="contain" />
+              </View>
+              <Text style={[styles.dashboardHeroTitle, styles.dashboardHeroTitleRed]}>Dynamic Assessment</Text>
+              <Text style={[styles.dashboardHeroSubtitle, styles.dashboardHeroSubtitleRed]}>David Tzuriel Prof.</Text>
+            </View>
+          </View>
+          <Text style={styles.dashboardFooter}>All Rights Reserved ©</Text>
+        </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 16, backgroundColor: '#fff', gap: 12 },
-  header: { gap: 4 },
-  title: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  subtitle: { color: '#4b5563' },
-  card: { backgroundColor: '#f3f4f6', padding: 14, borderRadius: 12 },
-  cardTitle: { fontWeight: '700', marginBottom: 6, color: '#111827' },
-  cardBody: { color: '#374151', lineHeight: 20 },
-  accordion: { gap: 10 },
-  accordionItem: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, overflow: 'hidden' },
-  accordionHeader: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: '#f9fafb' },
-  accordionTitle: { fontWeight: '700', color: '#111827' },
-  accordionIcon: { fontWeight: '700', color: '#6b7280' },
-  accordionContent: { paddingHorizontal: 12 },
-  accordionText: { color: '#374151', paddingVertical: 10, lineHeight: 20 },
+  root: { flex: 1, backgroundColor: '#fff' },
+  body: { flex: 1, flexDirection: 'row-reverse' },
+  sidebar: { width: 120, backgroundColor: '#80DEEA', paddingVertical: 6, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'space-between', borderLeftWidth: 1, borderLeftColor: '#e5e7eb' },
+  navList: { flex: 1, paddingVertical: 4, alignItems: 'center', justifyContent: 'flex-start' },
+  navItem: { width: 110, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingVertical: 2, paddingHorizontal: 6 },
+  navItemActive: { borderWidth: 2, borderColor: '#B2EBF2' },
+  navSpacing: { marginBottom: 6 },
+  navIcon: { fontSize: 28, marginBottom: 6 },
+  navIconImageLarge: { width: 44, height: 44, marginBottom: 6 },
+  navButton: { width: '100%', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, alignItems: 'center' },
+  navLabel: { fontSize: 14, fontWeight: '700', color: '#fff', textAlign: 'center' },
+  logoutItem: { marginTop: 'auto', marginBottom: 4 },
+  logoutIconImage: { width: 36, height: 36, marginBottom: 6 },
+  content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  dashboardRowCenter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 12, gap: 28 },
+  dashboardCardHero: { alignItems: 'center', width: 220 },
+  dashboardCircleHero: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: '#f5f5f5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  dashboardCircleHeroAlt: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  dashboardLogoHero: { width: 100, height: 100 },
+  dashboardHeroTitle: { fontFamily: 'serif', fontWeight: '700', fontSize: 22, color: '#1f2937', textAlign: 'center', marginTop: 4 },
+  dashboardHeroSubtitle: { fontFamily: 'serif', fontSize: 15, color: '#374151', textAlign: 'center', marginTop: 6 },
+  dashboardHeroTitleRed: { color: '#b91c1c' },
+  dashboardHeroSubtitleRed: { color: '#b91c1c' },
+  dashboardFooter: { marginTop: 24, color: '#4b5563', fontSize: 14, fontFamily: 'serif' },
 });

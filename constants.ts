@@ -1,16 +1,18 @@
-import { User, ExerciseItem, EmotionState, CubeFace, Exercise } from './types';
 import { SERVER_MOCK_DATA } from './serverMockData';
+import { CubeFace, EmotionState, Exercise, ExerciseItem, User } from './types';
 
 export const systemUsers: User[] = SERVER_MOCK_DATA.systemUsers.map((u) => ({
     id: u.id,
     firstName: u.firstName,
     lastName: u.lastName,
     password: u.password,
+    type: (u as any).type || 'teacher',
     gender: 1,
     group: 1,
     school: '',
     city: '',
     sessionCount: 0,
+    practiceIndex: 0,
     status: u.status as 'Active' | 'Inactive',
     createdAt: '',
     updatedAt: '',
@@ -18,6 +20,7 @@ export const systemUsers: User[] = SERVER_MOCK_DATA.systemUsers.map((u) => ({
 
 export const participants: User[] = SERVER_MOCK_DATA.participants.map((u) => ({
     ...u,
+    practiceIndex: (u as any).practiceIndex ?? 0,
     status: u.status as 'Active' | 'Inactive',
 }));
 
@@ -32,11 +35,25 @@ export const getAvatarUri = (avatarId?: string, fallbackSeed?: string) => {
     return `https://api.dicebear.com/7.x/avataaars/png?seed=${seed}`;
 };
 
-export const MOCK_EXERCISES: Exercise[] = SERVER_MOCK_DATA.exercises.map((ex) => ({
-    ...ex,
-    boards: ex.boards as [any, any, any],
-    targetBoard: ex.targetBoard as any,
-}));
+export const MOCK_EXERCISES: Exercise[] = ((): Exercise[] => {
+    if ((SERVER_MOCK_DATA as any).sessions) {
+        // flatten sessions into ordered exercises, preserving session and step
+        return (SERVER_MOCK_DATA as any).sessions.flatMap((s: any) =>
+            s.exercises.map((ex: any, idx: number) => ({
+                ...ex,
+                boards: ex.boards as [any, any, any],
+                targetBoard: ex.targetBoard as any,
+                session: ex.session ?? s.sessionNumber,
+                step: ex.step ?? idx + 1,
+            }))
+        );
+    }
+    return SERVER_MOCK_DATA.exercises.map((ex: any) => ({
+        ...ex,
+        boards: ex.boards as [any, any, any],
+        targetBoard: ex.targetBoard as any,
+    }));
+})();
 
 export const mockEmotion: EmotionState = 65;
 

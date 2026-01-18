@@ -5,9 +5,21 @@ export enum Gender {
 }
 
 export enum Group {
-  Experimental = 1,
-  Control = 2,
-  Unassigned = 3
+  Training = 0,
+  Mediated = 1,
+  Unassigned = 2
+}
+
+// Diagnosis codes for FWI-Heb instruction timing
+export enum Diagnosis {
+  None = 0,
+  ADHD = 1,
+  SLD_RD = 2,  // Specific Learning Disability - Reading
+  SLD_WD = 3,  // Specific Learning Disability - Writing
+  DCD = 4,     // Developmental Coordination Disorder
+  ASD = 5,     // Autism Spectrum Disorder
+  IDD = 6,     // Intellectual Developmental Disability
+  Comorbid = 7 // ADHD + another diagnosis
 }
 
 export enum CubeColor {
@@ -37,18 +49,31 @@ export interface Exercise {
   boards: [BoardState, BoardState, BoardState];
   targetBoard: BoardState;
   rules: string[];
+  session?: number;
+  step?: number;
 }
 
 export interface User {
   id: string;
   firstName: string;
   lastName: string;
+  type?: 'teacher' | 'researcher';
   gender: Gender;
   group: Group;
+  diagnosis?: Diagnosis;
   school: string;
   city: string;
   avatarId?: string;
+  participantId?: string;
+  age?: number;
+  subgroup?: number;
+  schoolId?: number;
+  cityId?: number;
+  diagnosis?: number;
+  medication?: number;
+  ses?: number;
   sessionCount: number;
+  practiceIndex?: number;
   status: 'Active' | 'Inactive';
   createdAt: string;
   updatedAt: string;
@@ -66,8 +91,62 @@ export enum AppScreen {
   ExerciseMediated,
   EmotionGauge,
   ResearcherDashboard,
-  AvatarSelection
+  AvatarSelection,
+  AddExercise,
+  FWIHeb
 }
+
+export type FWIShapeType = 'triangle' | 'square' | 'circle';
+export type FWISize = 'big' | 'small';
+
+export interface FWIGridCell {
+  id: string; // e.g., 'A1', 'C2'
+  shape: FWIShapeType;
+  color: CubeColor;
+  size: FWISize;
+  row: number; // 1-3
+  col: number; // 1-6
+}
+
+export interface FWIQuestion {
+  id: string;
+  instruction: string;
+  instructionMale: string;
+  instructionFemale: string;
+  instructionOther: string;
+  grid: FWIGridCell[];
+  correctAnswerIds: string[]; // List of cell IDs that should be selected
+  requiresOrder?: boolean; // If true, selection order matters
+}
+
+// FWI-Heb test result for a single question
+export interface FWIQuestionResult {
+  questionId: string;
+  responseTimeMs: number; // Time from instruction display to first selection
+  taskDurationMs: number; // Total time including second chance
+  selectedIds: string[]; // IDs selected by user in order
+  correctIds: string[]; // Expected correct IDs
+  score: 0 | 1 | 2; // 0=wrong, 1=correct on 2nd try, 2=correct on 1st try
+  usedSecondChance: boolean;
+  timestamp: number;
+}
+
+// FWI-Heb complete test result
+export interface FWITestResult {
+  testId: string;
+  userId: string;
+  sessionNumber: 1 | 2; // Pre or post intervention
+  startTime: number;
+  endTime: number;
+  totalDurationMs: number;
+  totalScore: number; // 0-20
+  questionResults: FWIQuestionResult[];
+  status: 'Pending' | 'InProgress' | 'Completed' | 'Aborted';
+  timedOut: boolean; // If 8-minute cap was reached
+}
+
+// FWI-Heb test phase
+export type FWIPhase = 'opening' | 'howToPlay' | 'demo' | 'transition' | 'fixation' | 'question' | 'secondChance' | 'completion';
 
 export interface LogEntry {
   timestamp: number;
@@ -98,4 +177,36 @@ export interface CubeFace {
   id: string;
   label: string;
   emoji: string;
+}
+
+export interface DimensionScores {
+  color: 0 | 1;
+  size: 0 | 1;
+  number: 0 | 1;
+  location: 0 | 1;
+}
+
+export interface ErrorFlags {
+  color: boolean;
+  size: boolean;
+  number: boolean;
+  location: boolean;
+}
+
+export interface ExerciseMetrics {
+  exerciseId: string;
+  mode: 'demo' | 'training' | 'mediated';
+  userId: string;
+  timestamp: number;
+  responseTimeMs: number | null;
+  taskDurationMs: number;
+  moveCount: number;
+  absoluteScore: 0 | 1;
+  dimensionScores: DimensionScores;
+  successRate: number;
+  errorFlags: ErrorFlags;
+  userBoard: BoardState;
+  targetBoard: BoardState;
+  session?: number;
+  step?: number;
 }

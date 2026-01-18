@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { LoginRequest } from '../types';
 
 interface LoginProps {
@@ -8,6 +8,7 @@ interface LoginProps {
 }
 
 const paddedLink = (label: string) => label;
+const brandLogo = require('../assets/images/reallogo.png');
 
 export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
   const [userId, setUserId] = useState('');
@@ -22,7 +23,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
       <View style={styles.inner}>
         <View style={styles.panelHeader}>
           <View style={styles.brandCircle}>
-            <Text style={styles.brandEmoji}>🧠</Text>
+            <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />
           </View>
           <Text style={styles.title}>מחקר CogniMentor</Text>
         </View>
@@ -80,15 +81,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   brandCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#111827',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
+    padding: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 3,
+    elevation: 2,
   },
-  brandEmoji: { fontSize: 18 },
+  brandLogo: { width: '100%', height: '100%' },
   title: { fontSize: 18, fontWeight: '700', color: '#111827' },
   subtitle: { fontSize: 14, color: '#111827', marginBottom: 6, textAlign: 'right' },
   formRow: { marginBottom: 10 },
