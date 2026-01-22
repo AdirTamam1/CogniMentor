@@ -1,0 +1,40 @@
+name: Mood Meter Test
+appId: com.anonymous.cognimentorrn
+---
+# - launchApp
+- launchApp:
+    clearState: false
+    stopApp: false
+
+# Wait for the app to load and show the dashboard
+- assertVisible: "CogniMentor"
+- assertVisible: "מד רגשות"
+
+# Navigate to Mood Meter
+- tapOn: "מד רגשות"
+
+# Verify Intro Screen
+- assertVisible: ".*מד רגשות.*" # Regex for greeting
+- tapOn: "המשך"
+
+# Verify Info Screen
+- assertVisible: ".*נכונות.*" # Checking for "אין כאן תשובות נכונות"
+- tapOn: "המשך"
+
+# Question 1
+- assertVisible: "1. .*" # Starts with 1.
+- tapOn: "5" # Select option 5
+- tapOn: "המשך"
+
+# Question 2
+- assertVisible: "2. .*" # Verify we moved to question 2
+- tapOn: "4"
+- tapOn: "המשך"
+
+# Question 3 - Check that we can go back
+- assertVisible: "3. .*"
+- tapOn: "חזור"
+- assertVisible: "2. .*" # Should be back at 2
+
+# Success
+- stopApp
