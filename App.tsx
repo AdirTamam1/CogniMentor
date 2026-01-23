@@ -1,37 +1,71 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useState } from 'react';
-import { Image, Modal, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { AddExercise } from './components/AddExercise';
-import { AppHeader, DashboardShell } from './components/DashboardLayout';
-import { EmotionGauge } from './components/EmotionGauge';
-import { Exercise } from './components/Exercise';
-import { FWIHeb } from './components/FWIHeb';
-import { Login } from './components/Login';
-import { ParticipantEntry } from './components/ParticipantEntry';
-import { Researcher } from './components/Researcher';
-import { AVATARS, getAvatarUri, MOCK_EXERCISES, participants, systemUsers } from './constants';
-import './serverMockData';
-import { AppScreen, ExerciseMetrics, Exercise as ExerciseType, FWITestResult, Group, LoginRequest, User } from './types';
-const cogniLogo = require('./assets/images/reallogo.png');
-const dynamicLogo = require('./assets/images/main1.png');
-const finishOwl = require('./assets/images/finish_targil.png');
-const wellDoneOwl = require('./assets/images/well_done.png');
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useEffect, useState } from "react";
+import {
+    Image,
+    Modal,
+    SafeAreaView,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { AddExercise } from "./components/AddExercise";
+import { AppHeader, DashboardShell } from "./components/DashboardLayout";
+import { EmotionGauge } from "./components/EmotionGauge";
+import { Exercise } from "./components/Exercise";
+import { FWIHeb } from "./components/FWIHeb";
+import { Login } from "./components/Login";
+import ManageParticipants from "./components/ManageParticipants";
+import ManageSystemUsers from "./components/ManageSystemUsers";
+import { ParticipantEntry } from "./components/ParticipantEntry";
+import { Researcher } from "./components/Researcher";
+import {
+    AVATARS,
+    getAvatarUri,
+    MOCK_EXERCISES,
+    participants,
+    systemUsers,
+} from "./constants";
+import "./serverMockData";
+import {
+    AppScreen,
+    ExerciseMetrics,
+    Exercise as ExerciseType,
+    FWITestResult,
+    Group,
+    LoginRequest,
+    User,
+} from "./types";
+const cogniLogo = require("./assets/images/reallogo.png");
+const dynamicLogo = require("./assets/images/main1.png");
+const finishOwl = require("./assets/images/finish_targil.png");
+const wellDoneOwl = require("./assets/images/well_done.png");
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [loginError, setLoginError] = useState('');
+  const [loginError, setLoginError] = useState("");
   const [demoIndex, setDemoIndex] = useState(0);
   const [practiceIndex, setPracticeIndex] = useState(0); // מתקדם על כל התרגילים באימון/אימון מתווך
-  const [userMetrics, setUserMetrics] = useState<Record<string, ExerciseMetrics[]>>({});
+  const [userMetrics, setUserMetrics] = useState<
+    Record<string, ExerciseMetrics[]>
+  >({});
   const [demoCongratsVisible, setDemoCongratsVisible] = useState(false);
   const [demoCountdown, setDemoCountdown] = useState(5);
   const [finalDemoVisible, setFinalDemoVisible] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
-  const [researcherMetricsVisible, setResearcherMetricsVisible] = useState(false);
-  const [researcherMetrics, setResearcherMetrics] = useState<Record<string, ExerciseMetrics[]>>({});
-  const [selectedResearcherId, setSelectedResearcherId] = useState<string | null>(null);
-  const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] = useState(false);
+  const [researcherMetricsVisible, setResearcherMetricsVisible] =
+    useState(false);
+  const [researcherMetrics, setResearcherMetrics] = useState<
+    Record<string, ExerciseMetrics[]>
+  >({});
+  const [selectedResearcherId, setSelectedResearcherId] = useState<
+    string | null
+  >(null);
+  const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] =
+    useState(false);
   const [extraExercises, setExtraExercises] = useState<ExerciseType[]>([]);
 
   useEffect(() => {
@@ -61,18 +95,20 @@ export default function App() {
   }, [finalDemoVisible]);
 
   const handleLogin = (request: LoginRequest) => {
-    const found = systemUsers.find((u) => u.id === request.userId && u.password === request.password);
+    const found = systemUsers.find(
+      (u) => u.id === request.userId && u.password === request.password,
+    );
     if (found) {
-      setLoginError('');
+      setLoginError("");
       setStatsVisible(false);
       setCurrentUser(found);
-      if (found.type === 'researcher') {
+      if (found.type === "researcher") {
         setScreen(AppScreen.ResearcherDashboard);
       } else {
         setScreen(AppScreen.ParticipantEntry);
       }
     } else {
-      setLoginError('מזהה או סיסמה שגויים');
+      setLoginError("מזהה או סיסמה שגויים");
     }
   };
 
@@ -102,16 +138,23 @@ export default function App() {
       arr.push(metrics);
       await AsyncStorage.setItem(key, JSON.stringify(arr));
     } catch (e) {
-      console.warn('Failed to persist metric', e);
+      console.warn("Failed to persist metric", e);
     }
   };
 
-  const persistUserProgress = async (userId: string, sessionCount: number, stepIndex: number) => {
+  const persistUserProgress = async (
+    userId: string,
+    sessionCount: number,
+    stepIndex: number,
+  ) => {
     try {
       const key = PROGRESS_KEY(userId);
-      await AsyncStorage.setItem(key, JSON.stringify({ sessionCount, stepIndex }));
+      await AsyncStorage.setItem(
+        key,
+        JSON.stringify({ sessionCount, stepIndex }),
+      );
     } catch (e) {
-      console.warn('Failed to persist user progress', e);
+      console.warn("Failed to persist user progress", e);
     }
   };
 
@@ -134,12 +177,15 @@ export default function App() {
       if (!raw) return null;
       return JSON.parse(raw) as { sessionCount: number; stepIndex: number };
     } catch (e) {
-      console.warn('Failed to load user progress', e);
+      console.warn("Failed to load user progress", e);
       return null;
     }
   };
 
-  const serializeUserMetrics = (allMetrics: Record<string, ExerciseMetrics[]>, userId: string) => ({
+  const serializeUserMetrics = (
+    allMetrics: Record<string, ExerciseMetrics[]>,
+    userId: string,
+  ) => ({
     userId,
     metrics: allMetrics[userId] || [],
   });
@@ -149,11 +195,14 @@ export default function App() {
     if (!payload.metrics.length) return;
     try {
       // log to console for debugging
-      console.log('Metrics JSON:', JSON.stringify(payload, null, 2));
+      console.log("Metrics JSON:", JSON.stringify(payload, null, 2));
       // also persist full metrics array to AsyncStorage (backup)
-      await AsyncStorage.setItem(METRICS_KEY(userId), JSON.stringify(payload.metrics));
+      await AsyncStorage.setItem(
+        METRICS_KEY(userId),
+        JSON.stringify(payload.metrics),
+      );
     } catch (err) {
-      console.warn('Failed to persist metrics locally', err);
+      console.warn("Failed to persist metrics locally", err);
     }
   };
 
@@ -165,18 +214,20 @@ export default function App() {
           const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
           result[p.id] = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
         } catch (e) {
-          console.warn('Failed to load metrics for', p.id, e);
+          console.warn("Failed to load metrics for", p.id, e);
           result[p.id] = [];
         }
       }
     } catch (e) {
-      console.warn('Failed to load participant metrics', e);
+      console.warn("Failed to load participant metrics", e);
     }
     // merge in-memory metrics (current run) so researcher sees fresh data even before reload
     Object.entries(userMetrics).forEach(([uid, arr]) => {
       if (!result[uid]) result[uid] = [];
       // avoid duplicates by appending only new items not already present by timestamp+exerciseId
-      const existing = new Set(result[uid].map((m) => `${m.exerciseId}-${m.timestamp}`));
+      const existing = new Set(
+        result[uid].map((m) => `${m.exerciseId}-${m.timestamp}`),
+      );
       arr.forEach((m) => {
         const key = `${m.exerciseId}-${m.timestamp}`;
         if (!existing.has(key)) {
@@ -184,20 +235,26 @@ export default function App() {
         }
       });
     });
-    console.log('Loaded participant metrics counts:', Object.fromEntries(Object.keys(result).map((k) => [k, result[k].length])));
+    console.log(
+      "Loaded participant metrics counts:",
+      Object.fromEntries(Object.keys(result).map((k) => [k, result[k].length])),
+    );
     return result;
   };
 
   const loadAllParticipantMetricsAndShow = async () => {
     const all = await loadAllParticipantMetrics();
     setResearcherMetrics(all);
-    console.log('Researcher metrics prepared, opening modal');
+    console.log("Researcher metrics prepared, opening modal");
     setResearcherMetricsVisible(true);
   };
 
   // בכל כניסה למסכי האימון הרגילים מאפסים את האינדקס כדי לעבור על כל התרגילים לפי הסדר
   useEffect(() => {
-    if (screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) {
+    if (
+      screen === AppScreen.ExerciseTraining ||
+      screen === AppScreen.ExerciseMediated
+    ) {
       setPracticeIndex(0);
     }
   }, [screen]);
@@ -205,24 +262,24 @@ export default function App() {
   const getScreenTitle = (scr: AppScreen) => {
     switch (scr) {
       case AppScreen.ExerciseDemo:
-        return 'תרגילי הדגמה';
+        return "תרגילי הדגמה";
       case AppScreen.ExerciseMediated:
-        return 'תרגילי אימון מתווך';
+        return "תרגילי אימון מתווך";
       case AppScreen.ExerciseTraining:
-        return 'אימון';
+        return "אימון";
       case AppScreen.EmotionGauge:
-        return 'מד רגשות';
+        return "מד רגשות";
       case AppScreen.AvatarSelection:
-        return 'בחירת אווטר';
+        return "בחירת אווטר";
       case AppScreen.ParticipantEntry:
-        return 'אימות משתתף';
+        return "אימות משתתף";
       case AppScreen.ResearcherDashboard:
-        return 'דשבורד חוקר';
+        return "דשבורד חוקר";
       case AppScreen.FWIHeb:
-        return 'אתגר הצורות';
+        return "אתגר הצורות";
       case AppScreen.Dashboard:
       default:
-        return 'מסך ראשי';
+        return "מסך ראשי";
     }
   };
 
@@ -242,18 +299,42 @@ export default function App() {
             <View style={styles.dashboardRowCenter}>
               <View style={styles.dashboardCardHero}>
                 <View style={styles.dashboardCircleHero}>
-                  <Image source={cogniLogo} style={styles.dashboardLogoHero} resizeMode="contain" />
+                  <Image
+                    source={cogniLogo}
+                    style={styles.dashboardLogoHero}
+                    resizeMode="contain"
+                  />
                 </View>
                 <Text style={styles.dashboardHeroTitle}>CogniMentor</Text>
-                <Text style={styles.dashboardHeroSubtitle}>Computerized Mediated Visuospatial Working Memory Training</Text>
+                <Text style={styles.dashboardHeroSubtitle}>
+                  Computerized Mediated Visuospatial Working Memory Training
+                </Text>
               </View>
 
               <View style={styles.dashboardCardHero}>
                 <View style={styles.dashboardCircleHeroAlt}>
-                  <Image source={dynamicLogo} style={styles.dashboardLogoHero} resizeMode="contain" />
+                  <Image
+                    source={dynamicLogo}
+                    style={styles.dashboardLogoHero}
+                    resizeMode="contain"
+                  />
                 </View>
-                <Text style={[styles.dashboardHeroTitle, styles.dashboardHeroTitleRed]}>Dynamic Assessment</Text>
-                <Text style={[styles.dashboardHeroSubtitle, styles.dashboardHeroSubtitleRed]}>David Tzuriel Prof.</Text>
+                <Text
+                  style={[
+                    styles.dashboardHeroTitle,
+                    styles.dashboardHeroTitleRed,
+                  ]}
+                >
+                  Dynamic Assessment
+                </Text>
+                <Text
+                  style={[
+                    styles.dashboardHeroSubtitle,
+                    styles.dashboardHeroSubtitleRed,
+                  ]}
+                >
+                  David Tzuriel Prof.
+                </Text>
               </View>
             </View>
 
@@ -272,17 +353,29 @@ export default function App() {
                     setCurrentUser({ ...currentUser, avatarId: av.id });
                     setScreen(AppScreen.Dashboard);
                   }}
-                  style={[styles.avatarItem, currentUser.avatarId === av.id && styles.avatarItemActive]}
+                  style={[
+                    styles.avatarItem,
+                    currentUser.avatarId === av.id && styles.avatarItemActive,
+                  ]}
                 >
-                  <Image source={{ uri: getAvatarUri(av.id) }} style={styles.avatarImage} />
+                  <Image
+                    source={{ uri: getAvatarUri(av.id) }}
+                    style={styles.avatarImage}
+                  />
                 </TouchableOpacity>
               ))}
             </View>
             <View style={styles.avatarButtonsRow}>
-              <TouchableOpacity onPress={() => setScreen(AppScreen.Dashboard)} style={[styles.avatarButton, styles.avatarButtonPrimary]}>
+              <TouchableOpacity
+                onPress={() => setScreen(AppScreen.Dashboard)}
+                style={[styles.avatarButton, styles.avatarButtonPrimary]}
+              >
                 <Text style={styles.avatarButtonTextPrimary}>ביטול</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setScreen(AppScreen.Dashboard)} style={[styles.avatarButton, styles.avatarButtonSecondary]}>
+              <TouchableOpacity
+                onPress={() => setScreen(AppScreen.Dashboard)}
+                style={[styles.avatarButton, styles.avatarButtonSecondary]}
+              >
                 <Text style={styles.avatarButtonTextSecondary}>שמירה</Text>
               </TouchableOpacity>
             </View>
@@ -306,6 +399,31 @@ export default function App() {
     );
   }
 
+  if (screen === AppScreen.ManageParticipants) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <ManageParticipants
+          user={currentUser!}
+          participants={participants}
+          onBack={() => setScreen(AppScreen.ResearcherDashboard)}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (screen === AppScreen.ManageSystemUsers) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <ManageSystemUsers
+          user={currentUser!}
+          onBack={() => setScreen(AppScreen.ResearcherDashboard)}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (screen === AppScreen.ResearcherDashboard) {
     if (!currentUser) {
       setScreen(AppScreen.Login);
@@ -322,9 +440,15 @@ export default function App() {
           onShowStats={() => void loadAllParticipantMetricsAndShow()}
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
           onAddExercises={() => setScreen(AppScreen.AddExercise)}
+          onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
+          onManageUsers={() => setScreen(AppScreen.ManageSystemUsers)}
         />
         {/* researcher metrics modals available inside researcher screen */}
-        <Modal visible={researcherMetricsVisible} transparent animationType="slide">
+        <Modal
+          visible={researcherMetricsVisible}
+          transparent
+          animationType="slide"
+        >
           <View style={styles.modalOverlay}>
             <View style={styles.statsCard}>
               <Text style={styles.modalTitle}>Metrics per participant</Text>
@@ -333,54 +457,118 @@ export default function App() {
                   const arr = researcherMetrics[p.id] || [];
                   return (
                     <View key={p.id} style={styles.statsRow}>
-                      <Text style={styles.statsRowTitle}>{p.firstName} {p.lastName} ({p.id})</Text>
-                      <Text style={styles.statsRowText}>Records: {arr.length}</Text>
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      <Text style={styles.statsRowTitle}>
+                        {p.firstName} {p.lastName} ({p.id})
+                      </Text>
+                      <Text style={styles.statsRowText}>
+                        Records: {arr.length}
+                      </Text>
+                      <View
+                        style={{ flexDirection: "row", gap: 8, marginTop: 6 }}
+                      >
                         <TouchableOpacity
                           onPress={() => {
                             setSelectedResearcherId(p.id);
                             setSelectedResearcherJsonVisible(true);
                           }}
-                          style={[styles.completeButton, styles.completeButtonRaised]}
+                          style={[
+                            styles.completeButton,
+                            styles.completeButtonRaised,
+                          ]}
                         >
-                          <Text style={styles.completeButtonText}>View JSON</Text>
+                          <Text style={styles.completeButtonText}>
+                            View JSON
+                          </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={async () => {
                             try {
-                              const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
-                              const arr = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
-                              setResearcherMetrics((prev) => ({ ...prev, [p.id]: arr }));
+                              const raw = await AsyncStorage.getItem(
+                                METRICS_KEY(p.id),
+                              );
+                              const arr = raw
+                                ? (JSON.parse(raw) as ExerciseMetrics[])
+                                : [];
+                              setResearcherMetrics((prev) => ({
+                                ...prev,
+                                [p.id]: arr,
+                              }));
                             } catch (e) {
-                              console.warn('Failed to reload metrics for', p.id, e);
+                              console.warn(
+                                "Failed to reload metrics for",
+                                p.id,
+                                e,
+                              );
                             }
                           }}
-                          style={[styles.completeButton, styles.completeButtonOutlined, { marginLeft: 8 }]}
+                          style={[
+                            styles.completeButton,
+                            styles.completeButtonOutlined,
+                            { marginLeft: 8 },
+                          ]}
                         >
-                          <Text style={[styles.completeButtonText, { color: '#1f2937' }]}>Refresh</Text>
+                          <Text
+                            style={[
+                              styles.completeButtonText,
+                              { color: "#1f2937" },
+                            ]}
+                          >
+                            Refresh
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
                   );
                 })}
               </ScrollView>
-              {Object.values(researcherMetrics).every((arr) => (arr || []).length === 0) && (
-                <Text style={[styles.modalLine, { marginTop: 8 }]}>אין נתונים שמורים עדיין. יש להשלים שלבים כתלמיד ואז לחזור לכאן.</Text>
+              {Object.values(researcherMetrics).every(
+                (arr) => (arr || []).length === 0,
+              ) && (
+                <Text style={[styles.modalLine, { marginTop: 8 }]}>
+                  אין נתונים שמורים עדיין. יש להשלים שלבים כתלמיד ואז לחזור
+                  לכאן.
+                </Text>
               )}
-              <TouchableOpacity onPress={() => setResearcherMetricsVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+              <TouchableOpacity
+                onPress={() => setResearcherMetricsVisible(false)}
+                style={[
+                  styles.completeButton,
+                  styles.completeButtonRaised,
+                  { marginTop: 12 },
+                ]}
+              >
                 <Text style={styles.completeButtonText}>Close</Text>
               </TouchableOpacity>
             </View>
           </View>
         </Modal>
-        <Modal visible={selectedResearcherJsonVisible} transparent animationType="fade">
+        <Modal
+          visible={selectedResearcherJsonVisible}
+          transparent
+          animationType="fade"
+        >
           <View style={styles.modalOverlay}>
             <View style={[styles.statsCard, { maxHeight: 520 }]}>
               <Text style={styles.modalTitle}>Participant JSON</Text>
               <ScrollView style={{ maxHeight: 420 }}>
-                <Text style={styles.modalLine}>{selectedResearcherId ? JSON.stringify(researcherMetrics[selectedResearcherId] || [], null, 2) : 'No data'}</Text>
+                <Text style={styles.modalLine}>
+                  {selectedResearcherId
+                    ? JSON.stringify(
+                        researcherMetrics[selectedResearcherId] || [],
+                        null,
+                        2,
+                      )
+                    : "No data"}
+                </Text>
               </ScrollView>
-              <TouchableOpacity onPress={() => setSelectedResearcherJsonVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+              <TouchableOpacity
+                onPress={() => setSelectedResearcherJsonVisible(false)}
+                style={[
+                  styles.completeButton,
+                  styles.completeButtonRaised,
+                  { marginTop: 12 },
+                ]}
+              >
                 <Text style={styles.completeButtonText}>Close</Text>
               </TouchableOpacity>
             </View>
@@ -394,7 +582,11 @@ export default function App() {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
-        <ParticipantEntry participants={participants} onEnter={handleParticipantEnter} onCancel={() => setScreen(AppScreen.Login)} />
+        <ParticipantEntry
+          participants={participants}
+          onEnter={handleParticipantEnter}
+          onCancel={() => setScreen(AppScreen.Login)}
+        />
       </SafeAreaView>
     );
   }
@@ -407,7 +599,8 @@ export default function App() {
           title="הוספת תרגיל"
           user={currentUser || systemUsers[0]}
           roleLabel="חוקר"
-          roleIconSymbol={'🔍'}
+          roleIconSymbol={"🔍"}
+          backgroundColor="#2563EB"
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
         />
         <AddExercise
@@ -418,7 +611,12 @@ export default function App() {
     );
   }
 
-  if ((screen === AppScreen.ExerciseDemo || screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) && !currentUser) {
+  if (
+    (screen === AppScreen.ExerciseDemo ||
+      screen === AppScreen.ExerciseTraining ||
+      screen === AppScreen.ExerciseMediated) &&
+    !currentUser
+  ) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
@@ -442,7 +640,7 @@ export default function App() {
         <FWIHeb
           user={currentUser}
           onComplete={(result: FWITestResult) => {
-            console.log('FWI-Heb Result:', JSON.stringify(result, null, 2));
+            console.log("FWI-Heb Result:", JSON.stringify(result, null, 2));
             // TODO: Persist FWI result to storage
             setScreen(AppScreen.Dashboard);
           }}
@@ -473,21 +671,35 @@ export default function App() {
           onComplete={(_answers) => setScreen(AppScreen.Dashboard)}
           onBack={() => setScreen(AppScreen.Dashboard)}
         />
-        <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={metricsForUser} />
+        <StatsModal
+          visible={statsVisible}
+          onClose={() => setStatsVisible(false)}
+          metrics={metricsForUser}
+        />
       </SafeAreaView>
     );
   }
 
-  if (screen === AppScreen.ExerciseDemo || screen === AppScreen.ExerciseTraining || screen === AppScreen.ExerciseMediated) {
+  if (
+    screen === AppScreen.ExerciseDemo ||
+    screen === AppScreen.ExerciseTraining ||
+    screen === AppScreen.ExerciseMediated
+  ) {
     const metricsForUser = currentUser ? userMetrics[currentUser.id] || [] : [];
     const isDemo = screen === AppScreen.ExerciseDemo;
     const allExercises = [...MOCK_EXERCISES, ...extraExercises];
-    const demoExercises = [allExercises[0], allExercises[1], allExercises[2]].filter(Boolean);
-    const sessionNumber = currentUser ? (currentUser.sessionCount || 1) : 1;
+    const demoExercises = [
+      allExercises[0],
+      allExercises[1],
+      allExercises[2],
+    ].filter(Boolean);
+    const sessionNumber = currentUser ? currentUser.sessionCount || 1 : 1;
     const practiceExercises = allExercises
       .filter((ex) => (ex.session ?? 1) === sessionNumber)
       .sort((a, b) => (a.step ?? 0) - (b.step ?? 0)); // אימון מבוסס על session
-    const exerciseToUse = isDemo ? demoExercises[demoIndex] : practiceExercises[practiceIndex];
+    const exerciseToUse = isDemo
+      ? demoExercises[demoIndex]
+      : practiceExercises[practiceIndex];
 
     // אם לא נמצא תרגיל (אינדקס מחוץ לטווח), חוזרים לדשבורד ומאפסים אינדקסים כדי למנוע קריסה
     if (!exerciseToUse) {
@@ -495,8 +707,17 @@ export default function App() {
       setScreen(AppScreen.Dashboard);
       return null;
     }
-    const mode = screen === AppScreen.ExerciseDemo ? 'demo' : screen === AppScreen.ExerciseTraining ? 'training' : 'mediated';
-    const exitHandler = screen === AppScreen.ExerciseMediated ? () => setScreen(AppScreen.Dashboard) : undefined;
+    const mode =
+      screen === AppScreen.ExerciseDemo
+        ? "demo"
+        : screen === AppScreen.ExerciseTraining
+          ? "training"
+          : "mediated";
+    // Do not show the mediation 'exit' button on the mediated exercise screen
+    const exitHandler =
+      screen !== AppScreen.ExerciseMediated
+        ? () => setScreen(AppScreen.Dashboard)
+        : undefined;
     const handleDemoComplete = () => {
       if (demoIndex === 0) {
         setDemoCongratsVisible(true);
@@ -512,7 +733,9 @@ export default function App() {
         // persist progress (user is now at next step)
         await persistUserProgress(currentUser.id, sessionNumber, nextIndex);
         // also reflect on user object and participants list for crash recovery display
-        setCurrentUser((prev) => (prev ? { ...prev, practiceIndex: nextIndex } : prev));
+        setCurrentUser((prev) =>
+          prev ? { ...prev, practiceIndex: nextIndex } : prev,
+        );
         try {
           const idx = participants.findIndex((p) => p.id === currentUser.id);
           if (idx >= 0) participants[idx].practiceIndex = nextIndex;
@@ -546,6 +769,7 @@ export default function App() {
         <AppHeader
           title={getScreenTitle(screen)}
           user={currentUser!}
+          backgroundColor="#2563EB"
           onExit={exitHandler}
           onHome={() => {
             setDemoIndex(0);
@@ -566,7 +790,7 @@ export default function App() {
             const augmented = {
               ...metrics,
               session: (exerciseToUse.session ?? sessionNumber) as number,
-              step: (exerciseToUse.step ?? (practiceIndex + 1)) as number,
+              step: (exerciseToUse.step ?? practiceIndex + 1) as number,
             } as ExerciseMetrics & { session?: number; step?: number };
             recordMetrics(augmented);
             if (isDemo) {
@@ -589,8 +813,14 @@ export default function App() {
               <View style={styles.modalCard}>
                 <Text style={styles.modalTitle}>כל הכבוד!</Text>
                 <Text style={styles.modalLine}>סיימת את התרגיל.</Text>
-                <Text style={styles.modalLine}>התרגיל הבא יופיע בעוד {demoCountdown} שניות</Text>
-                <Image source={finishOwl} style={styles.modalOwl} resizeMode="contain" />
+                <Text style={styles.modalLine}>
+                  התרגיל הבא יופיע בעוד {demoCountdown} שניות
+                </Text>
+                <Image
+                  source={finishOwl}
+                  style={styles.modalOwl}
+                  resizeMode="contain"
+                />
               </View>
             </View>
           </Modal>
@@ -601,12 +831,20 @@ export default function App() {
               <View style={styles.modalCard}>
                 <Text style={styles.modalTitle}>כל הכבוד!</Text>
                 <Text style={styles.modalLine}>סיימת את תרגילי ההדגמה!</Text>
-                <Image source={wellDoneOwl} style={styles.modalOwl} resizeMode="contain" />
+                <Image
+                  source={wellDoneOwl}
+                  style={styles.modalOwl}
+                  resizeMode="contain"
+                />
               </View>
             </View>
           </Modal>
         )}
-        <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={metricsForUser} />
+        <StatsModal
+          visible={statsVisible}
+          onClose={() => setStatsVisible(false)}
+          metrics={metricsForUser}
+        />
       </SafeAreaView>
     );
   }
@@ -624,11 +862,23 @@ export default function App() {
       if (currentUser.group !== Group.Training) return;
     }
     // if navigating to an exercise screen, try to restore progress for this user
-    if ((target === AppScreen.ExerciseTraining || target === AppScreen.ExerciseMediated) && currentUser) {
+    if (
+      (target === AppScreen.ExerciseTraining ||
+        target === AppScreen.ExerciseMediated) &&
+      currentUser
+    ) {
       const prog = await loadUserProgress(currentUser.id);
       if (prog) {
         // restore sessionCount and practiceIndex
-        setCurrentUser((prev) => (prev ? { ...prev, sessionCount: prog.sessionCount, practiceIndex: prog.stepIndex || 0 } : prev));
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                sessionCount: prog.sessionCount,
+                practiceIndex: prog.stepIndex || 0,
+              }
+            : prev,
+        );
         setPracticeIndex(prog.stepIndex || 0);
       } else {
         // ensure starting at beginning of session
@@ -650,15 +900,23 @@ export default function App() {
         onLogout={() => {
           setScreen(AppScreen.Login);
           setCurrentUser(null);
-          setLoginError('');
+          setLoginError("");
           setStatsVisible(false);
         }}
         onShowStats={() => setStatsVisible(true)}
       >
         <View style={styles.content}>{renderDashboardContent()}</View>
       </DashboardShell>
-      <StatsModal visible={statsVisible} onClose={() => setStatsVisible(false)} metrics={userMetrics[currentUser!.id] || []} />
-      <Modal visible={researcherMetricsVisible} transparent animationType="slide">
+      <StatsModal
+        visible={statsVisible}
+        onClose={() => setStatsVisible(false)}
+        metrics={userMetrics[currentUser!.id] || []}
+      />
+      <Modal
+        visible={researcherMetricsVisible}
+        transparent
+        animationType="slide"
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.statsCard}>
             <Text style={styles.modalTitle}>Metrics per participant</Text>
@@ -667,15 +925,24 @@ export default function App() {
                 const arr = researcherMetrics[p.id] || [];
                 return (
                   <View key={p.id} style={styles.statsRow}>
-                    <Text style={styles.statsRowTitle}>{p.firstName} {p.lastName} ({p.id})</Text>
-                    <Text style={styles.statsRowText}>Records: {arr.length}</Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                    <Text style={styles.statsRowTitle}>
+                      {p.firstName} {p.lastName} ({p.id})
+                    </Text>
+                    <Text style={styles.statsRowText}>
+                      Records: {arr.length}
+                    </Text>
+                    <View
+                      style={{ flexDirection: "row", gap: 8, marginTop: 6 }}
+                    >
                       <TouchableOpacity
                         onPress={() => {
                           setSelectedResearcherId(p.id);
                           setSelectedResearcherJsonVisible(true);
                         }}
-                        style={[styles.completeButton, styles.completeButtonRaised]}
+                        style={[
+                          styles.completeButton,
+                          styles.completeButtonRaised,
+                        ]}
                       >
                         <Text style={styles.completeButtonText}>View JSON</Text>
                       </TouchableOpacity>
@@ -683,37 +950,90 @@ export default function App() {
                         onPress={async () => {
                           // quick reload for this participant
                           try {
-                            const raw = await AsyncStorage.getItem(METRICS_KEY(p.id));
-                            const arr = raw ? (JSON.parse(raw) as ExerciseMetrics[]) : [];
-                            setResearcherMetrics((prev) => ({ ...prev, [p.id]: arr }));
+                            const raw = await AsyncStorage.getItem(
+                              METRICS_KEY(p.id),
+                            );
+                            const arr = raw
+                              ? (JSON.parse(raw) as ExerciseMetrics[])
+                              : [];
+                            setResearcherMetrics((prev) => ({
+                              ...prev,
+                              [p.id]: arr,
+                            }));
                           } catch (e) {
-                            console.warn('Failed to reload metrics for', p.id, e);
+                            console.warn(
+                              "Failed to reload metrics for",
+                              p.id,
+                              e,
+                            );
                           }
                         }}
-                        style={[styles.completeButton, styles.completeButtonOutlined, { marginLeft: 8 }]}
+                        style={[
+                          styles.completeButton,
+                          styles.completeButtonOutlined,
+                          { marginLeft: 8 },
+                        ]}
                       >
-                        <Text style={[styles.completeButtonText, { color: '#1f2937' }]}>Refresh</Text>
+                        <Text
+                          style={[
+                            styles.completeButtonText,
+                            { color: "#1f2937" },
+                          ]}
+                        >
+                          Refresh
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
                 );
               })}
             </ScrollView>
-            {Object.keys(researcherMetrics).length === 0 && <Text style={[styles.modalLine, { marginTop: 8 }]}>No persisted metrics found. Make sure participants completed steps first.</Text>}
-            <TouchableOpacity onPress={() => setResearcherMetricsVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+            {Object.keys(researcherMetrics).length === 0 && (
+              <Text style={[styles.modalLine, { marginTop: 8 }]}>
+                No persisted metrics found. Make sure participants completed
+                steps first.
+              </Text>
+            )}
+            <TouchableOpacity
+              onPress={() => setResearcherMetricsVisible(false)}
+              style={[
+                styles.completeButton,
+                styles.completeButtonRaised,
+                { marginTop: 12 },
+              ]}
+            >
               <Text style={styles.completeButtonText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
-      <Modal visible={selectedResearcherJsonVisible} transparent animationType="fade">
+      <Modal
+        visible={selectedResearcherJsonVisible}
+        transparent
+        animationType="fade"
+      >
         <View style={styles.modalOverlay}>
           <View style={[styles.statsCard, { maxHeight: 520 }]}>
             <Text style={styles.modalTitle}>Participant JSON</Text>
             <ScrollView style={{ maxHeight: 420 }}>
-              <Text style={styles.modalLine}>{selectedResearcherId ? JSON.stringify(researcherMetrics[selectedResearcherId] || [], null, 2) : 'No data'}</Text>
+              <Text style={styles.modalLine}>
+                {selectedResearcherId
+                  ? JSON.stringify(
+                      researcherMetrics[selectedResearcherId] || [],
+                      null,
+                      2,
+                    )
+                  : "No data"}
+              </Text>
             </ScrollView>
-            <TouchableOpacity onPress={() => setSelectedResearcherJsonVisible(false)} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+            <TouchableOpacity
+              onPress={() => setSelectedResearcherJsonVisible(false)}
+              style={[
+                styles.completeButton,
+                styles.completeButtonRaised,
+                { marginTop: 12 },
+              ]}
+            >
               <Text style={styles.completeButtonText}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -723,20 +1043,27 @@ export default function App() {
   );
 }
 
-const StatsModal: React.FC<{ visible: boolean; onClose: () => void; metrics: ExerciseMetrics[] }> = ({ visible, onClose, metrics }) => {
-  const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
-  const responseTimes = metrics.map((m) => m.responseTimeMs).filter((v): v is number => v !== null);
+const StatsModal: React.FC<{
+  visible: boolean;
+  onClose: () => void;
+  metrics: ExerciseMetrics[];
+}> = ({ visible, onClose, metrics }) => {
+  const avg = (arr: number[]) =>
+    arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+  const responseTimes = metrics
+    .map((m) => m.responseTimeMs)
+    .filter((v): v is number => v !== null);
   const taskDurations = metrics.map((m) => m.taskDurationMs);
   const moves = metrics.map((m) => m.moveCount);
-  const formatBoard = (board: ExerciseMetrics['userBoard']) => {
+  const formatBoard = (board: ExerciseMetrics["userBoard"]) => {
     return Object.entries(board)
       .map(([cellId, cell]) => {
         const items = Object.values(cell.slots || {})
           .map((c) => `${c.color}${c.size}`)
-          .join(',');
-        return `${cellId}:${items || '-'}`;
+          .join(",");
+        return `${cellId}:${items || "-"}`;
       })
-      .join(' | ');
+      .join(" | ");
   };
   return (
     <Modal visible={visible} transparent animationType="fade">
@@ -747,26 +1074,60 @@ const StatsModal: React.FC<{ visible: boolean; onClose: () => void; metrics: Exe
             <Text style={styles.modalLine}>אין נתונים עדיין.</Text>
           ) : (
             <View style={{ maxHeight: 360 }}>
-              <Text style={styles.modalLine}>מספר תרגילים: {metrics.length}</Text>
-              <Text style={styles.modalLine}>ממוצע זמן תגובה: {avg(responseTimes).toFixed(0)} מ"ש</Text>
-              <Text style={styles.modalLine}>ממוצע משך תרגיל: {(avg(taskDurations) / 1000).toFixed(1)} שניות</Text>
-              <Text style={styles.modalLine}>ממוצע תנועות: {avg(moves).toFixed(1)}</Text>
+              <Text style={styles.modalLine}>
+                מספר תרגילים: {metrics.length}
+              </Text>
+              <Text style={styles.modalLine}>
+                ממוצע זמן תגובה: {avg(responseTimes).toFixed(0)} מ"ש
+              </Text>
+              <Text style={styles.modalLine}>
+                ממוצע משך תרגיל: {(avg(taskDurations) / 1000).toFixed(1)} שניות
+              </Text>
+              <Text style={styles.modalLine}>
+                ממוצע תנועות: {avg(moves).toFixed(1)}
+              </Text>
               <View style={styles.statsList}>
                 <ScrollView>
-                  {metrics.slice().reverse().map((m, idx) => (
-                    <View key={idx} style={styles.statsRow}>
-                      <Text style={styles.statsRowTitle}>{m.exerciseId} ({m.mode})</Text>
-                      <Text style={styles.statsRowText}>RT: {m.responseTimeMs ?? '-'} ms | Dur: {(m.taskDurationMs / 1000).toFixed(1)}s | Moves: {m.moveCount}</Text>
-                      <Text style={styles.statsRowText}>Abs: {m.absoluteScore} | Dim: C{m.dimensionScores.color} S{m.dimensionScores.size} N{m.dimensionScores.number} L{m.dimensionScores.location} | Success: {m.successRate.toFixed(0)}%</Text>
-                      <Text style={styles.statsRowText}>Board4: {formatBoard(m.userBoard)}</Text>
-                      <Text style={styles.statsRowText}>Target: {formatBoard(m.targetBoard)}</Text>
-                    </View>
-                  ))}
+                  {metrics
+                    .slice()
+                    .reverse()
+                    .map((m, idx) => (
+                      <View key={idx} style={styles.statsRow}>
+                        <Text style={styles.statsRowTitle}>
+                          {m.exerciseId} ({m.mode})
+                        </Text>
+                        <Text style={styles.statsRowText}>
+                          RT: {m.responseTimeMs ?? "-"} ms | Dur:{" "}
+                          {(m.taskDurationMs / 1000).toFixed(1)}s | Moves:{" "}
+                          {m.moveCount}
+                        </Text>
+                        <Text style={styles.statsRowText}>
+                          Abs: {m.absoluteScore} | Dim: C
+                          {m.dimensionScores.color} S{m.dimensionScores.size} N
+                          {m.dimensionScores.number} L
+                          {m.dimensionScores.location} | Success:{" "}
+                          {m.successRate.toFixed(0)}%
+                        </Text>
+                        <Text style={styles.statsRowText}>
+                          Board4: {formatBoard(m.userBoard)}
+                        </Text>
+                        <Text style={styles.statsRowText}>
+                          Target: {formatBoard(m.targetBoard)}
+                        </Text>
+                      </View>
+                    ))}
                 </ScrollView>
               </View>
             </View>
           )}
-          <TouchableOpacity onPress={onClose} style={[styles.completeButton, styles.completeButtonRaised, { marginTop: 12 }]}>
+          <TouchableOpacity
+            onPress={onClose}
+            style={[
+              styles.completeButton,
+              styles.completeButtonRaised,
+              { marginTop: 12 },
+            ]}
+          >
             <Text style={styles.completeButtonText}>סגור</Text>
           </TouchableOpacity>
         </View>
@@ -776,59 +1137,59 @@ const StatsModal: React.FC<{ visible: boolean; onClose: () => void; metrics: Exe
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: "#fff" },
   content: { flex: 1 },
   loadingContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   loadingText: {
     fontSize: 16,
-    color: '#444',
+    color: "#444",
   },
   dashboardContainer: {
     flex: 1,
     padding: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   dashboardCenter: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   dashboardTitle: {
     fontSize: 26,
-    fontWeight: '700',
-    color: '#1f2937',
-    textAlign: 'center',
+    fontWeight: "700",
+    color: "#1f2937",
+    textAlign: "center",
   },
   dashboardSubtitle: {
     fontSize: 16,
-    color: '#4b5563',
+    color: "#4b5563",
     marginBottom: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
   dashboardRowCenter: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     marginTop: 24,
     gap: 28,
   },
   dashboardCardHero: {
-    alignItems: 'center',
+    alignItems: "center",
     width: 220,
   },
   dashboardCircleHero: {
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: '#f5f5f5',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#f5f5f5",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
@@ -838,11 +1199,11 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
@@ -853,110 +1214,110 @@ const styles = StyleSheet.create({
     height: 100,
   },
   dashboardHeroTitle: {
-    fontFamily: 'serif',
-    fontWeight: '700',
+    fontFamily: "serif",
+    fontWeight: "700",
     fontSize: 22,
-    color: '#1f2937',
-    textAlign: 'center',
+    color: "#1f2937",
+    textAlign: "center",
     marginTop: 4,
   },
   dashboardHeroSubtitle: {
-    fontFamily: 'serif',
+    fontFamily: "serif",
     fontSize: 15,
-    color: '#374151',
-    textAlign: 'center',
+    color: "#374151",
+    textAlign: "center",
     marginTop: 6,
   },
   dashboardHeroTitleRed: {
-    color: '#b91c1c',
+    color: "#b91c1c",
   },
   dashboardHeroSubtitleRed: {
-    color: '#b91c1c',
+    color: "#b91c1c",
   },
   dashboardFooter: {
     marginTop: 40,
-    color: '#4b5563',
+    color: "#4b5563",
     fontSize: 14,
-    fontFamily: 'serif',
+    fontFamily: "serif",
   },
   avatarContainer: {
     padding: 16,
   },
   avatarTitle: {
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 16,
-    textAlign: 'center',
+    textAlign: "center",
   },
   avatarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
   },
   avatarItem: {
-    width: '23%',
+    width: "23%",
     aspectRatio: 1,
     borderRadius: 999,
     borderWidth: 3,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderColor: "#e5e7eb",
+    backgroundColor: "#fff",
     padding: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 12,
   },
   avatarItemActive: {
-    borderColor: '#22c55e',
-    backgroundColor: '#f0fdf4',
+    borderColor: "#22c55e",
+    backgroundColor: "#f0fdf4",
   },
   avatarImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'contain',
+    width: "100%",
+    height: "100%",
+    resizeMode: "contain",
   },
   avatarButtonsRow: {
     marginTop: 20,
-    flexDirection: 'row',
-    justifyContent: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
   },
   avatarButton: {
     paddingVertical: 10,
     paddingHorizontal: 24,
     borderRadius: 12,
     minWidth: 120,
-    alignItems: 'center',
+    alignItems: "center",
     marginHorizontal: 6,
   },
   avatarButtonPrimary: {
-    backgroundColor: '#f87171',
+    backgroundColor: "#f87171",
   },
   avatarButtonSecondary: {
-    backgroundColor: '#e5e7eb',
+    backgroundColor: "#e5e7eb",
   },
   avatarButtonTextPrimary: {
-    color: '#fff',
-    fontWeight: '700',
+    color: "#fff",
+    fontWeight: "700",
   },
   avatarButtonTextSecondary: {
-    color: '#4b5563',
-    fontWeight: '700',
+    color: "#4b5563",
+    fontWeight: "700",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
     padding: 24,
   },
   modalCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 420,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 16,
     paddingVertical: 28,
     paddingHorizontal: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
+    alignItems: "center",
+    shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 12,
@@ -964,15 +1325,15 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 10,
-    color: '#111827',
+    color: "#111827",
   },
   modalLine: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
+    fontWeight: "600",
+    color: "#111827",
+    textAlign: "center",
     marginBottom: 6,
   },
   modalOwl: {
@@ -981,14 +1342,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   statsCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 520,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 16,
     paddingVertical: 20,
     paddingHorizontal: 18,
-    alignItems: 'stretch',
-    shadowColor: '#000',
+    alignItems: "stretch",
+    shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 12,
@@ -1001,19 +1362,19 @@ const styles = StyleSheet.create({
   statsRow: {
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    borderBottomColor: "#e5e7eb",
   },
   statsRowTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
+    fontWeight: "700",
+    color: "#111827",
   },
   statsRowText: {
     fontSize: 14,
-    color: '#374151',
+    color: "#374151",
   },
   completeButton: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: "#2E7D32",
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
@@ -1022,9 +1383,9 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -2 }],
   },
   completeButtonOutlined: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: "#e5e7eb",
   },
-  completeButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  completeButtonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });

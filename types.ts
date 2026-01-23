@@ -1,32 +1,32 @@
 export enum Gender {
   Male = 1,
   Female = 2,
-  Other = 3
+  Other = 3,
 }
 
 export enum Group {
   Training = 0,
   Mediated = 1,
-  Unassigned = 2
+  Unassigned = 2,
 }
 
 // Diagnosis codes for FWI-Heb instruction timing
+// Diagnosis codes for FWI-Heb instruction timing
 export enum Diagnosis {
-  None = 0,
-  ADHD = 1,
-  SLD_RD = 2,  // Specific Learning Disability - Reading
-  SLD_WD = 3,  // Specific Learning Disability - Writing
-  DCD = 4,     // Developmental Coordination Disorder
-  ASD = 5,     // Autism Spectrum Disorder
-  IDD = 6,     // Intellectual Developmental Disability
-  Comorbid = 7 // ADHD + another diagnosis
+  NONE = "NONE",
+  ADHD = "ADHD",
+  SLD_RD = "SLD-RD",
+  SLD_WD = "SLD-WD",
+  DCD = "DCD",
+  ASD = "ASD",
+  IDD = "IDD",
 }
 
 export enum CubeColor {
-  Red = 'ad',
-  Blue = 'ka',
-  Yellow = 'tz',
-  Green = 'ya'
+  Red = "ad",
+  Blue = "ka",
+  Yellow = "tz",
+  Green = "ya",
 }
 
 export interface Cube {
@@ -52,15 +52,18 @@ export interface Exercise {
   session?: number;
   step?: number;
 }
-
 export interface User {
   id: string;
   firstName: string;
   lastName: string;
-  type?: 'teacher' | 'researcher';
+  type?: "teacher" | "researcher";
   gender: Gender;
+  email?: string;
+  mobileNumber?: string;
   group: Group;
-  diagnosis?: Diagnosis;
+  diagnoses?: Diagnosis[]; // multiple diagnoses allowed
+  dateOfBirth?: string; // ISO date string
+  serialId?: number; // participant serial id (1-based)
   school: string;
   city: string;
   avatarId?: string;
@@ -69,12 +72,11 @@ export interface User {
   subgroup?: number;
   schoolId?: number;
   cityId?: number;
-  diagnosis?: number;
   medication?: number;
   ses?: number;
   sessionCount: number;
   practiceIndex?: number;
-  status: 'Active' | 'Inactive';
+  status: "Active" | "Inactive";
   createdAt: string;
   updatedAt: string;
   password?: string;
@@ -91,13 +93,15 @@ export enum AppScreen {
   ExerciseMediated,
   EmotionGauge,
   ResearcherDashboard,
+  ManageParticipants,
+  ManageSystemUsers,
   AvatarSelection,
   AddExercise,
-  FWIHeb
+  FWIHeb,
 }
 
-export type FWIShapeType = 'triangle' | 'square' | 'circle';
-export type FWISize = 'big' | 'small';
+export type FWIShapeType = "triangle" | "square" | "circle";
+export type FWISize = "big" | "small";
 
 export interface FWIGridCell {
   id: string; // e.g., 'A1', 'C2'
@@ -141,24 +145,38 @@ export interface FWITestResult {
   totalDurationMs: number;
   totalScore: number; // 0-20
   questionResults: FWIQuestionResult[];
-  status: 'Pending' | 'InProgress' | 'Completed' | 'Aborted';
+  status: "Pending" | "InProgress" | "Completed" | "Aborted";
   timedOut: boolean; // If 8-minute cap was reached
 }
 
 // FWI-Heb test phase
-export type FWIPhase = 'opening' | 'howToPlay' | 'demo' | 'transition' | 'fixation' | 'question' | 'secondChance' | 'completion';
+export type FWIPhase =
+  | "opening"
+  | "howToPlay"
+  | "demo"
+  | "transition"
+  | "fixation"
+  | "question"
+  | "secondChance"
+  | "completion";
 
 export interface LogEntry {
   timestamp: number;
-  type: 'login' | 'exercise_start' | 'exercise_end' | 'mediation_start' | 'mediation_end' | 'emotion';
+  type:
+    | "login"
+    | "exercise_start"
+    | "exercise_end"
+    | "mediation_start"
+    | "mediation_end"
+    | "emotion";
   details: string;
 }
 
 export interface DragItem {
-    type: 'new' | 'move';
-    cube: Cube;
-    sourceCellId?: number;
-    sourceSlotId?: number;
+  type: "new" | "move";
+  cube: Cube;
+  sourceCellId?: number;
+  sourceSlotId?: number;
 }
 
 export interface LoginRequest {
@@ -195,7 +213,7 @@ export interface ErrorFlags {
 
 export interface ExerciseMetrics {
   exerciseId: string;
-  mode: 'demo' | 'training' | 'mediated';
+  mode: "demo" | "training" | "mediated";
   userId: string;
   timestamp: number;
   responseTimeMs: number | null;
