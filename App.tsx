@@ -406,7 +406,13 @@ export default function App() {
         <ManageParticipants
           user={currentUser!}
           participants={participants}
-          onBack={() => setScreen(AppScreen.ResearcherDashboard)}
+          onBack={() =>
+            setScreen(
+              currentUser?.type === "teacher"
+                ? AppScreen.ParticipantEntry
+                : AppScreen.ResearcherDashboard,
+            )
+          }
         />
       </SafeAreaView>
     );
@@ -442,6 +448,7 @@ export default function App() {
           onAddExercises={() => setScreen(AppScreen.AddExercise)}
           onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
           onManageUsers={() => setScreen(AppScreen.ManageSystemUsers)}
+          onParticipantEntry={() => setScreen(AppScreen.ParticipantEntry)}
         />
         {/* researcher metrics modals available inside researcher screen */}
         <Modal
@@ -586,6 +593,7 @@ export default function App() {
           participants={participants}
           onEnter={handleParticipantEnter}
           onCancel={() => setScreen(AppScreen.Login)}
+          onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
         />
       </SafeAreaView>
     );

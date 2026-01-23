@@ -1,33 +1,50 @@
-import React, { useState } from 'react';
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { User } from '../types';
+import React, { useState } from "react";
+import {
+    Image,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { User } from "../types";
 
 interface Props {
   participants: User[];
   onEnter: (user: User) => void;
   onCancel: () => void;
+  onManageParticipants: () => void;
 }
 
-const defaultAvatar = require('../assets/images/no_pro.png');
-const brandLogo = require('../assets/images/reallogo.png');
+const defaultAvatar = require("../assets/images/no_pro.png");
+const brandLogo = require("../assets/images/reallogo.png");
 
-export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCancel }) => {
-  const [participantId, setParticipantId] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+export const ParticipantEntry: React.FC<Props> = ({
+  participants,
+  onEnter,
+  onCancel,
+  onManageParticipants,
+}) => {
+  const [participantId, setParticipantId] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [verifiedUser, setVerifiedUser] = useState<User | null>(null);
-  const [verifyError, setVerifyError] = useState('');
+  const [verifyError, setVerifyError] = useState("");
 
   const handleVerify = () => {
-    const user = participants.find((u) => u.participantId === participantId.trim());
+    const user = participants.find(
+      (u) => u.participantId === participantId.trim(),
+    );
     if (user) {
       setFirstName(user.firstName);
       setLastName(user.lastName);
       setVerifiedUser(user);
-      setVerifyError('');
+      setVerifyError("");
     } else {
       setVerifiedUser(null);
-      setVerifyError('פרטי המשתמש אינם קיימים במערכת');
+      setVerifyError("פרטי המשתמש אינם קיימים במערכת");
     }
   };
 
@@ -42,7 +59,11 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.brandCircle}>
-            <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />
+            <Image
+              source={brandLogo}
+              style={styles.brandLogo}
+              resizeMode="contain"
+            />
           </View>
           <Text style={styles.brandText}>CogniMentor</Text>
         </View>
@@ -54,7 +75,11 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
         <View style={styles.mainContent}>
           <View style={styles.avatarWrapper}>
             <View style={styles.avatarCircle}>
-              <Image source={defaultAvatar} style={styles.avatarImage} resizeMode="contain" />
+              <Image
+                source={defaultAvatar}
+                style={styles.avatarImage}
+                resizeMode="contain"
+              />
             </View>
           </View>
 
@@ -67,7 +92,7 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
                   onChangeText={(text) => {
                     setParticipantId(text);
                     setVerifiedUser(null);
-                    setVerifyError('');
+                    setVerifyError("");
                   }}
                   style={styles.input}
                   keyboardType="number-pad"
@@ -78,7 +103,10 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
             </View>
 
             <View style={[styles.row, styles.namesRow]}>
-              <TouchableOpacity onPress={handleVerify} style={styles.verifyButton}>
+              <TouchableOpacity
+                onPress={handleVerify}
+                style={styles.verifyButton}
+              >
                 <Text style={styles.verifyText}>אימות פרטים</Text>
               </TouchableOpacity>
               <View style={styles.nameField}>
@@ -88,7 +116,7 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
                   onChangeText={(text) => {
                     setLastName(text);
                     setVerifiedUser(null);
-                    setVerifyError('');
+                    setVerifyError("");
                   }}
                   style={styles.input}
                   editable={false}
@@ -101,7 +129,7 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
                   onChangeText={(text) => {
                     setFirstName(text);
                     setVerifiedUser(null);
-                    setVerifyError('');
+                    setVerifyError("");
                   }}
                   style={styles.input}
                   editable={false}
@@ -109,21 +137,42 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
               </View>
             </View>
 
-            {!!verifyError && <Text style={styles.errorText}>{verifyError}</Text>}
+            {!!verifyError && (
+              <Text style={styles.errorText}>{verifyError}</Text>
+            )}
 
             {verifiedUser && !verifyError && (
-              <Text style={styles.successText}>המשתמש קיים במערכת ניתן להיכנס כעת</Text>
+              <Text style={styles.successText}>
+                המשתמש קיים במערכת ניתן להיכנס כעת
+              </Text>
             )}
           </View>
         </View>
 
         <View style={styles.footerButtons}>
-          <TouchableOpacity style={styles.disabledButton} disabled>
-            <Text style={styles.disabledText}>ניהול משתתפים</Text>
+          <TouchableOpacity
+            style={styles.manageButton}
+            onPress={onManageParticipants}
+          >
+            <Text style={styles.manageText}>ניהול משתתפים</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleEnter} disabled={!verifiedUser} style={[styles.primaryButton, !verifiedUser && styles.primaryButtonDisabled]}>
-            <Text style={[styles.primaryText, !verifiedUser && styles.primaryTextDisabled]}>כניסה</Text>
+          <TouchableOpacity
+            onPress={handleEnter}
+            disabled={!verifiedUser}
+            style={[
+              styles.primaryButton,
+              !verifiedUser && styles.primaryButtonDisabled,
+            ]}
+          >
+            <Text
+              style={[
+                styles.primaryText,
+                !verifiedUser && styles.primaryTextDisabled,
+              ]}
+            >
+              כניסה
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity onPress={onCancel} style={styles.cancelButton}>
@@ -136,48 +185,135 @@ export const ParticipantEntry: React.FC<Props> = ({ participants, onEnter, onCan
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' },
+  root: { flex: 1, backgroundColor: "#fff" },
   header: {
-    backgroundColor: '#B2EBF2',
+    backgroundColor: "#B2EBF2",
     paddingHorizontal: 16,
     paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center' },
-  brandCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', padding: 4, shadowColor: '#000', shadowOpacity: 0.08, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3, elevation: 2, marginRight: 8 },
-  brandLogo: { width: '100%', height: '100%' },
-  brandText: { fontWeight: '700', fontSize: 18, color: '#111827' },
-  headerTitle: { position: 'absolute', left: '50%', transform: [{ translateX: -110 }], fontSize: 20, fontWeight: '700', color: '#111827' },
-  headerDate: { fontFamily: 'monospace', fontSize: 16, color: '#374151' },
+  headerLeft: { flexDirection: "row", alignItems: "center" },
+  brandCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 3,
+    elevation: 2,
+    marginRight: 8,
+  },
+  brandLogo: { width: "100%", height: "100%" },
+  brandText: { fontWeight: "700", fontSize: 18, color: "#111827" },
+  headerTitle: {
+    position: "absolute",
+    left: "50%",
+    transform: [{ translateX: -110 }],
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  headerDate: { fontFamily: "monospace", fontSize: 16, color: "#374151" },
   body: { padding: 16 },
-  mainContent: { flexDirection: 'row', width: '100%', alignItems: 'flex-start' },
-  avatarWrapper: { width: '25%', alignItems: 'center', paddingTop: 20 },
-  avatarCircle: { width: 128, height: 128, borderRadius: 64, backgroundColor: '#f3f4f6', borderWidth: 2, borderColor: '#e5e7eb', alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: '100%', height: '100%', borderRadius: 64 },
-  avatarPlaceholder: { fontSize: 48, color: '#9ca3af' },
-  form: { width: '75%' },
-  row: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 14, gap: 10 },
+  mainContent: {
+    flexDirection: "row",
+    width: "100%",
+    alignItems: "flex-start",
+  },
+  avatarWrapper: { width: "25%", alignItems: "center", paddingTop: 20 },
+  avatarCircle: {
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    backgroundColor: "#f3f4f6",
+    borderWidth: 2,
+    borderColor: "#e5e7eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarImage: { width: "100%", height: "100%", borderRadius: 64 },
+  avatarPlaceholder: { fontSize: 48, color: "#9ca3af" },
+  form: { width: "75%" },
+  row: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    marginBottom: 14,
+    gap: 10,
+  },
   label: { fontSize: 18, minWidth: 120 },
   inputContainer: { flex: 1 },
-  input: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10, fontSize: 16, textAlign: 'right', backgroundColor: '#fff' },
-  helperText: { fontSize: 12, color: '#6b7280', textAlign: 'center' },
-  namesRow: { marginTop: 8, flexDirection: 'row', gap: 10 },
+  input: {
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    fontSize: 16,
+    textAlign: "right",
+    backgroundColor: "#fff",
+  },
+  helperText: { fontSize: 12, color: "#6b7280", textAlign: "center" },
+  namesRow: { marginTop: 8, flexDirection: "row", gap: 10 },
   nameField: { flex: 1, marginHorizontal: 6 },
   nameLabel: { fontSize: 16 },
   verifyRow: { marginTop: 10 },
-  verifyButton: { backgroundColor: '#90cdf4', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10, alignSelf: 'center', marginLeft: 16, marginTop: 20 },
-  verifyText: { fontWeight: '700', color: '#1f2937' },
-  errorText: { color: '#dc2626', fontWeight: '700', marginTop: 8 },
-  successText: { color: '#16a34a', fontWeight: '700', marginTop: 8, textAlign: 'right' },
-  footerButtons: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 20, marginTop: 24 },
-  disabledButton: { backgroundColor: '#EEEEEE', paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12, borderWidth: 1, borderColor: '#d1d5db' },
-  disabledText: { color: '#9ca3af', fontSize: 16, fontWeight: '700' },
-  primaryButton: { backgroundColor: '#00C853', paddingVertical: 12, paddingHorizontal: 26, borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.08, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 2 },
-  primaryButtonDisabled: { backgroundColor: '#EEEEEE' },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  primaryTextDisabled: { color: '#9ca3af' },
-  cancelButton: { backgroundColor: '#FF5252', paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
-  cancelText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  verifyButton: {
+    backgroundColor: "#90cdf4",
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignSelf: "center",
+    marginLeft: 16,
+    marginTop: 20,
+  },
+  verifyText: { fontWeight: "700", color: "#1f2937" },
+  errorText: { color: "#dc2626", fontWeight: "700", marginTop: 8 },
+  successText: {
+    color: "#16a34a",
+    fontWeight: "700",
+    marginTop: 8,
+    textAlign: "right",
+  },
+  footerButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 20,
+    marginTop: 24,
+  },
+  manageButton: {
+    backgroundColor: "#16a34a",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+  },
+  manageText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  primaryButton: {
+    backgroundColor: "#00C853",
+    paddingVertical: 12,
+    paddingHorizontal: 26,
+    borderRadius: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  primaryButtonDisabled: { backgroundColor: "#EEEEEE" },
+  primaryText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  primaryTextDisabled: { color: "#9ca3af" },
+  cancelButton: {
+    backgroundColor: "#FF5252",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+  },
+  cancelText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });

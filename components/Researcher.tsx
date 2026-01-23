@@ -1,11 +1,11 @@
 import React from "react";
 import {
-  Image,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Image,
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { User } from "../types";
 import { AppHeader } from "./DashboardLayout";
@@ -24,6 +24,7 @@ interface ResearcherProps {
   onManageParticipants?: () => void;
   onManageUsers?: () => void;
   onHome?: () => void;
+  onParticipantEntry?: () => void;
 }
 
 export const Researcher: React.FC<ResearcherProps> = ({
@@ -34,6 +35,7 @@ export const Researcher: React.FC<ResearcherProps> = ({
   onManageParticipants,
   onManageUsers,
   onHome,
+  onParticipantEntry,
 }) => {
   const NavButton = ({
     label,
@@ -71,7 +73,7 @@ export const Researcher: React.FC<ResearcherProps> = ({
             <NavButton label="ניהול תרגילי אימון" onPress={onAddExercises} />
             <NavButton label="ניהול משתתפים" onPress={onManageParticipants} />
             <NavButton label="ניהול משתמשים" onPress={onManageUsers} />
-            <NavButton label="ממשק למשתתף" />
+            <NavButton label="ממשק למשתתף" onPress={onParticipantEntry} />
           </View>
           <TouchableOpacity
             onPress={onLogout}
