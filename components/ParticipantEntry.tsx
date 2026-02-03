@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import {
-    Image,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Image,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { User } from "../types";
 
@@ -68,7 +68,7 @@ export const ParticipantEntry: React.FC<Props> = ({
           <Text style={styles.brandText}>CogniMentor</Text>
         </View>
         <Text style={styles.headerTitle}>הכנסת משתתף למבחנים</Text>
-        <Text style={styles.headerDate}>DD/MM/YYYY HH:MM</Text>
+        <Text style={styles.headerDate}>{new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
@@ -151,7 +151,10 @@ export const ParticipantEntry: React.FC<Props> = ({
 
         <View style={styles.footerButtons}>
           <TouchableOpacity
-            style={styles.manageButton}
+            style={[
+              styles.primaryButton,
+              false && styles.primaryButtonDisabled,
+            ]}
             onPress={onManageParticipants}
           >
             <Text style={styles.manageText}>ניהול משתתפים</Text>

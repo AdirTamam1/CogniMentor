@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Gender, User } from '../types';
 
 const owlImg = require('../assets/images/ya1.png');
@@ -14,18 +14,16 @@ interface EmotionGaugeProps {
 }
 
 const QUESTIONS = [
-  { id: 1, text: 'בזמן המפגש אני מרגיש/ה שאני נהנה/ת' },
-  { id: 2, text: 'בזמן המפגש אני מרגיש/ה שאני די דואג/ת' },
-  { id: 3, text: 'בזמן המפגש אני מרגיש/ה שיש לי עניין' },
-  { id: 4, text: 'בזמן המפגש אני מרגיש/ה שאני בשליטה' },
-  { id: 5, text: 'בזמן המפגש אני מרגיש/ה שיש לי תחושת נחיתות' },
-  { id: 6, text: 'בזמן המפגש אני מרגיש/ה שאני בטוח/ה בעצמי' },
-  { id: 7, text: 'בזמן המפגש אני מרגיש/ה שאני לחוץ/ה' },
-  { id: 8, text: 'בזמן המפגש אני מרגיש/ה שאני כועס/ת' },
-  { id: 9, text: 'בזמן המפגש אני מרגיש/ה שאני מתבייש/ת' },
-  { id: 10, text: 'בזמן המפגש אני מרגיש/ה שאני מאותגר/ת' },
-  { id: 11, text: 'בזמן המפגש אני מרגיש/ה שאני מתוסכל/ת' },
-  { id: 12, text: 'בזמן המפגש אני מרגיש/ה שנעים לי' },
+  {
+    id: 1,
+    maleText: 'בזמן המפגש אני מרגיש שאני נהנה',
+    femaleText: 'בזמן המפגש אני מרגישה שאני נהנית',
+  },
+  {
+    id: 2,
+    maleText: 'בזמן המפגש אני מרגיש שאני די דואג',
+    femaleText: 'בזמן המפגש אני מרגישה שאני די דואגת',
+  }
 ];
 
 const SCALE_OPTIONS = [
@@ -43,6 +41,7 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
   const [showSubmitModal, setShowSubmitModal] = useState(false);
 
   const current = QUESTIONS[currentIndex];
+  const currentQuestionText = gender === Gender.Female ? current.femaleText : current.maleText;
   const currentAnswer = answers[current.id];
 
   const handleSelect = (value: number) => {
@@ -69,6 +68,15 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
   const greeting = gender === Gender.Female ? 'ברוכה' : 'ברוך';
   const welcoming = gender === Gender.Female ? 'הבאה' : 'הבא';
   const participantName = `${user.firstName} ${user.lastName}`.trim();
+  const fallbackParticipant = gender === Gender.Female ? 'שם המשתתפת' : 'שם המשתתף';
+  const displayName = participantName || fallbackParticipant;
+
+  const readVerb = gender === Gender.Female ? 'קראי' : 'קרא';
+  const markVerb = gender === Gender.Female ? 'סמני' : 'סמן';
+  const attentionTitle = gender === Gender.Female ? 'שימי לב!' : 'שים לב!';
+  const sadFeeling = gender === Gender.Female ? 'עצובה' : 'עצוב';
+  const scaredFeeling = gender === Gender.Female ? 'פוחדת' : 'פוחד';
+  const frustratedFeeling = gender === Gender.Female ? 'מתוסכלת' : 'מתוסכל';
 
   if (stage === 'intro') {
     return (
@@ -78,12 +86,12 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
             <Image source={owlImg} style={styles.owl} resizeMode="contain" />
 
             <View style={styles.introTextWrap}>
-              <Text style={styles.greetingLine}>{`${participantName || 'שם המשתתפ/ת'}, [${greeting}] [${welcoming}] ל"מד רגשות"`}</Text>
+              <Text style={styles.greetingLine}>{`${displayName}, ${greeting} ${welcoming} למד רגשות`}</Text>
               <Text style={styles.introLine}>לפניך רשימת משפטים שמאתארים רגשות שאולי הרגשת במפגש שלנו היום.</Text>
               <Text style={styles.introLine}>
-                <Text style={styles.calloutRed}>[קרא/י] </Text>
+                <Text style={styles.calloutRed}>{readVerb} </Text>
                 כל משפט ו
-                <Text style={styles.calloutRed}>[סמן/י] </Text>
+                <Text style={styles.calloutRed}>{markVerb} </Text>
                 את <Text style={styles.calloutPurple}>המספר</Text> הכי טוב שמתאר את מה ש
                 <Text style={styles.calloutRed}>הרגשת</Text> במהלך המפגש:
               </Text>
@@ -136,15 +144,13 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
             <Image source={owlImg2} style={styles.owlInfo} resizeMode="contain" />
 
             <View style={styles.introTextWrap}>
-              <Text style={styles.infoTitle}>
-                שים <Text style={styles.calloutRed}>[</Text>נ<Text style={styles.calloutRed}>/</Text> ת<Text style={styles.calloutRed}>]</Text> לב!
-              </Text>
+              <Text style={styles.infoTitle}>{attentionTitle}</Text>
               <Text style={styles.introLine}>אין כאן תשובות "נכונות" או "לא נכונות".</Text>
               <Text style={styles.introLine}>
-                אנחנו פשוט רוצים לדעת באמת איך הרגשת במפגש. כל רגש הוא לגיטימי, גם אם הוא הרגשת
-                <Text style={styles.calloutRed}> [עצב/ח]</Text>,
-                <Text style={styles.calloutRed}> [פוח/ת]</Text> או
-                <Text style={styles.calloutRed}> [מתוסכל/ת]</Text>.
+                אנחנו פשוט רוצים לדעת באמת איך הרגשת במפגש. כל רגש הוא מבורך, גם אם הוא הרגשת
+                <Text style={styles.calloutRed}> {sadFeeling}</Text>,
+                <Text style={styles.calloutRed}> {scaredFeeling}</Text> או
+                <Text style={styles.calloutRed}> {frustratedFeeling}</Text>.
               </Text>
               <Text style={styles.introLine}>לפעמים יש לנו רגשות נעימים ולפעמים פחות נעימים, וזה בסדר.</Text>
               <Text style={styles.introLine}>התשובות האמיתיות שלך יעזרו לנו מאוד!</Text>
@@ -174,7 +180,7 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.card}>
-        <Text style={styles.question}>{`${current.id}. ${current.text}`}</Text>
+      <Text style={styles.question}>{`${current.id}. ${currentQuestionText}`}</Text>
 
         <View style={styles.scaleRow}>
           {SCALE_OPTIONS.map((opt) => (

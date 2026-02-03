@@ -99,35 +99,6 @@ export const ManageParticipants: React.FC<Props> = ({
 
   const renderRow = ({ item }: { item: User }) => (
     <View style={styles.row}>
-      <View style={[styles.cell, styles.actionCell]}>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() => {
-            setFormState({
-              participantId: item.participantId ?? "",
-              firstName: item.firstName ?? "",
-              lastName: item.lastName ?? "",
-              gender: item.gender ?? Gender.Male,
-              birthDate: item.dateOfBirth ?? "",
-              school: item.school ?? "",
-              city: item.city ?? "",
-              group:
-                item.group === Group.Training
-                  ? "trial"
-                  : item.group === Group.Mediated
-                    ? "control"
-                    : "trial",
-              diagnoses:
-                (item as any).diagnoses ??
-                ((item as any).diagnosis ? [(item as any).diagnosis] : []),
-              treatment: (item as any).treatment ?? false,
-            });
-            setIsCreating(true);
-          }}
-        >
-          <Text style={styles.actionButtonText}>✏️</Text>
-        </TouchableOpacity>
-      </View>
       <Text style={[styles.cell, styles.serialCell]}>
         {((item as any).serialId ?? "-") as string | number}
       </Text>
@@ -476,7 +447,6 @@ export const ManageParticipants: React.FC<Props> = ({
         ) : (
           <>
             <View style={styles.tableHeader}>
-              <Text style={[styles.headerCell, styles.actionCell]}>פעולות</Text>
               <Text style={[styles.headerCell, styles.serialCell]}>
                 סידורי משתתף
               </Text>

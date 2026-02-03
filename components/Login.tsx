@@ -45,11 +45,6 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
         <TouchableOpacity onPress={handleLogin} style={styles.loginButton}>
           <Text style={styles.loginLabel}>לכניסה לחץ/י כאן</Text>
         </TouchableOpacity>
-
-        <View style={styles.linksRow}>
-          <Text style={styles.link}>{paddedLink('שכחתי סיסמא')}</Text>
-          <Text style={styles.link}>{paddedLink('תמיכה טכנית')}</Text>
-        </View>
       </View>
     </ScrollView>
   );

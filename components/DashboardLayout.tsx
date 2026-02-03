@@ -1,11 +1,11 @@
 import React from "react";
 import {
-    Image,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Image,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { getAvatarUri } from "../constants";
 import { AppScreen, User } from "../types";
@@ -69,47 +69,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         >
           CogniMentor
         </Text>
-        {onHome && (
-          <TouchableOpacity
-            onPress={onHome}
-            style={styles.homeButton}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.homeIcon}>🏠</Text>
-          </TouchableOpacity>
-        )}
-        {onStats && (
-          <TouchableOpacity
-            onPress={onStats}
-            style={styles.statsButton}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.statsIcon}>📊</Text>
-          </TouchableOpacity>
-        )}
-        {onExit && (
-          <TouchableOpacity
-            onPress={onExit}
-            style={styles.exitButton}
-            activeOpacity={0.85}
-          >
-            <Image
-              source={endTivuIcon}
-              style={styles.exitIconImage}
-              resizeMode="contain"
-            />
-            <Text
-              style={[
-                styles.exitText,
-                textColor
-                  ? { color: textColor === "#ffffff" ? "#1f2937" : textColor }
-                  : null,
-              ]}
-            >
-              סיום תיווך
-            </Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <Text
@@ -239,13 +198,6 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
               color={navButtonColor}
               icon={NAV_ICONS.mediated}
               iconImage={menuIcon2}
-            />
-            <NavItem
-              screen={AppScreen.ExerciseTraining}
-              label="אימון"
-              color={navButtonColor}
-              icon={NAV_ICONS.training}
-              iconImage={menuIcon3}
             />
             <NavItem
               screen={AppScreen.EmotionGauge}
