@@ -87,7 +87,11 @@ const isMediationEligibleParticipant = (user: User | null) =>
   );
 
 const isMediatedGroupParticipant = (user: User | null) =>
-  Boolean(user && user.group === Group.Mediated && String(user.participantId ?? "").trim());
+  Boolean(
+    user &&
+    user.group === Group.Mediated &&
+    String(user.participantId ?? "").trim(),
+  );
 
 const normalizeUserFromApi = (raw: any): User => ({
   id: String(raw?.id ?? ""),
@@ -1484,7 +1488,8 @@ export default function App() {
 
       setCurrentUser((prev) => {
         if (!prev || prev.type) return prev;
-        if (String(prev.participantId ?? prev.id) !== participantId) return prev;
+        if (String(prev.participantId ?? prev.id) !== participantId)
+          return prev;
         return { ...prev, status: "Inactive" };
       });
     } catch (error) {
