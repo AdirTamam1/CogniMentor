@@ -270,6 +270,34 @@ router.post("/leave", requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
+// POST /mediations/unlink
+// Requires: Authorization: Bearer <token>
+// body: { participantId }
+// Deletes link records between current user and participant.
+router.post("/unlink", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const participantId = normalizeParticipantId(req.body?.participantId);
+    if (!participantId) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    const teacherId = String(req.user?.id ?? "").trim();
+    if (!teacherId) {
+      return res.status(401).json({ error: "invalid user" });
+    }
+
+    const deletion = await ParticipantMediationLink.deleteMany({
+      participantId,
+      teacherId,
+    });
+
+    return res.json({ ok: true, deletedCount: deletion.deletedCount || 0 });
+  } catch (err) {
+    console.error("mediation unlink error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
 // POST /mediations/start
 // Requires: Authorization: Bearer <token>
 // body: { participantId }

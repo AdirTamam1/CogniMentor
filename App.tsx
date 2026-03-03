@@ -86,6 +86,9 @@ const isMediationEligibleParticipant = (user: User | null) =>
     String(user.participantId ?? "").trim(),
   );
 
+const isMediatedGroupParticipant = (user: User | null) =>
+  Boolean(user && user.group === Group.Mediated && String(user.participantId ?? "").trim());
+
 const normalizeUserFromApi = (raw: any): User => ({
   id: String(raw?.id ?? ""),
   firstName: String(raw?.firstName ?? ""),
@@ -615,6 +618,14 @@ export default function App() {
       participantId,
     });
 
+  const unlinkMediationEntryWithToken = async (
+    token: string,
+    participantId: string,
+  ) =>
+    sendMediationRequestWithToken(token, "/mediations/unlink", "POST", {
+      participantId,
+    });
+
   const startMediationWithToken = async (
     token: string,
     participantId: string,
@@ -776,6 +787,33 @@ export default function App() {
     const payload = await response.json();
     if (!payload?.participant) {
       throw new Error("missing participant in activate response");
+    }
+
+    return normalizeParticipantFromApi(payload.participant);
+  };
+
+  const deactivateParticipantWithToken = async (
+    token: string,
+    participantId: string,
+  ) => {
+    const response = await fetch(
+      `${API_BASE_URL}/participants/${participantId}/deactivate`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("participant deactivate failed");
+    }
+
+    const payload = await response.json();
+    if (!payload?.participant) {
+      throw new Error("missing participant in deactivate response");
     }
 
     return normalizeParticipantFromApi(payload.participant);
@@ -1405,22 +1443,52 @@ export default function App() {
   }, []);
 
   const leaveParticipantEntryIfNeeded = async (participant: User | null) => {
-    if (!isMediationEligibleParticipant(participant)) {
-      return;
-    }
-
     const participantId = String(participant?.participantId ?? "").trim();
     if (!participantId) return;
+
+    const isMediatedGroup = participant?.group === Group.Mediated;
 
     try {
       const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
       if (!token) return;
-      await leaveMediationEntryWithToken(token, participantId);
-    } catch (error) {
-      const status = getErrorStatus(error);
-      if (status !== 404) {
-        console.warn("Failed to leave mediation entry", error);
+
+      if (isMediatedGroup) {
+        try {
+          await stopMediationWithToken(token, participantId);
+        } catch (error) {
+          const status = getErrorStatus(error);
+          if (status !== 404) {
+            console.warn("Failed to stop active mediation", error);
+          }
+        }
+
+        try {
+          await unlinkMediationEntryWithToken(token, participantId);
+        } catch (error) {
+          const status = getErrorStatus(error);
+          if (status !== 404) {
+            console.warn("Failed to unlink mediation entry", error);
+          }
+        }
       }
+
+      await deactivateParticipantWithToken(token, participantId);
+
+      setServerParticipants((prev) =>
+        prev.map((item) =>
+          String(item.participantId ?? item.id) === participantId
+            ? { ...item, status: "Inactive" }
+            : item,
+        ),
+      );
+
+      setCurrentUser((prev) => {
+        if (!prev || prev.type) return prev;
+        if (String(prev.participantId ?? prev.id) !== participantId) return prev;
+        return { ...prev, status: "Inactive" };
+      });
+    } catch (error) {
+      console.warn("Failed to disconnect participant session", error);
     }
   };
 
@@ -1436,7 +1504,7 @@ export default function App() {
       await leaveParticipantEntryIfNeeded(previousParticipant);
     }
 
-    if (isMediationEligibleParticipant(participant)) {
+    if (isMediatedGroupParticipant(participant)) {
       const participantId = String(participant.participantId ?? "").trim();
       try {
         const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
