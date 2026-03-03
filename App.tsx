@@ -50,6 +50,16 @@ const AUTH_USER_KEY = "auth:user";
 
 type ApiError = Error & { status?: number };
 
+type MediationStatusPayload = {
+  isActive?: boolean;
+  applies?: boolean;
+};
+
+type MediationWindowPayload = {
+  mediationCount?: number;
+  mediationDurationMs?: number;
+};
+
 const getErrorStatus = (error: unknown): number | undefined => {
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
@@ -67,6 +77,14 @@ const normalizeGender = (gender: unknown) => {
   }
   return 1;
 };
+
+const isMediationEligibleParticipant = (user: User | null) =>
+  Boolean(
+    user &&
+    user.group === Group.Mediated &&
+    user.status === "Active" &&
+    String(user.participantId ?? "").trim(),
+  );
 
 const normalizeUserFromApi = (raw: any): User => ({
   id: String(raw?.id ?? ""),
@@ -185,6 +203,7 @@ export default function App() {
   const [serverParticipants, setServerParticipants] = useState<User[]>([]);
   const [serverSystemUsers, setServerSystemUsers] = useState<User[]>([]);
   const [apiExercise, setApiExercise] = useState<ExerciseType | null>(null);
+  const [mediationLockActive, setMediationLockActive] = useState(false);
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -230,6 +249,59 @@ export default function App() {
     }, 3000);
     return () => clearTimeout(timeout);
   }, [allSessionsCompleteVisible]);
+
+  useEffect(() => {
+    if (screen !== AppScreen.ExerciseMediated || !currentUser) {
+      setMediationLockActive(false);
+      return;
+    }
+
+    if (!isMediationEligibleParticipant(currentUser)) {
+      setMediationLockActive(false);
+      return;
+    }
+
+    const participantId = String(currentUser.participantId ?? "").trim();
+    if (!participantId) {
+      setMediationLockActive(false);
+      return;
+    }
+
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const pollStatus = async () => {
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        if (!token) {
+          if (!cancelled) setMediationLockActive(false);
+          return;
+        }
+
+        const status = await fetchMediationStatusWithToken(
+          token,
+          participantId,
+        );
+        if (!cancelled) {
+          setMediationLockActive(Boolean(status.applies && status.isActive));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMediationLockActive(false);
+        }
+      }
+    };
+
+    void pollStatus();
+    intervalId = setInterval(() => {
+      void pollStatus();
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [screen, currentUser]);
 
   const navigateByUserType = (user: User) => {
     if (user.type === "researcher") {
@@ -435,6 +507,162 @@ export default function App() {
     return result.payload.exercise as ExerciseType;
   };
 
+  const createStatistic = async (metrics: ExerciseMetrics) => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(metrics),
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `statistics create failed (${result.response.status})`,
+      );
+    }
+  };
+
+  const sendMediationRequestWithToken = async (
+    token: string,
+    path: string,
+    method: "GET" | "POST",
+    body?: Record<string, unknown>,
+  ) => {
+    const requestBody = body ? JSON.stringify(body) : undefined;
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      const error = new Error(
+        result.payload?.error ||
+          `mediation request failed (${result.response.status})`,
+      ) as ApiError;
+      error.status = result.response.status;
+      throw error;
+    }
+
+    return result.payload;
+  };
+
+  const createMediationEntryWithToken = async (
+    token: string,
+    participantId: string,
+  ) =>
+    sendMediationRequestWithToken(token, "/mediations/entry", "POST", {
+      participantId,
+    });
+
+  const leaveMediationEntryWithToken = async (
+    token: string,
+    participantId: string,
+  ) =>
+    sendMediationRequestWithToken(token, "/mediations/leave", "POST", {
+      participantId,
+    });
+
+  const startMediationWithToken = async (
+    token: string,
+    participantId: string,
+  ) =>
+    sendMediationRequestWithToken(token, "/mediations/start", "POST", {
+      participantId,
+    });
+
+  const stopMediationWithToken = async (token: string, participantId: string) =>
+    sendMediationRequestWithToken(token, "/mediations/stop", "POST", {
+      participantId,
+    });
+
+  const startAllMediationsWithToken = async (token: string) =>
+    sendMediationRequestWithToken(token, "/mediations/start-all", "POST");
+
+  const stopAllMediationsWithToken = async (token: string) =>
+    sendMediationRequestWithToken(token, "/mediations/stop-all", "POST");
+
+  const fetchMyMediationStatusWithToken = async (token: string) =>
+    (await sendMediationRequestWithToken(
+      token,
+      "/mediations/status-mine",
+      "GET",
+    )) as MediationStatusPayload;
+
+  const fetchMediationStatusWithToken = async (
+    token: string,
+    participantId: string,
+  ) =>
+    (await sendMediationRequestWithToken(
+      token,
+      `/mediations/status/${encodeURIComponent(participantId)}`,
+      "GET",
+    )) as MediationStatusPayload;
+
+  const fetchMediationWindowWithToken = async (
+    token: string,
+    participantId: string,
+    fromMs: number,
+    toMs: number,
+  ) =>
+    (await sendMediationRequestWithToken(
+      token,
+      `/mediations/participant/${encodeURIComponent(participantId)}?fromMs=${fromMs}&toMs=${toMs}`,
+      "GET",
+    )) as MediationWindowPayload;
+
   const fetchExerciseSessionStepPairs = async () => {
     const sendFetchRequest = async (baseUrl: string) => {
       const response = await fetch(`${baseUrl}/exercises/session-step-pairs`, {
@@ -524,6 +752,33 @@ export default function App() {
       currentSession?: number;
       currentStep?: number;
     };
+  };
+
+  const activateParticipantWithToken = async (
+    token: string,
+    participantId: string,
+  ) => {
+    const response = await fetch(
+      `${API_BASE_URL}/participants/${participantId}/activate`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("participant activate failed");
+    }
+
+    const payload = await response.json();
+    if (!payload?.participant) {
+      throw new Error("missing participant in activate response");
+    }
+
+    return normalizeParticipantFromApi(payload.participant);
   };
 
   const fetchSystemUsersWithToken = async (token: string) => {
@@ -1108,10 +1363,12 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    void leaveParticipantEntryIfNeeded(currentUser);
     setCurrentUser(null);
     setServerParticipants([]);
     setServerSystemUsers([]);
     setApiExercise(null);
+    setMediationLockActive(false);
     setScreen(AppScreen.Login);
     setLoginError("");
     setStatsVisible(false);
@@ -1147,10 +1404,102 @@ export default function App() {
     void restoreSession();
   }, []);
 
-  const handleParticipantEnter = (participant: User) => {
-    setCurrentUser(participant);
+  const leaveParticipantEntryIfNeeded = async (participant: User | null) => {
+    if (!isMediationEligibleParticipant(participant)) {
+      return;
+    }
+
+    const participantId = String(participant?.participantId ?? "").trim();
+    if (!participantId) return;
+
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      if (!token) return;
+      await leaveMediationEntryWithToken(token, participantId);
+    } catch (error) {
+      const status = getErrorStatus(error);
+      if (status !== 404) {
+        console.warn("Failed to leave mediation entry", error);
+      }
+    }
+  };
+
+  const handleParticipantEnter = async (participant: User) => {
+    const previousParticipant =
+      currentUser && !currentUser.type ? currentUser : null;
+
+    if (
+      previousParticipant &&
+      String(previousParticipant.participantId ?? "") !==
+        String(participant.participantId ?? "")
+    ) {
+      await leaveParticipantEntryIfNeeded(previousParticipant);
+    }
+
+    if (isMediationEligibleParticipant(participant)) {
+      const participantId = String(participant.participantId ?? "").trim();
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        if (token && participantId) {
+          await createMediationEntryWithToken(token, participantId);
+        }
+      } catch (error) {
+        console.warn("Failed to create mediation entry", error);
+      }
+    }
+
+    let activeParticipant = participant;
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      const participantId = String(participant.participantId ?? "").trim();
+      if (token && participantId) {
+        activeParticipant = await activateParticipantWithToken(
+          token,
+          participantId,
+        );
+      }
+    } catch (error) {
+      console.warn("Failed to activate participant on enter", error);
+      activeParticipant = { ...participant, status: "Active" };
+    }
+
+    setServerParticipants((prev) =>
+      prev.map((item) =>
+        String(item.participantId ?? item.id) ===
+        String(activeParticipant.participantId ?? activeParticipant.id)
+          ? { ...item, status: "Active" }
+          : item,
+      ),
+    );
+
+    setCurrentUser(activeParticipant);
     setScreen(AppScreen.Dashboard);
     setStatsVisible(false);
+  };
+
+  const loadMediationStatusForParticipant = async () => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      return false;
+    }
+
+    const status = await fetchMyMediationStatusWithToken(token);
+    return Boolean(status.isActive);
+  };
+
+  const toggleMediationForParticipant = async (shouldStart: boolean) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    if (shouldStart) {
+      await startAllMediationsWithToken(token);
+      return true;
+    }
+
+    await stopAllMediationsWithToken(token);
+    return false;
   };
 
   const openManageParticipantsForResearcher = async () => {
@@ -1181,13 +1530,56 @@ export default function App() {
     }
   };
 
-  const recordMetrics = (metrics: ExerciseMetrics) => {
+  const enrichMetricsWithMediation = async (metrics: ExerciseMetrics) => {
+    if (!isMediationEligibleParticipant(currentUser)) {
+      return metrics;
+    }
+
+    const participantId = String(metrics.participantId ?? "").trim();
+    if (!participantId) {
+      return metrics;
+    }
+
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      return metrics;
+    }
+
+    const toMs = Number(metrics.timestamp ?? Date.now());
+    const fromMs = Math.max(0, toMs - Number(metrics.taskDurationMs ?? 0));
+
+    try {
+      const summary = await fetchMediationWindowWithToken(
+        token,
+        participantId,
+        fromMs,
+        toMs,
+      );
+
+      return {
+        ...metrics,
+        numberOfMediations: Number(summary.mediationCount ?? 0),
+        mediationDurationMs: Number(summary.mediationDurationMs ?? 0),
+      };
+    } catch (error) {
+      console.warn("Failed to load mediation summary", error);
+      return metrics;
+    }
+  };
+
+  const recordMetrics = async (metrics: ExerciseMetrics) => {
+    const metricsWithMediation = await enrichMetricsWithMediation(metrics);
+
     setUserMetrics((prev) => {
-      const nextForUser = [...(prev[metrics.userId] || []), metrics];
-      return { ...prev, [metrics.userId]: nextForUser };
+      const nextForUser = [
+        ...(prev[metricsWithMediation.userId] || []),
+        metricsWithMediation,
+      ];
+      return { ...prev, [metricsWithMediation.userId]: nextForUser };
     });
     // persist this metric immediately (per-step)
-    void persistMetricToStorage(metrics);
+    void persistMetricToStorage(metricsWithMediation);
+    void createStatistic(metricsWithMediation);
   };
 
   const METRICS_KEY = (userId: string) => `metrics:${userId}`;
@@ -1556,7 +1948,10 @@ export default function App() {
             void openManageParticipantsForResearcher()
           }
           onManageUsers={() => void openManageSystemUsersForResearcher()}
-          onParticipantEntry={() => setScreen(AppScreen.ParticipantEntry)}
+          onParticipantEntry={() => {
+            void leaveParticipantEntryIfNeeded(currentUser);
+            setScreen(AppScreen.ParticipantEntry);
+          }}
         />
         {/* researcher metrics modals available inside researcher screen */}
         <Modal
@@ -1704,6 +2099,8 @@ export default function App() {
           onEnter={handleParticipantEnter}
           onCancel={() => setScreen(AppScreen.Login)}
           onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
+          onLoadMediationStatus={loadMediationStatusForParticipant}
+          onToggleMediation={toggleMediationForParticipant}
         />
       </SafeAreaView>
     );
@@ -1938,34 +2335,48 @@ export default function App() {
           }}
           onStats={() => setStatsVisible(true)}
         />
-        <Exercise
-          exercise={exerciseToUse}
-          mode={mode as any}
-          user={currentUser!}
-          onComplete={(metrics) => {
-            // attach session / step metadata so stored metrics are ready for DB upload
-            const augmented = {
-              ...metrics,
-              session: (exerciseToUse.session ?? sessionNumber) as number,
-              step: (exerciseToUse.step ?? practiceIndex + 1) as number,
-            } as ExerciseMetrics & { session?: number; step?: number };
-            recordMetrics(augmented);
-            if (isDemo) {
-              handleDemoComplete();
-            } else {
-              void handlePracticeComplete();
-            }
-          }}
-          onExit={() => {
-            setDemoIndex(0);
-            setPracticeIndex(0);
-            setApiExercise(null);
-            setDemoCongratsVisible(false);
-            setFinalDemoVisible(false);
-            setSessionCompleteVisible(false);
-            setScreen(AppScreen.Dashboard);
-          }}
-        />
+        <View style={styles.exerciseContainer}>
+          <Exercise
+            exercise={exerciseToUse}
+            mode={mode as any}
+            user={currentUser!}
+            onComplete={(metrics) => {
+              // attach session / step metadata so stored metrics are ready for DB upload
+              const augmented = {
+                ...metrics,
+                participantId:
+                  currentUser?.participantId ?? metrics.participantId ?? "",
+                session: (exerciseToUse.session ?? sessionNumber) as number,
+                step: (exerciseToUse.step ?? practiceIndex + 1) as number,
+              } as ExerciseMetrics & { session?: number; step?: number };
+              void recordMetrics(augmented);
+              if (isDemo) {
+                handleDemoComplete();
+              } else {
+                void handlePracticeComplete();
+              }
+            }}
+            onExit={() => {
+              setDemoIndex(0);
+              setPracticeIndex(0);
+              setApiExercise(null);
+              setDemoCongratsVisible(false);
+              setFinalDemoVisible(false);
+              setSessionCompleteVisible(false);
+              setScreen(AppScreen.Dashboard);
+            }}
+          />
+          {screen === AppScreen.ExerciseMediated && mediationLockActive && (
+            <View style={styles.mediationLockOverlay}>
+              <View style={styles.mediationLockCard}>
+                <Text style={styles.mediationLockTitle}>הקשב למדריך</Text>
+                <Text style={styles.mediationLockSubtitle}>
+                  התרגיל נעול בזמן תיווך פעיל
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
         {isDemo && (
           <Modal visible={demoCongratsVisible} transparent animationType="fade">
             <View style={styles.modalOverlay}>
@@ -2023,6 +2434,11 @@ export default function App() {
   }
 
   const handleNavigate = async (target: AppScreen) => {
+    if (target === AppScreen.ParticipantEntry) {
+      await leaveParticipantEntryIfNeeded(currentUser);
+      setMediationLockActive(false);
+    }
+
     // enforce participant group access rules:
     // Group.Mediated (1) => only ExerciseMediated
     // Group.Training (0) => only ExerciseTraining
@@ -2353,6 +2769,7 @@ const StatsModal: React.FC<{
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
   content: { flex: 1 },
+  exerciseContainer: { flex: 1 },
   loadingContainer: {
     flex: 1,
     alignItems: "center",
@@ -2522,6 +2939,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
+  },
+  mediationLockOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  mediationLockCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#ffffff",
+    borderRadius: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
+    alignItems: "center",
+  },
+  mediationLockTitle: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#111827",
+    marginBottom: 8,
+  },
+  mediationLockSubtitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#374151",
+    textAlign: "center",
   },
   modalCard: {
     width: "100%",

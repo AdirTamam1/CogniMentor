@@ -341,6 +341,33 @@ router.post("/:participantId/advance", requireAuth, async (req, res) => {
   }
 });
 
+// POST /participants/:participantId/activate
+// Requires: Authorization: Bearer <token>
+router.post("/:participantId/activate", requireAuth, async (req, res) => {
+  try {
+    const participantId = String(req.params.participantId || "").trim();
+
+    if (!participantId) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    const participant = await Participant.findOne({ participantId });
+
+    if (!participant) {
+      return res.status(404).json({ error: "participant not found" });
+    }
+
+    participant.status = "Active";
+    participant.updatedAt = getCurrentDateOnly();
+    await participant.save();
+
+    return res.json({ participant: participant.toObject() });
+  } catch (err) {
+    console.error("participants activate error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
 // DELETE /participants/:participantId
 // Requires: Authorization: Bearer <token>
 // Access: Admin or Researcher

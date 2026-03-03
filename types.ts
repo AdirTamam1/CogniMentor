@@ -216,16 +216,28 @@ export interface ExerciseMetrics {
   exerciseId: string;
   mode: "demo" | "training" | "mediated";
   userId: string;
+  participantId?: string;
   timestamp: number;
   responseTimeMs: number | null;
   taskDurationMs: number;
   moveCount: number;
+  moveStats: {
+    placed: number;
+    removed: number;
+    total: number;
+  };
   absoluteScore: 0 | 1;
+  scoringAccuracy: [0 | 1, string];
+  matchedPlaced: number;
+  targetTotal: number;
   dimensionScores: DimensionScores;
   successRate: number;
   errorFlags: ErrorFlags;
+  errorTypes: [number, number]; // [sizeErrors, colorErrors]
   userBoard: BoardState;
   targetBoard: BoardState;
+  numberOfMediations?: number;
+  mediationDurationMs?: number;
   session?: number;
   step?: number;
 }

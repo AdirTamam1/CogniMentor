@@ -2,7 +2,9 @@ import cors from "cors";
 import express from "express";
 import authRoutes from "./routes/auth";
 import exercisesRoutes from "./routes/exercises";
+import mediationsRoutes from "./routes/mediations";
 import participantsRoutes from "./routes/participants";
+import statisticsRoutes from "./routes/statistics";
 import systemUsersRoutes from "./routes/systemUsers";
 
 const app = express();
@@ -12,7 +14,9 @@ app.use(express.json());
 
 app.use("/auth", authRoutes);
 app.use("/exercises", exercisesRoutes);
+app.use("/mediations", mediationsRoutes);
 app.use("/participants", participantsRoutes);
+app.use("/statistics", statisticsRoutes);
 app.use("/systemUsers", systemUsersRoutes);
 
 app.get("/", (req, res) =>

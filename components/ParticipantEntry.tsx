@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
     Image,
     SafeAreaView,
@@ -9,13 +9,15 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import { User } from "../types";
+import { Group, User } from "../types";
 
 interface Props {
   participants: User[];
-  onEnter: (user: User) => void;
+  onEnter: (user: User) => void | Promise<void>;
   onCancel: () => void;
   onManageParticipants: () => void;
+  onToggleMediation: (shouldStart: boolean) => Promise<boolean>;
+  onLoadMediationStatus: () => Promise<boolean>;
 }
 
 const defaultAvatar = require("../assets/images/no_pro.png");
@@ -26,12 +28,48 @@ export const ParticipantEntry: React.FC<Props> = ({
   onEnter,
   onCancel,
   onManageParticipants,
+  onToggleMediation,
+  onLoadMediationStatus,
 }) => {
   const [participantId, setParticipantId] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [verifiedUser, setVerifiedUser] = useState<User | null>(null);
   const [verifyError, setVerifyError] = useState("");
+  const [isMediationActive, setIsMediationActive] = useState(false);
+  const [isMediationLoading, setIsMediationLoading] = useState(false);
+  const [mediationError, setMediationError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadStatus = async () => {
+      setIsMediationLoading(true);
+      setMediationError("");
+
+      try {
+        const isActive = await onLoadMediationStatus();
+        if (!cancelled) {
+          setIsMediationActive(Boolean(isActive));
+        }
+      } catch {
+        if (!cancelled) {
+          setIsMediationActive(false);
+          setMediationError("טעינת סטטוס תיווך נכשלה");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsMediationLoading(false);
+        }
+      }
+    };
+
+    void loadStatus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [onLoadMediationStatus]);
 
   const handleVerify = () => {
     const user = participants.find(
@@ -42,15 +80,31 @@ export const ParticipantEntry: React.FC<Props> = ({
       setLastName(user.lastName);
       setVerifiedUser(user);
       setVerifyError("");
+      setMediationError("");
     } else {
       setVerifiedUser(null);
       setVerifyError("פרטי המשתמש אינם קיימים במערכת");
+      setMediationError("");
+      setIsMediationActive(false);
     }
   };
 
   const handleEnter = () => {
     if (verifiedUser) {
-      onEnter(verifiedUser);
+      void onEnter(verifiedUser);
+    }
+  };
+
+  const handleToggleMediation = async () => {
+    setIsMediationLoading(true);
+    setMediationError("");
+    try {
+      const nextActive = await onToggleMediation(!isMediationActive);
+      setIsMediationActive(Boolean(nextActive));
+    } catch {
+      setMediationError("פעולת תיווך נכשלה");
+    } finally {
+      setIsMediationLoading(false);
     }
   };
 
@@ -146,6 +200,20 @@ export const ParticipantEntry: React.FC<Props> = ({
                 המשתמש קיים במערכת ניתן להיכנס כעת
               </Text>
             )}
+
+            {!!mediationError && (
+              <Text style={styles.errorText}>{mediationError}</Text>
+            )}
+
+            {verifiedUser && verifiedUser.group !== Group.Mediated && (
+              <Text style={styles.helperStatusText}>
+                תיווך זמין רק למשתתפים בקבוצת תיווך
+              </Text>
+            )}
+
+            <Text style={styles.helperStatusText}>
+              הכפתור מפעיל/מפסיק תיווך לכל המשתתפים שחוברו ע״י המשתמש הנוכחי
+            </Text>
           </View>
         </View>
 
@@ -155,6 +223,26 @@ export const ParticipantEntry: React.FC<Props> = ({
             onPress={onManageParticipants}
           >
             <Text style={styles.manageText}>ניהול משתתפים</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => void handleToggleMediation()}
+            disabled={isMediationLoading}
+            style={[
+              styles.mediationButton,
+              isMediationActive
+                ? styles.mediationButtonStop
+                : styles.mediationButtonStart,
+              isMediationLoading && styles.primaryButtonDisabled,
+            ]}
+          >
+            <Text style={styles.mediationText}>
+              {isMediationLoading
+                ? "טוען..."
+                : isMediationActive
+                  ? "הפסק תיווך"
+                  : "התחל תיווך"}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -281,6 +369,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: "right",
   },
+  helperStatusText: {
+    color: "#374151",
+    marginTop: 6,
+    textAlign: "right",
+    fontSize: 13,
+  },
   footerButtons: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -295,6 +389,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   manageText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  mediationButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+  },
+  mediationButtonStart: {
+    backgroundColor: "#2563eb",
+  },
+  mediationButtonStop: {
+    backgroundColor: "#f59e0b",
+  },
+  mediationText: { color: "#fff", fontWeight: "700", fontSize: 16 },
   primaryButton: {
     backgroundColor: "#00C853",
     paddingVertical: 12,

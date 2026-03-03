@@ -175,6 +175,88 @@ const computeDimensionScores = (
   } as const;
 };
 
+const buildCountMap = (values: string[]) => {
+  const counts: Record<string, number> = {};
+  values.forEach((value) => {
+    counts[value] = (counts[value] || 0) + 1;
+  });
+  return counts;
+};
+
+const getBoardCellIds = (a: BoardState, b: BoardState) =>
+  new Set<number>([
+    ...Object.keys(a).map(Number),
+    ...Object.keys(b).map(Number),
+  ]);
+
+const computeAccuracyMatchCounts = (
+  userBoard: BoardState,
+  targetBoard: BoardState,
+) => {
+  const cellIds = getBoardCellIds(userBoard, targetBoard);
+  let matchedPlaced = 0;
+  let targetTotal = 0;
+
+  cellIds.forEach((cellId) => {
+    const userSlots = Object.values(userBoard[cellId]?.slots || {});
+    const targetSlots = Object.values(targetBoard[cellId]?.slots || {});
+    const userPairs = userSlots.map((cube) => `${cube.color}-${cube.size}`);
+    const targetPairs = targetSlots.map((cube) => `${cube.color}-${cube.size}`);
+    const userCounts = buildCountMap(userPairs);
+    const targetCounts = buildCountMap(targetPairs);
+
+    targetTotal += targetPairs.length;
+
+    Object.keys(targetCounts).forEach((key) => {
+      matchedPlaced += Math.min(targetCounts[key] || 0, userCounts[key] || 0);
+    });
+  });
+
+  return { matchedPlaced, targetTotal };
+};
+
+const computeErrorTypes = (
+  userBoard: BoardState,
+  targetBoard: BoardState,
+): [number, number] => {
+  const cellIds = getBoardCellIds(userBoard, targetBoard);
+  let sizeErrors = 0;
+  let colorErrors = 0;
+
+  cellIds.forEach((cellId) => {
+    const userSlots = Object.values(userBoard[cellId]?.slots || {});
+    const targetSlots = Object.values(targetBoard[cellId]?.slots || {});
+
+    const userSizes = userSlots.map((cube) => String(cube.size));
+    const targetSizes = targetSlots.map((cube) => String(cube.size));
+    const userColors = userSlots.map((cube) => cube.color);
+    const targetColors = targetSlots.map((cube) => cube.color);
+
+    const userSizeCounts = buildCountMap(userSizes);
+    const targetSizeCounts = buildCountMap(targetSizes);
+    const userColorCounts = buildCountMap(userColors);
+    const targetColorCounts = buildCountMap(targetColors);
+
+    Object.keys(userSizeCounts).forEach((sizeKey) => {
+      const overflow =
+        (userSizeCounts[sizeKey] || 0) - (targetSizeCounts[sizeKey] || 0);
+      if (overflow > 0) {
+        sizeErrors += overflow;
+      }
+    });
+
+    Object.keys(userColorCounts).forEach((colorKey) => {
+      const overflow =
+        (userColorCounts[colorKey] || 0) - (targetColorCounts[colorKey] || 0);
+      if (overflow > 0) {
+        colorErrors += overflow;
+      }
+    });
+  });
+
+  return [sizeErrors, colorErrors];
+};
+
 export const Exercise: React.FC<ExerciseProps> = ({
   exercise,
   mode,
@@ -197,7 +279,11 @@ export const Exercise: React.FC<ExerciseProps> = ({
   const [placements, setPlacements] = useState<Record<string, PiecePlacement>>(
     {},
   );
-  const [moveCount, setMoveCount] = useState(0);
+  const [moveStats, setMoveStats] = useState({
+    placed: 0,
+    removed: 0,
+    total: 0,
+  });
 
   const [selectedTemplate, setSelectedTemplate] = useState<{
     color: CubeColor;
@@ -211,7 +297,7 @@ export const Exercise: React.FC<ExerciseProps> = ({
   useEffect(() => {
     setPlacements({});
     setSelectedTemplate(null);
-    setMoveCount(0);
+    setMoveStats({ placed: 0, removed: 0, total: 0 });
     startTime.current = Date.now();
     firstActionRef.current = null;
     idCounter.current = 0;
@@ -248,9 +334,6 @@ export const Exercise: React.FC<ExerciseProps> = ({
     (pieceId: string) => {
       const template = bankPieces.find((p) => p.id === pieceId);
       if (!template) return;
-      if (!firstActionRef.current) {
-        firstActionRef.current = Date.now();
-      }
       setSelectedTemplate({ color: template.color, size: template.size });
     },
     [bankPieces],
@@ -258,6 +341,10 @@ export const Exercise: React.FC<ExerciseProps> = ({
 
   const handleSlotPress = useCallback(
     (slotKey: SlotKey) => {
+      if (firstActionRef.current === null) {
+        firstActionRef.current = Date.now();
+      }
+
       const hit = findPieceBySlot(slotKey);
       if (hit) {
         const [pieceId] = hit;
@@ -266,7 +353,11 @@ export const Exercise: React.FC<ExerciseProps> = ({
           delete next[pieceId];
           return next;
         });
-        setMoveCount((prev) => prev + 1);
+        setMoveStats((prev) => ({
+          placed: prev.placed,
+          removed: prev.removed + 1,
+          total: prev.total + 1,
+        }));
         return;
       }
 
@@ -278,38 +369,60 @@ export const Exercise: React.FC<ExerciseProps> = ({
           next[newId] = { slotKey, color, size };
           return next;
         });
-        setMoveCount((prev) => prev + 1);
+        setMoveStats((prev) => ({
+          placed: prev.placed + 1,
+          removed: prev.removed,
+          total: prev.total + 1,
+        }));
       }
     },
     [findPieceBySlot, selectedTemplate],
   );
 
   const completeExercise = () => {
+    const now = Date.now();
     const isExactMatch = boardsEqual(board4State, exercise.targetBoard);
     const dimensionScores = computeDimensionScores(
       board4State,
       exercise.targetBoard,
     );
+    const { matchedPlaced, targetTotal } = computeAccuracyMatchCounts(
+      board4State,
+      exercise.targetBoard,
+    );
+    const errorTypes = computeErrorTypes(board4State, exercise.targetBoard);
     const errorFlags: ErrorFlags = {
       color: dimensionScores.color === 0,
       size: dimensionScores.size === 0,
       number: dimensionScores.number === 0,
       location: dimensionScores.location === 0,
     };
+    const responseTimeMs =
+      firstActionRef.current !== null
+        ? firstActionRef.current - startTime.current
+        : null;
+
     const metrics: ExerciseMetrics = {
       exerciseId: exercise.id,
       mode,
       userId: user.id,
-      timestamp: Date.now(),
-      responseTimeMs: firstActionRef.current
-        ? Date.now() - firstActionRef.current
-        : null,
-      taskDurationMs: Date.now() - startTime.current,
-      moveCount,
+      participantId: user.participantId,
+      timestamp: now,
+      responseTimeMs,
+      taskDurationMs: now - startTime.current,
+      moveCount: moveStats.total,
+      moveStats,
       absoluteScore: isExactMatch ? 1 : 0,
+      scoringAccuracy: [
+        isExactMatch ? 1 : 0,
+        `${matchedPlaced}/${targetTotal}`,
+      ],
+      matchedPlaced,
+      targetTotal,
       dimensionScores,
       successRate: isExactMatch ? 1 : 0,
       errorFlags,
+      errorTypes,
       userBoard: board4State,
       targetBoard: exercise.targetBoard,
     };
