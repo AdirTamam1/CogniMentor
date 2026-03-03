@@ -45,10 +45,9 @@ export type BoardState = Record<number, CellContent>;
 
 export interface Exercise {
   id: string;
-  sequence: string;
   boards: [BoardState, BoardState, BoardState];
   targetBoard: BoardState;
-  rules: string[];
+  rules: string;
   session?: number;
   step?: number;
 }

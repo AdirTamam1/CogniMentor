@@ -1,7 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { BoardState, CubeColor, Exercise, SlotId } from '../types';
-import { Board } from './Board';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { BoardState, CubeColor, Exercise, SlotId } from "../types";
+import { Board } from "./Board";
 
 // helper types
 interface PiecePlacement {
@@ -11,60 +17,232 @@ interface PiecePlacement {
 }
 
 const colorMap: Record<CubeColor, string> = {
-  [CubeColor.Red]: '#D32F2F',
-  [CubeColor.Blue]: '#1976D2',
-  [CubeColor.Yellow]: '#FBC02D',
-  [CubeColor.Green]: '#388E3C',
+  [CubeColor.Red]: "#D32F2F",
+  [CubeColor.Blue]: "#1976D2",
+  [CubeColor.Yellow]: "#FBC02D",
+  [CubeColor.Green]: "#388E3C",
 };
 
-const bankOrder: CubeColor[] = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
+const bankOrder: CubeColor[] = [
+  CubeColor.Red,
+  CubeColor.Blue,
+  CubeColor.Yellow,
+  CubeColor.Green,
+];
 const bankSizes: (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
 const slotSize = 44;
 
-const buildBoardStateFromPlacements = (placements: Record<string, PiecePlacement>): BoardState => {
+const buildBoardStateFromPlacements = (
+  placements: Record<string, PiecePlacement>,
+): BoardState => {
   const state: BoardState = {};
   Object.entries(placements).forEach(([pieceId, placement]) => {
     if (!placement.slotKey) return;
-    const [cellIdStr, slotIdStr] = placement.slotKey.split('-');
+    const [cellIdStr, slotIdStr] = placement.slotKey.split("-");
     const cellId = Number(cellIdStr);
     const slotId = Number(slotIdStr) as SlotId;
     state[cellId] = state[cellId] || { slots: {} };
-    state[cellId].slots[slotId] = { id: pieceId, color: placement.color, size: placement.size };
+    state[cellId].slots[slotId] = {
+      id: pieceId,
+      color: placement.color,
+      size: placement.size,
+    };
   });
   return state;
 };
 
 interface AddExerciseProps {
-  onSave: (exercise: Exercise) => void;
+  onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
+  onLoadSessionStepPairs: () => Promise<
+    Array<{ session: number; step: number }>
+  >;
+  onLoadExerciseBySessionStep: (
+    session: number,
+    step: number,
+  ) => Promise<Exercise>;
 }
 
-export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
-  const [exerciseId] = useState('new');
-  const [sessionNumber, setSessionNumber] = useState('1');
-  const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
-  const [placements, setPlacements] = useState<Record<number, Record<string, PiecePlacement>>>({});
+const getNextPair = (pairs: Array<{ session: number; step: number }>) => {
+  if (!pairs.length) {
+    return { session: 1, step: 1 };
+  }
+
+  const maxSession = pairs.reduce(
+    (acc, pair) => Math.max(acc, pair.session),
+    1,
+  );
+  const maxStepInSession = pairs
+    .filter((pair) => pair.session === maxSession)
+    .reduce((acc, pair) => Math.max(acc, pair.step), 0);
+
+  if (maxStepInSession >= 5) {
+    return { session: maxSession + 1, step: 1 };
+  }
+
+  return { session: maxSession, step: maxStepInSession + 1 };
+};
+
+const toPlacementsForBoard = (
+  boardState: BoardState,
+  boardId: number,
+): Record<string, PiecePlacement> => {
+  const boardPlacements: Record<string, PiecePlacement> = {};
+
+  Object.entries(boardState || {}).forEach(([cellIdStr, cell]) => {
+    const cellId = Number(cellIdStr);
+    if (!cell?.slots) return;
+
+    Object.entries(cell.slots).forEach(([slotIdStr, cube]) => {
+      if (!cube) return;
+      const slotId = Number(slotIdStr);
+      const fallbackId = `loaded-${boardId}-${cellId}-${slotId}-${cube.color}-${cube.size}`;
+      boardPlacements[cube.id || fallbackId] = {
+        slotKey: `${cellId}-${slotId}`,
+        color: cube.color,
+        size: cube.size,
+      };
+    });
+  });
+
+  return boardPlacements;
+};
+
+export const AddExercise: React.FC<AddExerciseProps> = ({
+  onSave,
+  onCancel,
+  onLoadSessionStepPairs,
+  onLoadExerciseBySessionStep,
+}) => {
+  const [editorMode, setEditorMode] = useState<"new" | "edit">("new");
+  const [availablePairs, setAvailablePairs] = useState<
+    Array<{ session: number; step: number }>
+  >([]);
+  const [pairsLoading, setPairsLoading] = useState(true);
+  const [pairsError, setPairsError] = useState("");
+
+  const [selectedEditSession, setSelectedEditSession] = useState<number | null>(
+    null,
+  );
+  const [selectedEditStep, setSelectedEditStep] = useState<number | null>(null);
+
+  const [activeSession, setActiveSession] = useState(1);
+  const [activeStep, setActiveStep] = useState(1);
+  const [loadedExerciseId, setLoadedExerciseId] = useState<string>("");
+  const [instructionsText, setInstructionsText] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [canEditBoards, setCanEditBoards] = useState(true);
+
+  const [selectedTemplate, setSelectedTemplate] = useState<{
+    color: CubeColor;
+    size: 1 | 2 | 3 | 4;
+  } | null>(null);
+  const [placements, setPlacements] = useState<
+    Record<number, Record<string, PiecePlacement>>
+  >({});
   const idCounter = useRef(0);
 
+  const resetBoards = () => {
+    setPlacements({});
+    setSelectedTemplate(null);
+    idCounter.current = 0;
+  };
+
+  const applyExerciseToBoards = (exercise: Exercise) => {
+    const boards = Array.isArray(exercise.boards) ? exercise.boards : [];
+    const board1 = (boards[0] || {}) as BoardState;
+    const board2 = (boards[1] || {}) as BoardState;
+    const board3 = (boards[2] || {}) as BoardState;
+    const board4 = (exercise.targetBoard || {}) as BoardState;
+
+    setPlacements({
+      1: toPlacementsForBoard(board1, 1),
+      2: toPlacementsForBoard(board2, 2),
+      3: toPlacementsForBoard(board3, 3),
+      4: toPlacementsForBoard(board4, 4),
+    });
+    setSelectedTemplate(null);
+    setLoadedExerciseId(exercise.id || "");
+    setInstructionsText(
+      typeof exercise.rules === "string" ? exercise.rules : "",
+    );
+    setActiveSession(Number(exercise.session || activeSession));
+    setActiveStep(Number(exercise.step || activeStep));
+    setCanEditBoards(true);
+    idCounter.current = 0;
+  };
+
+  useEffect(() => {
+    const loadPairs = async () => {
+      setPairsLoading(true);
+      setPairsError("");
+
+      try {
+        const pairs = await onLoadSessionStepPairs();
+        const sortedPairs = [...pairs].sort((a, b) =>
+          a.session === b.session ? a.step - b.step : a.session - b.session,
+        );
+
+        setAvailablePairs(sortedPairs);
+
+        const suggested = getNextPair(sortedPairs);
+        setActiveSession(suggested.session);
+        setActiveStep(suggested.step);
+
+        if (sortedPairs.length > 0) {
+          setSelectedEditSession(sortedPairs[0].session);
+          setSelectedEditStep(sortedPairs[0].step);
+        }
+      } catch (error) {
+        console.warn("Failed to load session-step pairs", error);
+        setPairsError("טעינת רשימת תרגילים נכשלה");
+      } finally {
+        setPairsLoading(false);
+      }
+    };
+
+    void loadPairs();
+  }, [onLoadSessionStepPairs]);
+
   // memoized states for rendering
-  const board1 = useMemo(() => buildBoardStateFromPlacements(placements[1] || {}), [placements]);
-  const board2 = useMemo(() => buildBoardStateFromPlacements(placements[2] || {}), [placements]);
-  const board3 = useMemo(() => buildBoardStateFromPlacements(placements[3] || {}), [placements]);
-  const board4 = useMemo(() => buildBoardStateFromPlacements(placements[4] || {}), [placements]);
+  const board1 = useMemo(
+    () => buildBoardStateFromPlacements(placements[1] || {}),
+    [placements],
+  );
+  const board2 = useMemo(
+    () => buildBoardStateFromPlacements(placements[2] || {}),
+    [placements],
+  );
+  const board3 = useMemo(
+    () => buildBoardStateFromPlacements(placements[3] || {}),
+    [placements],
+  );
+  const board4 = useMemo(
+    () => buildBoardStateFromPlacements(placements[4] || {}),
+    [placements],
+  );
 
   const handleBankPress = (color: CubeColor, size: 1 | 2 | 3 | 4) => {
+    if (!canEditBoards) {
+      return;
+    }
     setSelectedTemplate({ color, size });
   };
 
   const findPieceBySlot = (boardId: number, slotKey: string) =>
-    Object.entries(placements[boardId] || {}).find(([, placement]) => placement.slotKey === slotKey);
+    Object.entries(placements[boardId] || {}).find(
+      ([, placement]) => placement.slotKey === slotKey,
+    );
 
   const handleSlotPress = (boardId: 1 | 2 | 3 | 4, slotKey: string) => {
     const hit = findPieceBySlot(boardId, slotKey);
     if (hit) {
       const [pieceId] = hit;
       setPlacements((prev) => {
-        const board = { ...(prev[boardId] || {}) } as Record<string, PiecePlacement>;
+        const board = { ...(prev[boardId] || {}) } as Record<
+          string,
+          PiecePlacement
+        >;
         delete board[pieceId];
         return { ...prev, [boardId]: board };
       });
@@ -74,7 +252,10 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
     if (selectedTemplate) {
       const { color, size } = selectedTemplate;
       setPlacements((prev) => {
-        const board = { ...(prev[boardId] || {}) } as Record<string, PiecePlacement>;
+        const board = { ...(prev[boardId] || {}) } as Record<
+          string,
+          PiecePlacement
+        >;
         const newId = `inst-${boardId}-${color}-${size}-${idCounter.current++}`;
         board[newId] = { slotKey, color, size };
         return { ...prev, [boardId]: board };
@@ -83,34 +264,240 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
   };
 
   const handleSave = () => {
-    const session = Number(sessionNumber) || 1;
+    if (editorMode === "edit" && !canEditBoards) {
+      setLoadError("יש לטעון תרגיל לפני שמירה");
+      return;
+    }
+
+    const exerciseId =
+      loadedExerciseId.trim() || `s${activeSession}-st${activeStep}`;
     const newExercise: Exercise = {
-      id: exerciseId.trim(),
-      sequence: exerciseId.trim(),
+      id: exerciseId,
       boards: [board1, board2, board3],
       targetBoard: board4,
-      rules: [],
-      session,
+      rules: instructionsText,
+      session: activeSession,
+      step: activeStep,
     };
-    onSave(newExercise);
+    onSave(newExercise, editorMode === "edit" ? "update" : "create");
   };
+
+  const sessionOptions = useMemo(
+    () =>
+      Array.from(new Set(availablePairs.map((pair) => pair.session))).sort(
+        (a, b) => a - b,
+      ),
+    [availablePairs],
+  );
+
+  const stepOptions = useMemo(() => {
+    if (selectedEditSession === null) return [] as number[];
+    return availablePairs
+      .filter((pair) => pair.session === selectedEditSession)
+      .map((pair) => pair.step)
+      .sort((a, b) => a - b);
+  }, [availablePairs, selectedEditSession]);
+
+  const selectedSessionIndex = useMemo(() => {
+    if (selectedEditSession === null) return -1;
+    return sessionOptions.findIndex(
+      (session) => session === selectedEditSession,
+    );
+  }, [sessionOptions, selectedEditSession]);
+
+  const selectedStepIndex = useMemo(() => {
+    if (selectedEditStep === null) return -1;
+    return stepOptions.findIndex((step) => step === selectedEditStep);
+  }, [stepOptions, selectedEditStep]);
+
+  const switchToNewMode = () => {
+    const suggested = getNextPair(availablePairs);
+    setEditorMode("new");
+    setActiveSession(suggested.session);
+    setActiveStep(suggested.step);
+    setLoadedExerciseId("");
+    setInstructionsText("");
+    setLoadError("");
+    setCanEditBoards(true);
+    resetBoards();
+  };
+
+  const switchToEditMode = () => {
+    setEditorMode("edit");
+    setLoadError("");
+    setCanEditBoards(false);
+    setSelectedTemplate(null);
+  };
+
+  const handleLoadExisting = async () => {
+    if (selectedEditSession === null || selectedEditStep === null) {
+      setLoadError("בחר מפגש ותרגיל");
+      return;
+    }
+
+    setLoadError("");
+    setCanEditBoards(false);
+    try {
+      const exercise = await onLoadExerciseBySessionStep(
+        selectedEditSession,
+        selectedEditStep,
+      );
+      applyExerciseToBoards(exercise);
+    } catch (error) {
+      console.warn("Failed to load selected exercise", error);
+      setLoadError("לא ניתן לטעון את התרגיל שנבחר");
+      setCanEditBoards(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    switchToNewMode();
+  };
+
+  const moveSessionSelection = (direction: -1 | 1) => {
+    if (!sessionOptions.length) return;
+    const currentIndex = selectedSessionIndex >= 0 ? selectedSessionIndex : 0;
+    const nextIndex =
+      (currentIndex + direction + sessionOptions.length) %
+      sessionOptions.length;
+    setSelectedEditSession(sessionOptions[nextIndex]);
+  };
+
+  const moveStepSelection = (direction: -1 | 1) => {
+    if (!stepOptions.length) return;
+    const currentIndex = selectedStepIndex >= 0 ? selectedStepIndex : 0;
+    const nextIndex =
+      (currentIndex + direction + stepOptions.length) % stepOptions.length;
+    setSelectedEditStep(stepOptions[nextIndex]);
+  };
+
+  useEffect(() => {
+    if (selectedEditSession === null) {
+      setSelectedEditStep(null);
+      return;
+    }
+
+    const options = availablePairs
+      .filter((pair) => pair.session === selectedEditSession)
+      .map((pair) => pair.step)
+      .sort((a, b) => a - b);
+
+    if (!options.length) {
+      setSelectedEditStep(null);
+      return;
+    }
+
+    if (selectedEditStep === null || !options.includes(selectedEditStep)) {
+      setSelectedEditStep(options[0]);
+    }
+  }, [availablePairs, selectedEditSession, selectedEditStep]);
 
   return (
     <View style={styles.root}>
+      <View style={styles.topModeRow}>
+        <TouchableOpacity
+          style={[
+            styles.modeButton,
+            editorMode === "new"
+              ? styles.modeButtonActive
+              : styles.modeButtonInactive,
+          ]}
+          onPress={switchToNewMode}
+          activeOpacity={0.85}
+        >
+          <Text
+            style={[
+              styles.modeButtonText,
+              editorMode === "new"
+                ? styles.modeButtonTextActive
+                : styles.modeButtonTextInactive,
+            ]}
+          >
+            חדש
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.modeButton,
+            editorMode === "edit"
+              ? styles.modeButtonActive
+              : styles.modeButtonInactive,
+          ]}
+          onPress={switchToEditMode}
+          activeOpacity={0.85}
+        >
+          <Text
+            style={[
+              styles.modeButtonText,
+              editorMode === "edit"
+                ? styles.modeButtonTextActive
+                : styles.modeButtonTextInactive,
+            ]}
+          >
+            ערוך קיים
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.metaInputsRow}>
+          <TextInput
+            value={loadedExerciseId}
+            onChangeText={setLoadedExerciseId}
+            placeholder="מזהה תרגיל"
+            placeholderTextColor="#9ca3af"
+            style={[styles.metaInput, styles.idInput]}
+          />
+          <TextInput
+            value={instructionsText}
+            onChangeText={setInstructionsText}
+            placeholder="הוראות"
+            placeholderTextColor="#9ca3af"
+            style={[styles.metaInput, styles.instructionsInput]}
+          />
+        </View>
+      </View>
+
       <View style={styles.sequenceRowContainer}>
         <Board
           id={4}
           state={board4}
           title="לוח 4"
           isTarget
-          onSlotPress={(cellId, slotId) => handleSlotPress(4, `${cellId}-${slotId}`)}
+          readOnly={!canEditBoards}
+          onSlotPress={(cellId, slotId) =>
+            handleSlotPress(4, `${cellId}-${slotId}`)
+          }
         />
         <View style={styles.arrowLeft} />
-        <Board id={3} state={board3} title="לוח 3" onSlotPress={(cellId, slotId) => handleSlotPress(3, `${cellId}-${slotId}`)} />
+        <Board
+          id={3}
+          state={board3}
+          title="לוח 3"
+          readOnly={!canEditBoards}
+          onSlotPress={(cellId, slotId) =>
+            handleSlotPress(3, `${cellId}-${slotId}`)
+          }
+        />
         <View style={styles.arrowLeft} />
-        <Board id={2} state={board2} title="לוח 2" onSlotPress={(cellId, slotId) => handleSlotPress(2, `${cellId}-${slotId}`)} />
+        <Board
+          id={2}
+          state={board2}
+          title="לוח 2"
+          readOnly={!canEditBoards}
+          onSlotPress={(cellId, slotId) =>
+            handleSlotPress(2, `${cellId}-${slotId}`)
+          }
+        />
         <View style={styles.arrowLeft} />
-        <Board id={1} state={board1} title="לוח 1" onSlotPress={(cellId, slotId) => handleSlotPress(1, `${cellId}-${slotId}`)} />
+        <Board
+          id={1}
+          state={board1}
+          title="לוח 1"
+          readOnly={!canEditBoards}
+          onSlotPress={(cellId, slotId) =>
+            handleSlotPress(1, `${cellId}-${slotId}`)
+          }
+        />
       </View>
 
       <View style={styles.gameArea}>
@@ -120,22 +507,121 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
 
         <View style={styles.bankRow}>
           <View style={styles.inlineControls}>
-            <TouchableOpacity style={[styles.completeButton, styles.completeButtonRaised]} onPress={handleSave} activeOpacity={0.85}>
-              <Text style={styles.completeButtonText}>הוסף</Text>
+            <TouchableOpacity
+              style={[styles.completeButton, styles.completeButtonRaised]}
+              onPress={handleSave}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.completeButtonText}>שמור</Text>
             </TouchableOpacity>
-            <TextInput
-              value={sessionNumber}
-              onChangeText={setSessionNumber}
-              keyboardType="number-pad"
-              style={styles.sessionInput}
-              placeholder="מפגש"
-              placeholderTextColor="#9ca3af"
-            />
+            <TouchableOpacity
+              style={[
+                styles.completeButton,
+                styles.completeButtonRaised,
+                styles.cancelPrimaryButton,
+              ]}
+              onPress={onCancel}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.completeButtonText}>ביטול</Text>
+            </TouchableOpacity>
+            {editorMode === "new" && (
+              <View style={styles.currentExerciseTag}>
+                <Text style={styles.currentExerciseTagText}>
+                  מפגש {activeSession} · תרגיל {activeStep}
+                </Text>
+              </View>
+            )}
           </View>
+
+          {editorMode === "edit" && (
+            <View style={styles.inlineEditSelector}>
+              {pairsLoading ? (
+                <Text style={styles.editHintInline}>טוען רשימת תרגילים...</Text>
+              ) : sessionOptions.length === 0 ? (
+                <Text style={styles.editHintInline}>
+                  אין תרגילים קיימים לעריכה
+                </Text>
+              ) : (
+                <>
+                  <View style={styles.compactEditRow}>
+                    <Text style={styles.inlineSelectionLabel}>מפגש</Text>
+                    <TouchableOpacity
+                      style={styles.navButton}
+                      onPress={() => moveSessionSelection(1)}
+                    >
+                      <Text style={styles.navButtonText}>▶</Text>
+                    </TouchableOpacity>
+                    <View style={styles.valueChip}>
+                      <Text style={styles.valueChipText}>
+                        {selectedEditSession ?? "-"}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.navButton}
+                      onPress={() => moveSessionSelection(-1)}
+                    >
+                      <Text style={styles.navButtonText}>◀</Text>
+                    </TouchableOpacity>
+
+                    <Text
+                      style={[styles.inlineSelectionLabel, { marginRight: 8 }]}
+                    >
+                      תרגיל
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.navButton}
+                      onPress={() => moveStepSelection(1)}
+                    >
+                      <Text style={styles.navButtonText}>▶</Text>
+                    </TouchableOpacity>
+                    <View style={styles.valueChip}>
+                      <Text style={styles.valueChipText}>
+                        {selectedEditStep ?? "-"}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.navButton}
+                      onPress={() => moveStepSelection(-1)}
+                    >
+                      <Text style={styles.navButtonText}>◀</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.editActionsRowInline}>
+                    <TouchableOpacity
+                      style={styles.loadButton}
+                      onPress={handleLoadExisting}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.loadButtonText}>טען</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.cancelButton}
+                      onPress={handleEditCancel}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.cancelButtonText}>ביטול</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+
+              {!!pairsError && (
+                <Text style={styles.errorTextInline}>{pairsError}</Text>
+              )}
+              {!!loadError && (
+                <Text style={styles.errorTextInline}>{loadError}</Text>
+              )}
+            </View>
+          )}
+
           {bankOrder.map((color) =>
             [...bankSizes].reverse().map((size) => {
               const sizePx = slotSize - (4 - size) * 6;
-              const isSelected = selectedTemplate?.color === color && selectedTemplate?.size === size;
+              const isSelected =
+                selectedTemplate?.color === color &&
+                selectedTemplate?.size === size;
               return (
                 <TouchableOpacity
                   key={`${color}-${size}`}
@@ -151,7 +637,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
                         height: sizePx,
                         backgroundColor: colorMap[color],
                         borderWidth: isSelected ? 3 : 0,
-                        borderColor: isSelected ? '#111827' : 'transparent',
+                        borderColor: isSelected ? "#111827" : "transparent",
                       },
                     ]}
                   >
@@ -159,12 +645,15 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
                   </View>
                 </TouchableOpacity>
               );
-            })
+            }),
           )}
         </View>
 
         <View style={[styles.feedbackRow, styles.feedbackInfo]}>
-          <Text style={styles.feedbackText}>בחר קוביה מהבנק ואז לחץ על תא בלוח כדי להציב. לחיצה על קוביה בתא מסירה אותה.</Text>
+          <Text style={styles.feedbackText}>
+            בחר קוביה מהבנק ואז לחץ על תא בלוח כדי להציב. לחיצה על קוביה בתא
+            מסירה אותה.
+          </Text>
         </View>
       </View>
     </View>
@@ -172,72 +661,257 @@ export const AddExercise: React.FC<AddExerciseProps> = ({ onSave }) => {
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff', padding: 12 },
-  sequenceRowContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', marginBottom: 8 },
+  root: { flex: 1, backgroundColor: "#fff", padding: 12 },
+  topModeRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: 8,
+    marginBottom: 8,
+  },
+  modeButton: {
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+  },
+  modeButtonActive: {
+    backgroundColor: "#2563EB",
+    borderColor: "#2563EB",
+  },
+  modeButtonInactive: {
+    backgroundColor: "#f3f4f6",
+    borderColor: "#d1d5db",
+  },
+  modeButtonText: {
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  modeButtonTextActive: { color: "#ffffff" },
+  modeButtonTextInactive: { color: "#111827" },
+  metaInputsRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginRight: 8,
+  },
+  metaInput: {
+    height: 38,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 10,
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 10,
+    textAlign: "right",
+    color: "#111827",
+    fontWeight: "600",
+  },
+  idInput: {
+    width: 180,
+  },
+  instructionsInput: {
+    width: 280,
+  },
+  optionChip: {
+    minWidth: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionChipActive: {
+    backgroundColor: "#2563EB",
+    borderColor: "#2563EB",
+  },
+  optionChipInactive: {
+    backgroundColor: "#ffffff",
+    borderColor: "#d1d5db",
+  },
+  optionChipText: {
+    fontWeight: "700",
+  },
+  optionChipTextActive: { color: "#ffffff" },
+  optionChipTextInactive: { color: "#111827" },
+  editActionsRowInline: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 4,
+  },
+  loadButton: {
+    backgroundColor: "#2563EB",
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  loadButtonText: {
+    color: "#ffffff",
+    fontWeight: "700",
+  },
+  cancelButton: {
+    backgroundColor: "#f3f4f6",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  cancelButtonTight: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  cancelButtonText: {
+    color: "#111827",
+    fontWeight: "700",
+  },
+  currentExerciseTag: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: "#ffffff",
+  },
+  currentExerciseTagText: {
+    color: "#111827",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  errorTextInline: {
+    color: "#b91c1c",
+    fontWeight: "700",
+    marginTop: 4,
+    textAlign: "right",
+    fontSize: 12,
+  },
+  sequenceRowContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    marginBottom: 8,
+  },
   arrowLeft: {
     width: 22,
     height: 22,
     borderTopWidth: 11,
     borderBottomWidth: 11,
     borderRightWidth: 18,
-    borderColor: 'transparent',
-    borderRightColor: '#B51818',
+    borderColor: "transparent",
+    borderRightColor: "#B51818",
     marginHorizontal: 4,
   },
   gameArea: {
-    position: 'relative',
+    position: "relative",
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: "#e5e7eb",
     borderRadius: 12,
     padding: 12,
     minHeight: 420,
-    overflow: 'visible',
+    overflow: "visible",
   },
   bankHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "flex-end",
     paddingLeft: 12,
     paddingRight: 32,
     marginBottom: 2,
   },
-  bankTitle: { fontWeight: '700', color: '#111827', fontSize: 15 },
+  bankTitle: { fontWeight: "700", color: "#111827", fontSize: 15 },
   bankRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
     paddingVertical: 8,
     paddingLeft: 12,
     paddingRight: 32,
-    alignItems: 'flex-end',
-    position: 'relative',
+    alignItems: "flex-end",
+    position: "relative",
+  },
+  inlineEditSelector: {
+    position: "absolute",
+    left: 12,
+    top: 6,
+    zIndex: 10,
+    minWidth: 250,
+    maxWidth: 300,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginHorizontal: 0,
+    marginVertical: 0,
+    backgroundColor: "#f8fafc",
+    alignSelf: "auto",
+  },
+  compactEditRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    flexWrap: "nowrap",
+    gap: 4,
+  },
+  inlineSelectionLabel: {
+    color: "#111827",
+    fontWeight: "700",
+    marginBottom: 0,
+    textAlign: "right",
+    fontSize: 12,
+  },
+  navButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ffffff",
+  },
+  navButtonText: {
+    color: "#374151",
+    fontWeight: "700",
+    fontSize: 10,
+  },
+  valueChip: {
+    minWidth: 30,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: "#2563EB",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  valueChipText: {
+    color: "#ffffff",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  editHintInline: {
+    color: "#6b7280",
+    fontWeight: "600",
+    textAlign: "right",
+    fontSize: 12,
   },
   bankItemWrapper: {
     height: slotSize,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
+    alignItems: "center",
+    justifyContent: "flex-end",
     marginHorizontal: 6,
     marginVertical: 6,
   },
   inlineControls: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+    flexDirection: "row-reverse",
+    alignItems: "flex-end",
     gap: 8,
     marginRight: 12,
     marginBottom: 4,
   },
-  sessionInput: {
-    width: 72,
-    height: 40,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    textAlign: 'center',
-    fontWeight: '700',
-  },
   completeButton: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: "#2E7D32",
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
@@ -245,29 +919,32 @@ const styles = StyleSheet.create({
   completeButtonRaised: {
     transform: [{ translateY: -2 }],
   },
-  completeButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  completeButtonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  cancelPrimaryButton: {
+    backgroundColor: "#DC2626",
+  },
   draggable: {
-    position: 'relative',
+    position: "relative",
     borderRadius: 8,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 4,
     elevation: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  draggableLabel: { color: '#fff', fontWeight: '700' },
+  draggableLabel: { color: "#fff", fontWeight: "700" },
   feedbackRow: {
     marginTop: 10,
     padding: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'transparent',
-    alignSelf: 'stretch',
+    borderColor: "transparent",
+    alignSelf: "stretch",
     minHeight: 38,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
-  feedbackInfo: { backgroundColor: '#f8fafc', borderColor: '#e5e7eb' },
-  feedbackText: { color: '#111827', fontWeight: '600' },
+  feedbackInfo: { backgroundColor: "#f8fafc", borderColor: "#e5e7eb" },
+  feedbackText: { color: "#111827", fontWeight: "600" },
 });

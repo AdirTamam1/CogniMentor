@@ -48,6 +48,18 @@ const wellDoneOwl = require("./assets/images/well_done.png");
 const AUTH_TOKEN_KEY = "auth:token";
 const AUTH_USER_KEY = "auth:user";
 
+type ApiError = Error & { status?: number };
+
+const getErrorStatus = (error: unknown): number | undefined => {
+  if (error && typeof error === "object" && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number") {
+      return status;
+    }
+  }
+  return undefined;
+};
+
 const normalizeGender = (gender: unknown) => {
   if (typeof gender === "number") return gender;
   if (typeof gender === "string") {
@@ -156,6 +168,8 @@ export default function App() {
   const [demoCountdown, setDemoCountdown] = useState(5);
   const [finalDemoVisible, setFinalDemoVisible] = useState(false);
   const [sessionCompleteVisible, setSessionCompleteVisible] = useState(false);
+  const [allSessionsCompleteVisible, setAllSessionsCompleteVisible] =
+    useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
   const [researcherMetricsVisible, setResearcherMetricsVisible] =
     useState(false);
@@ -208,6 +222,14 @@ export default function App() {
     }, 3000);
     return () => clearTimeout(timeout);
   }, [sessionCompleteVisible]);
+
+  useEffect(() => {
+    if (!allSessionsCompleteVisible) return;
+    const timeout = setTimeout(() => {
+      setAllSessionsCompleteVisible(false);
+    }, 3000);
+    return () => clearTimeout(timeout);
+  }, [allSessionsCompleteVisible]);
 
   const navigateByUserType = (user: User) => {
     if (user.type === "researcher") {
@@ -298,7 +320,9 @@ export default function App() {
     );
 
     if (!response.ok) {
-      throw new Error("exercise fetch failed");
+      const error = new Error("exercise fetch failed") as ApiError;
+      error.status = response.status;
+      throw error;
     }
 
     const payload = await response.json();
@@ -307,6 +331,168 @@ export default function App() {
     }
 
     return payload.exercise as ExerciseType;
+  };
+
+  const createExercise = async (exercise: ExerciseType) => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/exercises`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(exercise),
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `exercise create failed (${result.response.status})`,
+      );
+    }
+
+    if (!result.payload?.exercise) {
+      throw new Error("missing exercise in create response");
+    }
+
+    return result.payload.exercise as ExerciseType;
+  };
+
+  const updateExercise = async (exercise: ExerciseType) => {
+    const session = Number(exercise.session ?? 0);
+    const step = Number(exercise.step ?? 0);
+
+    if (!Number.isInteger(session) || !Number.isInteger(step)) {
+      throw new Error("session and step are required for update");
+    }
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(
+        `${baseUrl}/exercises/session/${session}/step/${step}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(exercise),
+        },
+      );
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `exercise update failed (${result.response.status})`,
+      );
+    }
+
+    if (!result.payload?.exercise) {
+      throw new Error("missing exercise in update response");
+    }
+
+    return result.payload.exercise as ExerciseType;
+  };
+
+  const fetchExerciseSessionStepPairs = async () => {
+    const sendFetchRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/exercises/session-step-pairs`, {
+        method: "GET",
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendFetchRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `exercise pairs fetch failed (${result.response.status})`,
+      );
+    }
+
+    const pairs = Array.isArray(result.payload?.pairs)
+      ? result.payload.pairs
+      : [];
+    return pairs
+      .map((pair: any) => ({
+        session: Number(pair?.session),
+        step: Number(pair?.step),
+      }))
+      .filter(
+        (pair: { session: number; step: number }) =>
+          Number.isInteger(pair.session) && Number.isInteger(pair.step),
+      )
+      .sort(
+        (
+          a: { session: number; step: number },
+          b: { session: number; step: number },
+        ) => {
+          if (a.session !== b.session) {
+            return a.session - b.session;
+          }
+          return a.step - b.step;
+        },
+      );
   };
 
   const advanceParticipantWithToken = async (
@@ -1035,16 +1221,43 @@ export default function App() {
     }
   };
 
-  const addNewExercise = (exercise: ExerciseType) => {
+  const addNewExercise = async (
+    exercise: ExerciseType,
+    action: "create" | "update",
+  ) => {
     const session = exercise.session ?? 1;
+    const providedStep =
+      typeof exercise.step === "number" ? exercise.step : null;
     const all = [...MOCK_EXERCISES, ...extraExercises];
     const maxStep = all
       .filter((ex) => (ex.session ?? 1) === session)
       .reduce((acc, ex) => Math.max(acc, ex.step ?? 0), 0);
-    const nextStep = (maxStep || 0) + 1;
+    const nextStep = providedStep ?? (maxStep || 0) + 1;
     const withStep = { ...exercise, step: nextStep, session };
-    setExtraExercises((prev) => [...prev, withStep]);
-    setScreen(AppScreen.ResearcherDashboard);
+
+    try {
+      const persistedExercise =
+        action === "update"
+          ? await updateExercise(withStep)
+          : await createExercise(withStep);
+
+      setExtraExercises((prev) => {
+        const persistedSession = Number(persistedExercise.session ?? session);
+        const persistedStep = Number(persistedExercise.step ?? nextStep);
+        const withoutSamePair = prev.filter(
+          (ex) =>
+            !(
+              (ex.session ?? 1) === persistedSession &&
+              (ex.step ?? 0) === persistedStep
+            ),
+        );
+        return [...withoutSamePair, { ...persistedExercise }];
+      });
+
+      setScreen(AppScreen.ResearcherDashboard);
+    } catch (error) {
+      console.warn("Failed to save exercise", error);
+    }
   };
 
   const loadUserProgress = async (userId: string) => {
@@ -1509,8 +1722,10 @@ export default function App() {
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
         />
         <AddExercise
-          onSave={(ex) => addNewExercise(ex)}
+          onSave={(ex, action) => void addNewExercise(ex, action)}
           onCancel={() => setScreen(AppScreen.ResearcherDashboard)}
+          onLoadSessionStepPairs={fetchExerciseSessionStepPairs}
+          onLoadExerciseBySessionStep={fetchExerciseBySessionStep}
         />
       </SafeAreaView>
     );
@@ -1592,7 +1807,7 @@ export default function App() {
   ) {
     const metricsForUser = currentUser ? userMetrics[currentUser.id] || [] : [];
     const isDemo = screen === AppScreen.ExerciseDemo;
-    const allExercises = [...MOCK_EXERCISES, ...extraExercises];
+    const allExercises = [...extraExercises, ...MOCK_EXERCISES];
     const demoExercises = [
       allExercises[0],
       allExercises[1],
@@ -1682,11 +1897,20 @@ export default function App() {
           return;
         }
 
-        const nextExercise = await fetchExerciseBySessionStep(
-          nextSession,
-          nextStep,
-        );
-        setApiExercise(nextExercise);
+        try {
+          const nextExercise = await fetchExerciseBySessionStep(
+            nextSession,
+            nextStep,
+          );
+          setApiExercise(nextExercise);
+        } catch (error) {
+          const status = getErrorStatus(error);
+          if (status === 404) {
+            setSessionCompleteVisible(true);
+            return;
+          }
+          throw error;
+        }
       } catch (error) {
         console.warn(
           "Failed to advance participant and load next exercise",
@@ -1827,6 +2051,11 @@ export default function App() {
         setScreen(target);
         return;
       } catch (error) {
+        const status = getErrorStatus(error);
+        if (status === 404) {
+          setAllSessionsCompleteVisible(true);
+          return;
+        }
         console.warn("Failed to load exercise from API", error);
         return;
       }
@@ -1885,6 +2114,18 @@ export default function App() {
         onClose={() => setStatsVisible(false)}
         metrics={userMetrics[currentUser!.id] || []}
       />
+      <Modal
+        visible={allSessionsCompleteVisible}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>כל הכבוד!</Text>
+            <Text style={styles.modalLine}>סיימת כבר את כל המפגשים</Text>
+          </View>
+        </View>
+      </Modal>
       <Modal
         visible={researcherMetricsVisible}
         transparent

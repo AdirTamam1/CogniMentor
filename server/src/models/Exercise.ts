@@ -2,12 +2,9 @@ import mongoose, { Document, Schema } from "mongoose";
 
 export interface IExercise extends Document {
   id: string;
-  sequence?: string;
   session?: number;
   step?: number;
-  Session?: number;
-  Step?: number;
-  rules?: string[];
+  rules?: string;
   boards?: any[];
   targetBoard?: Record<string, unknown>;
 }
@@ -15,12 +12,9 @@ export interface IExercise extends Document {
 const ExerciseSchema: Schema = new Schema(
   {
     id: { type: String, required: true },
-    sequence: { type: String },
     session: { type: Number },
     step: { type: Number },
-    Session: { type: Number },
-    Step: { type: Number },
-    rules: [{ type: String }],
+    rules: { type: String, default: "" },
     boards: [{ type: Schema.Types.Mixed }],
     targetBoard: { type: Schema.Types.Mixed },
   },
