@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     FlatList,
     SafeAreaView,
@@ -15,6 +15,45 @@ import { AppHeader } from "./DashboardLayout";
 interface Props {
   user: User;
   participants: User[];
+  onCreateParticipant: (body: {
+    participantId: string;
+    firstName: string;
+    lastName: string;
+    gender: number;
+    dateOfBirth: string;
+    school: string;
+    city: string;
+    group: number | string;
+    diagnoses: string[];
+    medication: number;
+    status?: string;
+    age?: number;
+    subgroup?: number;
+    currentSession?: number;
+    currentStep?: number;
+    id?: string;
+  }) => Promise<User>;
+  onUpdateParticipant: (
+    pathParticipantId: string,
+    body: {
+      participantId: string;
+      firstName: string;
+      lastName: string;
+      gender: number;
+      dateOfBirth: string;
+      school: string;
+      city: string;
+      group: number;
+      diagnoses: string[];
+      medication: number;
+      subgroup?: number;
+      age?: number;
+      status?: string;
+      currentSession?: number;
+      currentStep?: number;
+    },
+  ) => Promise<User>;
+  onDeleteParticipant: (pathParticipantId: string) => Promise<void>;
   onBack: () => void;
 }
 
@@ -54,6 +93,63 @@ const formatInstitution = (item: User) => {
   return school || schoolId || "-";
 };
 
+const computeAgeFromDateOfBirth = (dateOfBirth?: string) => {
+  const raw = String(dateOfBirth ?? "").trim();
+  if (!raw) return undefined;
+
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = raw.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+
+  let birthYear: number;
+  let birthMonth: number;
+  let birthDay: number;
+
+  if (iso) {
+    birthYear = Number(iso[1]);
+    birthMonth = Number(iso[2]);
+    birthDay = Number(iso[3]);
+  } else if (dmy) {
+    birthYear = Number(dmy[3]);
+    birthMonth = Number(dmy[2]);
+    birthDay = Number(dmy[1]);
+  } else {
+    return undefined;
+  }
+
+  if (!birthYear || !birthMonth || !birthDay) return undefined;
+
+  const today = new Date();
+  let age = today.getFullYear() - birthYear;
+  const currentMonth = today.getMonth() + 1;
+  const currentDay = today.getDate();
+
+  if (
+    currentMonth < birthMonth ||
+    (currentMonth === birthMonth && currentDay < birthDay)
+  ) {
+    age -= 1;
+  }
+
+  if (!Number.isFinite(age) || age < 0) return undefined;
+  return age;
+};
+
+const formatDateOnly = (value?: string) => {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "-";
+
+  const isoDate = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDate) {
+    const [, year, month, day] = isoDate;
+    return `${day}-${month}-${year}`;
+  }
+
+  const dmy = raw.match(/^(\d{2}-\d{2}-\d{4})$/);
+  if (dmy) return raw;
+
+  return raw;
+};
+
 const DIAGNOSIS_OPTIONS: Diagnosis[] = [
   Diagnosis.ADHD,
   Diagnosis.SLD_RD,
@@ -80,13 +176,27 @@ const initialFormState = {
 export const ManageParticipants: React.FC<Props> = ({
   user,
   participants,
+  onCreateParticipant,
+  onUpdateParticipant,
+  onDeleteParticipant,
   onBack,
 }) => {
   const [query, setQuery] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [editingPathParticipantId, setEditingPathParticipantId] = useState<
+    string | null
+  >(null);
+  const [editingSourceParticipant, setEditingSourceParticipant] =
+    useState<User | null>(null);
   const [formState, setFormState] = useState(initialFormState);
   const [participantsData, setParticipantsData] =
     useState<User[]>(participants);
+
+  useEffect(() => {
+    setParticipantsData(participants);
+  }, [participants]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -99,7 +209,31 @@ export const ManageParticipants: React.FC<Props> = ({
 
   const renderRow = ({ item }: { item: User }) => (
     <View style={styles.row}>
-      <View style={[styles.cell, styles.actionCell]}>
+      <View style={[styles.cell, styles.actionsCell]}>
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={async () => {
+            try {
+              const pathParticipantId = String(
+                item.participantId ?? item.id ?? "",
+              ).trim();
+              if (!pathParticipantId) return;
+
+              await onDeleteParticipant(pathParticipantId);
+              setParticipantsData((prev) =>
+                prev.filter(
+                  (participant) =>
+                    String(participant.participantId ?? participant.id) !==
+                    pathParticipantId,
+                ),
+              );
+            } catch (error: any) {
+              setFormError(error?.message || "מחיקה נכשלה");
+            }
+          }}
+        >
+          <Text style={styles.actionButtonText}>🗑️</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionButton}
           onPress={() => {
@@ -120,8 +254,14 @@ export const ManageParticipants: React.FC<Props> = ({
               diagnoses:
                 (item as any).diagnoses ??
                 ((item as any).diagnosis ? [(item as any).diagnosis] : []),
-              treatment: (item as any).treatment ?? false,
+              treatment:
+                typeof (item as any).medication === "number"
+                  ? Number((item as any).medication) === 1
+                  : ((item as any).treatment ?? false),
             });
+            setFormError("");
+            setEditingPathParticipantId(String(item.participantId ?? item.id));
+            setEditingSourceParticipant(item);
             setIsCreating(true);
           }}
         >
@@ -147,12 +287,14 @@ export const ManageParticipants: React.FC<Props> = ({
       <Text style={[styles.cell, styles.genderCell]}>
         {genderLabel(item.gender)}
       </Text>
-      <Text style={[styles.cell, styles.ageCell]}>{item.age ?? "-"}</Text>
+      <Text style={[styles.cell, styles.ageCell]}>
+        {computeAgeFromDateOfBirth(item.dateOfBirth) ?? item.age ?? "-"}
+      </Text>
       <Text style={[styles.cell, styles.diagnosisCell]}>
         {formatDiagnosis(item)}
       </Text>
       <Text style={[styles.cell, styles.dateCell]}>
-        {item.createdAt || "-"}
+        {formatDateOnly(item.createdAt)}
       </Text>
       <Text style={[styles.cell, styles.statusCell]}>{item.status || "-"}</Text>
     </View>
@@ -171,32 +313,94 @@ export const ManageParticipants: React.FC<Props> = ({
     });
   };
 
-  const handleSaveParticipant = () => {
-    const serialBase = participantsData.length + 1;
-    const newParticipant: User = {
-      id: `p-${Date.now()}`,
-      firstName: formState.firstName || "משתתף",
-      lastName: formState.lastName || serialBase.toString(),
-      gender: formState.gender,
-      participantId:
-        formState.participantId || `P${serialBase.toString().padStart(3, "0")}`,
-      school: formState.school || "-",
-      city: formState.city || "-",
-      group: formState.group === "trial" ? Group.Training : Group.Mediated,
-      dateOfBirth: formState.birthDate || new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      serialId: serialBase,
-      status: "Active",
-      sessionCount: 0,
-      practiceIndex: 0,
-      diagnoses:
-        formState.diagnoses.length > 0 ? formState.diagnoses : [Diagnosis.NONE],
-      type: "teacher",
-    };
-    setParticipantsData((prev) => [...prev, newParticipant]);
-    setIsCreating(false);
-    setFormState(initialFormState);
+  const handleSaveParticipant = async () => {
+    if (editingPathParticipantId) {
+      try {
+        setIsSaving(true);
+        setFormError("");
+
+        const payload = {
+          participantId: String(formState.participantId || "").trim(),
+          firstName: String(formState.firstName || "").trim(),
+          lastName: String(formState.lastName || "").trim(),
+          gender: Number(formState.gender),
+          dateOfBirth: String(formState.birthDate || "").trim(),
+          school: String(formState.school || "").trim(),
+          city: String(formState.city || "").trim(),
+          group: formState.group === "trial" ? Group.Training : Group.Mediated,
+          diagnoses:
+            formState.diagnoses.length > 0
+              ? formState.diagnoses
+              : [Diagnosis.NONE],
+          medication: formState.treatment ? 1 : 0,
+          subgroup: editingSourceParticipant?.subgroup,
+          age: editingSourceParticipant?.age,
+          status: editingSourceParticipant?.status,
+          currentSession: editingSourceParticipant?.currentSession,
+          currentStep: editingSourceParticipant?.currentStep,
+        };
+
+        const updated = await onUpdateParticipant(
+          editingPathParticipantId,
+          payload,
+        );
+
+        setParticipantsData((prev) =>
+          prev.map((participant) =>
+            String(participant.participantId ?? participant.id) ===
+            editingPathParticipantId
+              ? updated
+              : participant,
+          ),
+        );
+
+        setIsCreating(false);
+        setEditingPathParticipantId(null);
+        setEditingSourceParticipant(null);
+        setFormState(initialFormState);
+        return;
+      } catch (error: any) {
+        setFormError(error?.message || "שמירה נכשלה");
+        return;
+      } finally {
+        setIsSaving(false);
+      }
+    }
+
+    try {
+      setIsSaving(true);
+      setFormError("");
+
+      const created = await onCreateParticipant({
+        participantId: String(formState.participantId || "").trim(),
+        firstName: String(formState.firstName || "").trim(),
+        lastName: String(formState.lastName || "").trim(),
+        gender: Number(formState.gender),
+        dateOfBirth: String(formState.birthDate || "").trim(),
+        school: String(formState.school || "").trim(),
+        city: String(formState.city || "").trim(),
+        group: formState.group === "trial" ? Group.Training : Group.Mediated,
+        diagnoses:
+          formState.diagnoses.length > 0
+            ? formState.diagnoses
+            : [Diagnosis.NONE],
+        medication: formState.treatment ? 1 : 0,
+        status: "Active",
+        currentSession: 1,
+        currentStep: 1,
+      });
+
+      setParticipantsData((prev) => [...prev, created]);
+      setIsCreating(false);
+      setEditingPathParticipantId(null);
+      setEditingSourceParticipant(null);
+      setFormError("");
+      setFormState(initialFormState);
+    } catch (error: any) {
+      setFormError(error?.message || "שמירה נכשלה");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -452,10 +656,16 @@ export const ManageParticipants: React.FC<Props> = ({
             </View>
 
             <View style={styles.formActions}>
+              {formError ? (
+                <Text style={styles.formErrorText}>{formError}</Text>
+              ) : null}
               <TouchableOpacity
                 style={[styles.formButton, styles.formButtonCancel]}
                 onPress={() => {
                   setIsCreating(false);
+                  setEditingPathParticipantId(null);
+                  setEditingSourceParticipant(null);
+                  setFormError("");
                   setFormState(initialFormState);
                 }}
               >
@@ -465,10 +675,11 @@ export const ManageParticipants: React.FC<Props> = ({
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.formButton, styles.formButtonSave]}
-                onPress={handleSaveParticipant}
+                onPress={() => void handleSaveParticipant()}
+                disabled={isSaving}
               >
                 <Text style={[styles.formButtonText, styles.formSaveText]}>
-                  שמירה
+                  {isSaving ? "שומר..." : "שמירה"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -476,7 +687,9 @@ export const ManageParticipants: React.FC<Props> = ({
         ) : (
           <>
             <View style={styles.tableHeader}>
-              <Text style={[styles.headerCell, styles.actionCell]}>פעולות</Text>
+              <Text style={[styles.headerCell, styles.actionHeaderCell]}>
+                פעולות
+              </Text>
               <Text style={[styles.headerCell, styles.serialCell]}>
                 סידורי משתתף
               </Text>
@@ -622,6 +835,12 @@ const styles = StyleSheet.create({
     gap: 12,
     justifyContent: "flex-end",
     marginTop: 12,
+    alignItems: "center",
+  },
+  formErrorText: {
+    color: "#dc2626",
+    fontWeight: "600",
+    marginLeft: 8,
   },
   formButton: {
     paddingHorizontal: 18,
@@ -666,8 +885,12 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: "#999",
   },
-  actionCell: {
+  actionHeaderCell: {
     width: 80,
+  },
+  actionsCell: {
+    width: 80,
+    flexDirection: "row-reverse",
     justifyContent: "center",
     alignItems: "center",
   },

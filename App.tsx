@@ -1,15 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import React, { useEffect, useState } from "react";
 import {
-    Image,
-    Modal,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Image,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { AddExercise } from "./components/AddExercise";
 import { AppHeader, DashboardShell } from "./components/DashboardLayout";
@@ -22,31 +24,129 @@ import ManageSystemUsers from "./components/ManageSystemUsers";
 import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
 import {
-    AVATARS,
-    getAvatarUri,
-    MOCK_EXERCISES,
-    participants,
-    systemUsers,
+  AVATARS,
+  getAvatarUri,
+  MOCK_EXERCISES,
+  participants,
+  systemUsers,
 } from "./constants";
 import "./serverMockData";
 import {
-    AppScreen,
-    ExerciseMetrics,
-    Exercise as ExerciseType,
-    FWITestResult,
-    Group,
-    LoginRequest,
-    User,
+  AppScreen,
+  ExerciseMetrics,
+  Exercise as ExerciseType,
+  FWITestResult,
+  Group,
+  LoginRequest,
+  User,
 } from "./types";
 const cogniLogo = require("./assets/images/reallogo.png");
 const dynamicLogo = require("./assets/images/main1.png");
 const finishOwl = require("./assets/images/finish_targil.png");
 const wellDoneOwl = require("./assets/images/well_done.png");
 
+const AUTH_TOKEN_KEY = "auth:token";
+const AUTH_USER_KEY = "auth:user";
+
+const normalizeGender = (gender: unknown) => {
+  if (typeof gender === "number") return gender;
+  if (typeof gender === "string") {
+    return gender.toLowerCase() === "female" ? 2 : 1;
+  }
+  return 1;
+};
+
+const normalizeUserFromApi = (raw: any): User => ({
+  id: String(raw?.id ?? ""),
+  firstName: String(raw?.firstName ?? ""),
+  lastName: String(raw?.lastName ?? ""),
+  password: raw?.password,
+  type: (raw?.type ?? "teacher") as "teacher" | "researcher",
+  gender: normalizeGender(raw?.gender) as any,
+  group:
+    typeof raw?.group === "number" &&
+    (raw.group === Group.Training ||
+      raw.group === Group.Mediated ||
+      raw.group === Group.Unassigned)
+      ? raw.group
+      : Group.Mediated,
+  school: String(raw?.school ?? ""),
+  city: String(raw?.city ?? ""),
+  avatarId: raw?.avatarId,
+  participantId: raw?.participantId,
+  age: raw?.age,
+  subgroup: raw?.subgroup,
+  schoolId: raw?.schoolId,
+  cityId: raw?.cityId,
+  medication: raw?.medication,
+  ses: raw?.ses,
+  sessionCount: typeof raw?.sessionCount === "number" ? raw.sessionCount : 0,
+  practiceIndex: typeof raw?.practiceIndex === "number" ? raw.practiceIndex : 0,
+  status: raw?.status === "Inactive" ? "Inactive" : "Active",
+  createdAt: String(raw?.createdAt ?? ""),
+  updatedAt: String(raw?.updatedAt ?? ""),
+  email: raw?.email,
+  mobileNumber: raw?.mobileNumber ?? raw?.mobile,
+});
+
+const normalizeParticipantFromApi = (raw: any): User => ({
+  id: String(raw?.id ?? ""),
+  participantId: raw?.participantId ? String(raw.participantId) : undefined,
+  serialId: typeof raw?.serialId === "number" ? raw.serialId : undefined,
+  firstName: String(raw?.firstName ?? ""),
+  lastName: String(raw?.lastName ?? ""),
+  gender: normalizeGender(raw?.gender) as any,
+  age: typeof raw?.age === "number" ? raw.age : undefined,
+  dateOfBirth: raw?.dateOfBirth ? String(raw.dateOfBirth) : undefined,
+  group:
+    typeof raw?.group === "number" &&
+    (raw.group === Group.Training ||
+      raw.group === Group.Mediated ||
+      raw.group === Group.Unassigned)
+      ? raw.group
+      : Group.Mediated,
+  subgroup: typeof raw?.subgroup === "number" ? raw.subgroup : undefined,
+  diagnoses: Array.isArray(raw?.diagnoses) ? raw.diagnoses : [],
+  school: String(raw?.school ?? ""),
+  city: String(raw?.city ?? ""),
+  avatarId: raw?.avatarId,
+  schoolId: typeof raw?.schoolId === "number" ? raw.schoolId : undefined,
+  cityId: typeof raw?.cityId === "number" ? raw.cityId : undefined,
+  medication: typeof raw?.medication === "number" ? raw.medication : undefined,
+  ses: typeof raw?.ses === "number" ? raw.ses : undefined,
+  sessionCount: typeof raw?.sessionCount === "number" ? raw.sessionCount : 1,
+  practiceIndex: typeof raw?.practiceIndex === "number" ? raw.practiceIndex : 0,
+  currentSession:
+    typeof raw?.currentSession === "number"
+      ? raw.currentSession
+      : Number(raw?.currentSession ?? 1),
+  currentStep:
+    typeof raw?.currentStep === "number"
+      ? raw.currentStep
+      : Number(raw?.currentStep ?? 1),
+  status: raw?.status === "Inactive" ? "Inactive" : "Active",
+  createdAt: String(raw?.createdAt ?? ""),
+  updatedAt: String(raw?.updatedAt ?? ""),
+});
+
+const getApiBaseUrl = () => {
+  const envBase = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (envBase) return envBase;
+  const hostUri = Constants.expoConfig?.hostUri;
+  const host = hostUri?.split(":")[0];
+  if (host) return `http://${host}:4000`;
+  return Platform.OS === "android"
+    ? "http://10.0.2.2:4000"
+    : "http://localhost:4000";
+};
+
+const API_BASE_URL = getApiBaseUrl();
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loginError, setLoginError] = useState("");
+  const [authBootstrapping, setAuthBootstrapping] = useState(true);
   const [demoIndex, setDemoIndex] = useState(0);
   const [practiceIndex, setPracticeIndex] = useState(0); // מתקדם על כל התרגילים באימון/אימון מתווך
   const [userMetrics, setUserMetrics] = useState<
@@ -55,6 +155,7 @@ export default function App() {
   const [demoCongratsVisible, setDemoCongratsVisible] = useState(false);
   const [demoCountdown, setDemoCountdown] = useState(5);
   const [finalDemoVisible, setFinalDemoVisible] = useState(false);
+  const [sessionCompleteVisible, setSessionCompleteVisible] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
   const [researcherMetricsVisible, setResearcherMetricsVisible] =
     useState(false);
@@ -67,6 +168,9 @@ export default function App() {
   const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] =
     useState(false);
   const [extraExercises, setExtraExercises] = useState<ExerciseType[]>([]);
+  const [serverParticipants, setServerParticipants] = useState<User[]>([]);
+  const [serverSystemUsers, setServerSystemUsers] = useState<User[]>([]);
+  const [apiExercise, setApiExercise] = useState<ExerciseType | null>(null);
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -94,28 +198,801 @@ export default function App() {
     return () => clearTimeout(timeout);
   }, [finalDemoVisible]);
 
-  const handleLogin = (request: LoginRequest) => {
-    const found = systemUsers.find(
-      (u) => u.id === request.userId && u.password === request.password,
-    );
-    if (found) {
-      setLoginError("");
-      setStatsVisible(false);
-      setCurrentUser(found);
-      if (found.type === "researcher") {
-        setScreen(AppScreen.ResearcherDashboard);
-      } else {
-        setScreen(AppScreen.ParticipantEntry);
-      }
+  useEffect(() => {
+    if (!sessionCompleteVisible) return;
+    const timeout = setTimeout(() => {
+      setSessionCompleteVisible(false);
+      setApiExercise(null);
+      setPracticeIndex(0);
+      setScreen(AppScreen.Dashboard);
+    }, 3000);
+    return () => clearTimeout(timeout);
+  }, [sessionCompleteVisible]);
+
+  const navigateByUserType = (user: User) => {
+    if (user.type === "researcher") {
+      setScreen(AppScreen.ResearcherDashboard);
     } else {
-      setLoginError("מזהה או סיסמה שגויים");
+      setScreen(AppScreen.ParticipantEntry);
     }
   };
+
+  const clearAuthSession = async () => {
+    try {
+      await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
+    } catch (e) {
+      console.warn("Failed to clear auth session", e);
+    }
+  };
+
+  const verifyTokenAndLoadUser = async (token: string) => {
+    const meResponse = await fetch(`${API_BASE_URL}/auth/me`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!meResponse.ok) {
+      throw new Error("token verification failed");
+    }
+
+    const meData = await meResponse.json();
+    if (!meData?.user) {
+      throw new Error("missing user in verification response");
+    }
+
+    return normalizeUserFromApi(meData.user);
+  };
+
+  const fetchParticipantsWithToken = async (token: string) => {
+    const sendFetchRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/participants`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendFetchRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `participants fetch failed (${result.response.status})`,
+      );
+    }
+
+    const list = Array.isArray(result.payload?.participants)
+      ? result.payload.participants
+      : [];
+    return list.map((item: any) => normalizeParticipantFromApi(item));
+  };
+
+  const fetchExerciseBySessionStep = async (session: number, step: number) => {
+    const response = await fetch(
+      `${API_BASE_URL}/exercises/session/${session}/step/${step}`,
+      {
+        method: "GET",
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("exercise fetch failed");
+    }
+
+    const payload = await response.json();
+    if (!payload?.exercise) {
+      throw new Error("missing exercise in response");
+    }
+
+    return payload.exercise as ExerciseType;
+  };
+
+  const advanceParticipantWithToken = async (
+    token: string,
+    participantId: string,
+  ) => {
+    const response = await fetch(
+      `${API_BASE_URL}/participants/${participantId}/advance`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("participant advance failed");
+    }
+
+    const payload = await response.json();
+    if (!payload?.participant) {
+      throw new Error("missing participant in advance response");
+    }
+
+    return payload.participant as {
+      participantId?: string;
+      currentSession?: number;
+      currentStep?: number;
+    };
+  };
+
+  const fetchSystemUsersWithToken = async (token: string) => {
+    const response = await fetch(`${API_BASE_URL}/systemUsers`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("systemUsers fetch failed");
+    }
+
+    const payload = await response.json();
+    const list = Array.isArray(payload?.systemUsers) ? payload.systemUsers : [];
+    return list.map((item: any) => normalizeUserFromApi(item));
+  };
+
+  const updateSystemUserWithToken = async (
+    token: string,
+    pathUserId: string,
+    body: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      mobile: string;
+      email: string;
+      status: string;
+      type?: string;
+    },
+  ) => {
+    const requestBody = JSON.stringify(body);
+
+    const sendUpdateRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/systemUsers/${pathUserId}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, rawText, payload };
+    };
+
+    let result = await sendUpdateRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const isHtml404 =
+      result.response.status === 404 &&
+      contentType.toLowerCase().includes("text/html");
+
+    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendUpdateRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `system user update failed (${result.response.status})`,
+      );
+    }
+
+    if (!result.payload?.systemUser) {
+      throw new Error("invalid system user update response");
+    }
+
+    return normalizeUserFromApi(result.payload.systemUser);
+  };
+
+  const createSystemUserWithToken = async (
+    token: string,
+    body: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      mobile: string;
+      email: string;
+      status: string;
+      type?: string;
+    },
+  ) => {
+    const requestBody = JSON.stringify(body);
+
+    const sendCreateRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/systemUsers`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendCreateRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendCreateRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `system user create failed (${result.response.status})`,
+      );
+    }
+
+    if (!result.payload?.systemUser) {
+      throw new Error("invalid system user create response");
+    }
+
+    return normalizeUserFromApi(result.payload.systemUser);
+  };
+
+  const deleteSystemUserWithToken = async (
+    token: string,
+    pathUserId: string,
+  ) => {
+    const encodedUserId = encodeURIComponent(pathUserId);
+
+    const sendDeleteRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/systemUsers/${encodedUserId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendDeleteRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendDeleteRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `system user delete failed (${result.response.status})`,
+      );
+    }
+  };
+
+  const handleSystemUserUpdate = async (
+    pathUserId: string,
+    body: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      mobile: string;
+      email: string;
+      status: string;
+      type?: string;
+    },
+  ) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    const updatedUser = await updateSystemUserWithToken(
+      token,
+      pathUserId,
+      body,
+    );
+
+    setServerSystemUsers((prev) =>
+      prev.map((systemUser) =>
+        String(systemUser.id) === pathUserId ? updatedUser : systemUser,
+      ),
+    );
+
+    if (currentUser && String(currentUser.id) === pathUserId) {
+      setCurrentUser(updatedUser);
+    }
+
+    return updatedUser;
+  };
+
+  const handleSystemUserCreate = async (body: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+    mobile: string;
+    email: string;
+    status: string;
+    type?: string;
+  }) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    const createdUser = await createSystemUserWithToken(token, body);
+
+    try {
+      const refreshedUsers = await fetchSystemUsersWithToken(token);
+      setServerSystemUsers(refreshedUsers);
+    } catch {
+      setServerSystemUsers((prev) => [...prev, createdUser]);
+    }
+
+    return createdUser;
+  };
+
+  const handleSystemUserDelete = async (pathUserId: string) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    await deleteSystemUserWithToken(token, pathUserId);
+
+    setServerSystemUsers((prev) =>
+      prev.filter((systemUser) => String(systemUser.id) !== pathUserId),
+    );
+  };
+
+  const updateParticipantWithToken = async (
+    token: string,
+    pathParticipantId: string,
+    body: {
+      participantId: string;
+      firstName: string;
+      lastName: string;
+      gender: number;
+      dateOfBirth: string;
+      school: string;
+      city: string;
+      group: number;
+      diagnoses: string[];
+      medication: number;
+      subgroup?: number;
+      age?: number;
+      status?: string;
+      currentSession?: number;
+      currentStep?: number;
+    },
+  ) => {
+    const response = await fetch(
+      `${API_BASE_URL}/participants/${pathParticipantId}`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      },
+    );
+
+    const rawText = await response.text();
+    let payload: any = null;
+    try {
+      payload = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      const fallbackMessage =
+        rawText && rawText.trim().length > 0
+          ? `participant update failed (${response.status})`
+          : "participant update failed";
+      throw new Error(payload?.error || fallbackMessage);
+    }
+    if (!payload?.participant) {
+      throw new Error("invalid update response from server");
+    }
+
+    return normalizeParticipantFromApi(payload.participant);
+  };
+
+  const createParticipantWithToken = async (
+    token: string,
+    body: {
+      participantId: string;
+      firstName: string;
+      lastName: string;
+      gender: number;
+      dateOfBirth: string;
+      school: string;
+      city: string;
+      group: number | string;
+      diagnoses: string[];
+      medication: number;
+      status?: string;
+      age?: number;
+      subgroup?: number;
+      currentSession?: number;
+      currentStep?: number;
+      id?: string;
+    },
+  ) => {
+    const requestBody = JSON.stringify(body);
+
+    const sendCreateRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/participants`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendCreateRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const isHtml404 =
+      result.response.status === 404 &&
+      contentType.toLowerCase().includes("text/html");
+
+    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendCreateRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `participant create failed (${result.response.status})`,
+      );
+    }
+
+    if (!result.payload?.participant) {
+      throw new Error("invalid create response from server");
+    }
+
+    return normalizeParticipantFromApi(result.payload.participant);
+  };
+
+  const deleteParticipantWithToken = async (
+    token: string,
+    pathParticipantId: string,
+  ) => {
+    const encodedParticipantId = encodeURIComponent(pathParticipantId);
+
+    const sendDeleteRequest = async (baseUrl: string) => {
+      const response = await fetch(
+        `${baseUrl}/participants/${encodedParticipantId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendDeleteRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendDeleteRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `participant delete failed (${result.response.status})`,
+      );
+    }
+  };
+
+  const handleParticipantCreate = async (body: {
+    participantId: string;
+    firstName: string;
+    lastName: string;
+    gender: number;
+    dateOfBirth: string;
+    school: string;
+    city: string;
+    group: number | string;
+    diagnoses: string[];
+    medication: number;
+    status?: string;
+    age?: number;
+    subgroup?: number;
+    currentSession?: number;
+    currentStep?: number;
+    id?: string;
+  }) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    const createdParticipant = await createParticipantWithToken(token, body);
+    setServerParticipants((prev) => [...prev, createdParticipant]);
+    return createdParticipant;
+  };
+
+  const handleParticipantUpdate = async (
+    pathParticipantId: string,
+    body: {
+      participantId: string;
+      firstName: string;
+      lastName: string;
+      gender: number;
+      dateOfBirth: string;
+      school: string;
+      city: string;
+      group: number;
+      diagnoses: string[];
+      medication: number;
+      subgroup?: number;
+      age?: number;
+      status?: string;
+      currentSession?: number;
+      currentStep?: number;
+    },
+  ) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    const updatedParticipant = await updateParticipantWithToken(
+      token,
+      pathParticipantId,
+      body,
+    );
+
+    setServerParticipants((prev) =>
+      prev.map((participant) =>
+        String(participant.participantId ?? participant.id) ===
+        pathParticipantId
+          ? updatedParticipant
+          : participant,
+      ),
+    );
+
+    if (
+      currentUser &&
+      String(currentUser.participantId ?? currentUser.id) === pathParticipantId
+    ) {
+      setCurrentUser(updatedParticipant);
+    }
+
+    return updatedParticipant;
+  };
+
+  const handleParticipantDelete = async (pathParticipantId: string) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("missing auth token");
+    }
+
+    await deleteParticipantWithToken(token, pathParticipantId);
+
+    setServerParticipants((prev) =>
+      prev.filter(
+        (participant) =>
+          String(participant.participantId ?? participant.id) !==
+          pathParticipantId,
+      ),
+    );
+
+    if (
+      currentUser &&
+      String(currentUser.participantId ?? currentUser.id) === pathParticipantId
+    ) {
+      setCurrentUser(null);
+      setScreen(AppScreen.Login);
+      await clearAuthSession();
+    }
+  };
+
+  const handleLogin = async (request: LoginRequest) => {
+    try {
+      setLoginError("");
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: request.userId,
+          password: request.password,
+        }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        setLoginError(payload?.error || "Login failed");
+        return;
+      }
+
+      const token = payload?.token;
+      if (!token) {
+        setLoginError("Login failed: missing token");
+        return;
+      }
+
+      const verifiedUser = await verifyTokenAndLoadUser(token);
+      if (verifiedUser.type === "teacher") {
+        const fetchedParticipants = await fetchParticipantsWithToken(token);
+        setServerParticipants(fetchedParticipants);
+      }
+      await AsyncStorage.multiSet([
+        [AUTH_TOKEN_KEY, token],
+        [AUTH_USER_KEY, JSON.stringify(verifiedUser)],
+      ]);
+
+      setStatsVisible(false);
+      setCurrentUser(verifiedUser);
+      navigateByUserType(verifiedUser);
+    } catch (error) {
+      console.warn("Login request failed", error);
+      setLoginError("התחברות נכשלה, בדוק חיבור לשרת");
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setServerParticipants([]);
+    setServerSystemUsers([]);
+    setApiExercise(null);
+    setScreen(AppScreen.Login);
+    setLoginError("");
+    setStatsVisible(false);
+    void clearAuthSession();
+  };
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        if (!token) {
+          setAuthBootstrapping(false);
+          return;
+        }
+
+        const verifiedUser = await verifyTokenAndLoadUser(token);
+        if (verifiedUser.type === "teacher") {
+          const fetchedParticipants = await fetchParticipantsWithToken(token);
+          setServerParticipants(fetchedParticipants);
+        }
+        setCurrentUser(verifiedUser);
+        navigateByUserType(verifiedUser);
+      } catch (error) {
+        console.warn("Session restore failed", error);
+        await clearAuthSession();
+        setCurrentUser(null);
+        setScreen(AppScreen.Login);
+      } finally {
+        setAuthBootstrapping(false);
+      }
+    };
+
+    void restoreSession();
+  }, []);
 
   const handleParticipantEnter = (participant: User) => {
     setCurrentUser(participant);
     setScreen(AppScreen.Dashboard);
     setStatsVisible(false);
+  };
+
+  const openManageParticipantsForResearcher = async () => {
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      if (token) {
+        const fetchedParticipants = await fetchParticipantsWithToken(token);
+        setServerParticipants(fetchedParticipants);
+      }
+    } catch (error) {
+      console.warn("Failed to fetch participants for researcher", error);
+    } finally {
+      setScreen(AppScreen.ManageParticipants);
+    }
+  };
+
+  const openManageSystemUsersForResearcher = async () => {
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      if (token) {
+        const fetchedUsers = await fetchSystemUsersWithToken(token);
+        setServerSystemUsers(fetchedUsers);
+      }
+    } catch (error) {
+      console.warn("Failed to fetch system users for researcher", error);
+    } finally {
+      setScreen(AppScreen.ManageSystemUsers);
+    }
   };
 
   const recordMetrics = (metrics: ExerciseMetrics) => {
@@ -390,6 +1267,17 @@ export default function App() {
     }
   };
 
+  if (authBootstrapping) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Loading session...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (screen === AppScreen.Login) {
     return (
       <SafeAreaView style={styles.container}>
@@ -400,12 +1288,16 @@ export default function App() {
   }
 
   if (screen === AppScreen.ManageParticipants) {
+    const isResearcher = currentUser?.type === "researcher";
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
         <ManageParticipants
           user={currentUser!}
-          participants={participants}
+          participants={isResearcher ? serverParticipants : participants}
+          onCreateParticipant={handleParticipantCreate}
+          onUpdateParticipant={handleParticipantUpdate}
+          onDeleteParticipant={handleParticipantDelete}
           onBack={() =>
             setScreen(
               currentUser?.type === "teacher"
@@ -424,6 +1316,10 @@ export default function App() {
         <StatusBar barStyle="dark-content" />
         <ManageSystemUsers
           user={currentUser!}
+          users={serverSystemUsers.length > 0 ? serverSystemUsers : systemUsers}
+          onCreateSystemUser={handleSystemUserCreate}
+          onUpdateSystemUser={handleSystemUserUpdate}
+          onDeleteSystemUser={handleSystemUserDelete}
           onBack={() => setScreen(AppScreen.ResearcherDashboard)}
         />
       </SafeAreaView>
@@ -439,15 +1335,14 @@ export default function App() {
         <StatusBar barStyle="dark-content" />
         <Researcher
           user={currentUser!}
-          onLogout={() => {
-            setCurrentUser(null);
-            setScreen(AppScreen.Login);
-          }}
+          onLogout={handleLogout}
           onShowStats={() => void loadAllParticipantMetricsAndShow()}
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
           onAddExercises={() => setScreen(AppScreen.AddExercise)}
-          onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
-          onManageUsers={() => setScreen(AppScreen.ManageSystemUsers)}
+          onManageParticipants={() =>
+            void openManageParticipantsForResearcher()
+          }
+          onManageUsers={() => void openManageSystemUsersForResearcher()}
           onParticipantEntry={() => setScreen(AppScreen.ParticipantEntry)}
         />
         {/* researcher metrics modals available inside researcher screen */}
@@ -590,7 +1485,9 @@ export default function App() {
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
         <ParticipantEntry
-          participants={participants}
+          participants={
+            currentUser?.type === "teacher" ? serverParticipants : participants
+          }
           onEnter={handleParticipantEnter}
           onCancel={() => setScreen(AppScreen.Login)}
           onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
@@ -707,7 +1604,7 @@ export default function App() {
       .sort((a, b) => (a.step ?? 0) - (b.step ?? 0)); // אימון מבוסס על session
     const exerciseToUse = isDemo
       ? demoExercises[demoIndex]
-      : practiceExercises[practiceIndex];
+      : (apiExercise ?? practiceExercises[practiceIndex]);
 
     // אם לא נמצא תרגיל (אינדקס מחוץ לטווח), חוזרים לדשבורד ומאפסים אינדקסים כדי למנוע קריסה
     if (!exerciseToUse) {
@@ -734,41 +1631,67 @@ export default function App() {
       }
     };
     const handlePracticeComplete = async () => {
-      const nextIndex = practiceIndex + 1;
       if (!currentUser) return;
-      if (nextIndex < practiceExercises.length) {
-        setPracticeIndex(nextIndex);
-        // persist progress (user is now at next step)
-        await persistUserProgress(currentUser.id, sessionNumber, nextIndex);
-        // also reflect on user object and participants list for crash recovery display
-        setCurrentUser((prev) =>
-          prev ? { ...prev, practiceIndex: nextIndex } : prev,
+
+      const participantId = String(currentUser.participantId ?? "").trim();
+      if (!participantId) {
+        console.warn("Missing participantId for advance flow");
+        return;
+      }
+
+      const previousSession = Number(currentUser.currentSession ?? 1);
+
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        if (!token) {
+          console.warn("Missing auth token for advance flow");
+          return;
+        }
+
+        const advanced = await advanceParticipantWithToken(
+          token,
+          participantId,
         );
-        try {
-          const idx = participants.findIndex((p) => p.id === currentUser.id);
-          if (idx >= 0) participants[idx].practiceIndex = nextIndex;
-        } catch (e) {
-          // ignore if participants not mutable
+        const nextSession = Number(advanced.currentSession ?? 1);
+        const nextStep = Number(advanced.currentStep ?? 1);
+
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentSession: nextSession,
+                currentStep: nextStep,
+              }
+            : prev,
+        );
+
+        setServerParticipants((prev) =>
+          prev.map((participant) =>
+            String(participant.participantId ?? "") === participantId
+              ? {
+                  ...participant,
+                  currentSession: nextSession,
+                  currentStep: nextStep,
+                }
+              : participant,
+          ),
+        );
+
+        if (nextSession > previousSession) {
+          setSessionCompleteVisible(true);
+          return;
         }
-      } else {
-        // persist metric backups and then advance session
-        await persistUserMetricsLocally(currentUser.id);
-        const prev = currentUser;
-        const newCount = (prev.sessionCount || 1) + 1;
-        // update in-memory participants list for consistency
-        try {
-          const idx = participants.findIndex((p) => p.id === prev.id);
-          if (idx >= 0) {
-            participants[idx].sessionCount = newCount;
-            participants[idx].practiceIndex = 0;
-          }
-        } catch (e) {
-          // ignore if participants not mutable
-        }
-        // update current user and persist new progress (start of next session)
-        setCurrentUser({ ...prev, sessionCount: newCount, practiceIndex: 0 });
-        await persistUserProgress(prev.id, newCount, 0);
-        setScreen(AppScreen.Dashboard);
+
+        const nextExercise = await fetchExerciseBySessionStep(
+          nextSession,
+          nextStep,
+        );
+        setApiExercise(nextExercise);
+      } catch (error) {
+        console.warn(
+          "Failed to advance participant and load next exercise",
+          error,
+        );
       }
     };
     return (
@@ -782,8 +1705,10 @@ export default function App() {
           onHome={() => {
             setDemoIndex(0);
             setPracticeIndex(0);
+            setApiExercise(null);
             setDemoCongratsVisible(false);
             setFinalDemoVisible(false);
+            setSessionCompleteVisible(false);
             setStatsVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
@@ -810,8 +1735,10 @@ export default function App() {
           onExit={() => {
             setDemoIndex(0);
             setPracticeIndex(0);
+            setApiExercise(null);
             setDemoCongratsVisible(false);
             setFinalDemoVisible(false);
+            setSessionCompleteVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
         />
@@ -848,6 +1775,20 @@ export default function App() {
             </View>
           </Modal>
         )}
+        {!isDemo && (
+          <Modal
+            visible={sessionCompleteVisible}
+            transparent
+            animationType="fade"
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalCard}>
+                <Text style={styles.modalTitle}>כל הכבוד!</Text>
+                <Text style={styles.modalLine}>סיימת את השלבים למפגש</Text>
+              </View>
+            </View>
+          </Modal>
+        )}
         <StatsModal
           visible={statsVisible}
           onClose={() => setStatsVisible(false)}
@@ -869,6 +1810,35 @@ export default function App() {
       if (!currentUser) return;
       if (currentUser.group !== Group.Training) return;
     }
+
+    if (
+      (target === AppScreen.ExerciseTraining ||
+        target === AppScreen.ExerciseMediated) &&
+      currentUser
+    ) {
+      const currentSession = Number(currentUser.currentSession ?? 1);
+      const currentStep = Number(currentUser.currentStep ?? 1);
+      try {
+        const exerciseFromApi = await fetchExerciseBySessionStep(
+          currentSession,
+          currentStep,
+        );
+        setApiExercise(exerciseFromApi);
+        setScreen(target);
+        return;
+      } catch (error) {
+        console.warn("Failed to load exercise from API", error);
+        return;
+      }
+    }
+
+    if (
+      target !== AppScreen.ExerciseTraining &&
+      target !== AppScreen.ExerciseMediated
+    ) {
+      setApiExercise(null);
+    }
+
     // if navigating to an exercise screen, try to restore progress for this user
     if (
       (target === AppScreen.ExerciseTraining ||
@@ -905,12 +1875,7 @@ export default function App() {
         currentScreen={screen}
         title={getScreenTitle(screen)}
         onNavigate={handleNavigate}
-        onLogout={() => {
-          setScreen(AppScreen.Login);
-          setCurrentUser(null);
-          setLoginError("");
-          setStatsVisible(false);
-        }}
+        onLogout={handleLogout}
         onShowStats={() => setStatsVisible(true)}
       >
         <View style={styles.content}>{renderDashboardContent()}</View>

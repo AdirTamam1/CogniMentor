@@ -9,7 +9,6 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import { systemUsers } from "../constants";
 import { User } from "../types";
 import { AppHeader } from "./DashboardLayout";
 
@@ -18,9 +17,46 @@ type SystemUser = User;
 export const ManageSystemUsers: React.FC<{
   onBack?: () => void;
   user: User;
-}> = ({ onBack, user }) => {
+  users: User[];
+  onCreateSystemUser: (body: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+    mobile: string;
+    email: string;
+    status: string;
+    type?: string;
+  }) => Promise<User>;
+  onDeleteSystemUser: (pathUserId: string) => Promise<void>;
+  onUpdateSystemUser: (
+    pathUserId: string,
+    body: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      mobile: string;
+      email: string;
+      status: string;
+      type?: string;
+    },
+  ) => Promise<User>;
+}> = ({
+  onBack,
+  user,
+  users,
+  onCreateSystemUser,
+  onDeleteSystemUser,
+  onUpdateSystemUser,
+}) => {
   const [query, setQuery] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [editingPathUserId, setEditingPathUserId] = useState<string | null>(
+    null,
+  );
   const [newUser, setNewUser] = useState({
     participantId: "",
     firstName: "",
@@ -51,19 +87,19 @@ export const ManageSystemUsers: React.FC<{
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) {
-      return systemUsers;
+      return users;
     }
-    return systemUsers.filter((item) => {
+    return users.filter((item) => {
       const name = `${item.firstName} ${item.lastName}`.toLowerCase();
-      return (
-        name.includes(term) ||
-        item.email.toLowerCase().includes(term) ||
-        item.id.toLowerCase().includes(term)
-      );
+      const email = (item.email ?? "").toLowerCase();
+      const id = (item.id ?? "").toLowerCase();
+      return name.includes(term) || email.includes(term) || id.includes(term);
     });
-  }, [query]);
+  }, [query, users]);
 
   const openFormForItem = (item?: SystemUser) => {
+    setFormError("");
+    setEditingPathUserId(item?.id ? String(item.id) : null);
     setNewUser({
       participantId: item?.participantId ?? item?.id ?? "",
       firstName: item?.firstName ?? "",
@@ -76,14 +112,66 @@ export const ManageSystemUsers: React.FC<{
     setIsCreating(true);
   };
 
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      setFormError("");
+
+      const roleNormalized =
+        newUser.role === "researcher"
+          ? "Researcher"
+          : newUser.role === "admin"
+            ? "Admin"
+            : "Teacher";
+      const statusNormalized =
+        newUser.status === "active" ? "Active" : "Inactive";
+
+      const payload = {
+        id: String(newUser.participantId || "").trim(),
+        firstName: String(newUser.firstName || "").trim(),
+        lastName: String(newUser.lastName || "").trim(),
+        role: roleNormalized,
+        mobile: String(newUser.phone || "").trim(),
+        email: String(newUser.email || "").trim(),
+        status: statusNormalized,
+        type: String(newUser.role || "researcher")
+          .trim()
+          .toLowerCase(),
+      };
+
+      if (editingPathUserId) {
+        await onUpdateSystemUser(editingPathUserId, payload);
+      } else {
+        await onCreateSystemUser(payload);
+      }
+
+      setIsCreating(false);
+      setEditingPathUserId(null);
+      setFormError("");
+    } catch (error: any) {
+      setFormError(error?.message || "שמירה נכשלה");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async (pathUserId: string) => {
+    try {
+      setFormError("");
+      await onDeleteSystemUser(pathUserId);
+    } catch (error: any) {
+      setFormError(error?.message || "מחיקה נכשלה");
+    }
+  };
+
   const renderRow = ({ item }: { item: SystemUser }) => (
     <View style={styles.row}>
       <View style={styles.actionsCell}>
         <TouchableOpacity
           style={styles.iconButton}
-          onPress={() => openFormForItem(item)}
+          onPress={() => void handleDelete(String(item.id))}
         >
-          <Text style={styles.icon}>👁</Text>
+          <Text style={styles.icon}>🗑️</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.iconButton}
@@ -269,9 +357,16 @@ export const ManageSystemUsers: React.FC<{
             </View>
 
             <View style={styles.formActions}>
+              {formError ? (
+                <Text style={styles.formErrorText}>{formError}</Text>
+              ) : null}
               <TouchableOpacity
                 style={[styles.formButton, styles.formButtonCancel]}
-                onPress={() => setIsCreating(false)}
+                onPress={() => {
+                  setIsCreating(false);
+                  setEditingPathUserId(null);
+                  setFormError("");
+                }}
               >
                 <Text style={[styles.formButtonText, styles.formCancelText]}>
                   ביטול
@@ -279,13 +374,11 @@ export const ManageSystemUsers: React.FC<{
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.formButton, styles.formButtonSave]}
-                onPress={() => {
-                  console.log("New user", newUser);
-                  setIsCreating(false);
-                }}
+                onPress={() => void handleSave()}
+                disabled={isSaving}
               >
                 <Text style={[styles.formButtonText, styles.formSaveText]}>
-                  שמירה
+                  {isSaving ? "שומר..." : "שמירה"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -508,6 +601,12 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     justifyContent: "flex-end",
     marginTop: 24,
+    alignItems: "center",
+  },
+  formErrorText: {
+    color: "#dc2626",
+    fontWeight: "600",
+    marginLeft: 10,
   },
   formButton: {
     minWidth: 120,

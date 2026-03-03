@@ -1,16 +1,36 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { responsiveWidth } from 'react-native-responsive-dimensions';
-import { BoardState, CubeColor, ErrorFlags, ExerciseMetrics, Exercise as ExerciseType, SlotId, User } from '../types';
-import { Board } from './Board';
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+import {
+    Dimensions,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { responsiveWidth } from "react-native-responsive-dimensions";
+import {
+    BoardState,
+    CubeColor,
+    ErrorFlags,
+    ExerciseMetrics,
+    Exercise as ExerciseType,
+    SlotId,
+    User,
+} from "../types";
+import { Board } from "./Board";
 
 // Helper for vw units
 const vw = (percentage: number) => responsiveWidth(percentage);
-const { width: screenWidth } = Dimensions.get('window');
+const { width: screenWidth } = Dimensions.get("window");
 
 interface ExerciseProps {
   exercise: ExerciseType;
-  mode: 'demo' | 'training' | 'mediated';
+  mode: "demo" | "training" | "mediated";
   user: User;
   onComplete: (metrics: ExerciseMetrics) => void;
   onExit: () => void;
@@ -18,7 +38,9 @@ interface ExerciseProps {
 
 type SlotKey = `${number}-${number}`; // cell-slot
 
-type PiecePlacement = { slotKey: SlotKey | null; color: CubeColor; size: 1 | 2 | 3 | 4 } | { slotKey: null };
+type PiecePlacement =
+  | { slotKey: SlotKey | null; color: CubeColor; size: 1 | 2 | 3 | 4 }
+  | { slotKey: null };
 
 type BankPiece = {
   id: string;
@@ -27,36 +49,54 @@ type BankPiece = {
 };
 
 const colorMap: Record<CubeColor, string> = {
-  [CubeColor.Green]: '#06A54F',
-  [CubeColor.Yellow]: '#DDBE00',
-  [CubeColor.Blue]: '#0A85EF',
-  [CubeColor.Red]: '#D70808',
+  [CubeColor.Green]: "#06A54F",
+  [CubeColor.Yellow]: "#DDBE00",
+  [CubeColor.Blue]: "#0A85EF",
+  [CubeColor.Red]: "#D70808",
 };
 
 // RTL order: Red, Blue, Yellow, Green (displayed right to left)
-const bankOrder = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
+const bankOrder = [
+  CubeColor.Red,
+  CubeColor.Blue,
+  CubeColor.Yellow,
+  CubeColor.Green,
+];
 // RTL sizes: 4, 3, 2, 1 (large to small, right to left)
 const bankSizes: Array<1 | 2 | 3 | 4> = [4, 3, 2, 1];
 const copiesPerType = 1;
 
-const buildBoardStateFromPlacements = (placements: Record<string, PiecePlacement>): BoardState => {
+const buildBoardStateFromPlacements = (
+  placements: Record<string, PiecePlacement>,
+): BoardState => {
   const state: BoardState = {};
   Object.entries(placements).forEach(([pieceId, placement]) => {
     if (!placement.slotKey) return;
-    const [cellIdStr, slotIdStr] = placement.slotKey.split('-');
+    const [cellIdStr, slotIdStr] = placement.slotKey.split("-");
     const cellId = Number(cellIdStr);
     const slotId = Number(slotIdStr) as SlotId;
     state[cellId] = state[cellId] || { slots: {} };
-    state[cellId].slots[slotId] = { id: pieceId, color: placement.color, size: placement.size };
+    state[cellId].slots[slotId] = {
+      id: pieceId,
+      color: placement.color,
+      size: placement.size,
+    };
   });
   return state;
 };
 
-const normalizeCell = (slots: Record<number, { color: CubeColor; size: number }>) =>
-  Object.values(slots).map((c) => `${c.color}-${c.size}`).sort();
+const normalizeCell = (
+  slots: Record<number, { color: CubeColor; size: number }>,
+) =>
+  Object.values(slots)
+    .map((c) => `${c.color}-${c.size}`)
+    .sort();
 
 const boardsEqual = (a: BoardState, b: BoardState) => {
-  const cellIds = new Set<number>([...Object.keys(a).map(Number), ...Object.keys(b).map(Number)]);
+  const cellIds = new Set<number>([
+    ...Object.keys(a).map(Number),
+    ...Object.keys(b).map(Number),
+  ]);
   for (const cell of cellIds) {
     const aSlots = a[cell]?.slots || {};
     const bSlots = b[cell]?.slots || {};
@@ -70,8 +110,14 @@ const boardsEqual = (a: BoardState, b: BoardState) => {
   return true;
 };
 
-const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) => {
-  const cellIds = new Set<number>([...Object.keys(userBoard).map(Number), ...Object.keys(targetBoard).map(Number)]);
+const computeDimensionScores = (
+  userBoard: BoardState,
+  targetBoard: BoardState,
+) => {
+  const cellIds = new Set<number>([
+    ...Object.keys(userBoard).map(Number),
+    ...Object.keys(targetBoard).map(Number),
+  ]);
   let colorOk = true;
   let sizeOk = true;
   let numberOk = true;
@@ -100,7 +146,10 @@ const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) 
     const userCounts = countMap(normUser);
     const targetCounts = countMap(normTarget);
 
-    const keys = new Set<string>([...Object.keys(userCounts), ...Object.keys(targetCounts)]);
+    const keys = new Set<string>([
+      ...Object.keys(userCounts),
+      ...Object.keys(targetCounts),
+    ]);
     keys.forEach((k) => {
       if ((userCounts[k] || 0) !== (targetCounts[k] || 0)) {
         colorOk = false;
@@ -110,7 +159,10 @@ const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) 
     });
 
     // מיקום: אם יש קוביות של התא שנמצאות בתא אחר (חוסר/עודף), זה פוגע במיקום
-    if (normUser.length !== normTarget.length || Object.keys(userCounts).length !== Object.keys(targetCounts).length) {
+    if (
+      normUser.length !== normTarget.length ||
+      Object.keys(userCounts).length !== Object.keys(targetCounts).length
+    ) {
       locationOk = false;
     }
   });
@@ -123,7 +175,13 @@ const computeDimensionScores = (userBoard: BoardState, targetBoard: BoardState) 
   } as const;
 };
 
-export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComplete, onExit }) => {
+export const Exercise: React.FC<ExerciseProps> = ({
+  exercise,
+  mode,
+  user,
+  onComplete,
+  onExit,
+}) => {
   const bankPieces = useMemo<BankPiece[]>(() => {
     const arr: BankPiece[] = [];
     bankOrder.forEach((color) => {
@@ -136,13 +194,15 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
     return arr;
   }, []);
 
-  const [placements, setPlacements] = useState<Record<string, PiecePlacement>>({});
-  const [feedback, setFeedback] = useState('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
-  const [feedbackType, setFeedbackType] = useState<'info' | 'error' | 'success'>('info');
+  const [placements, setPlacements] = useState<Record<string, PiecePlacement>>(
+    {},
+  );
   const [moveCount, setMoveCount] = useState(0);
 
-  const [selectedTemplate, setSelectedTemplate] = useState<{ color: CubeColor; size: 1 | 2 | 3 | 4 } | null>(null);
-  const [showFeedback, setShowFeedback] = useState<'success' | 'failure' | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<{
+    color: CubeColor;
+    size: 1 | 2 | 3 | 4;
+  } | null>(null);
   const idCounter = useRef(0);
   const startTime = useRef(Date.now());
   const firstActionRef = useRef<number | null>(null);
@@ -151,22 +211,22 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   useEffect(() => {
     setPlacements({});
     setSelectedTemplate(null);
-    setFeedback('בחר קוביה מהבנק ואז לחץ על תא בלוח המטרה');
-    setFeedbackType('info');
     setMoveCount(0);
-    setShowFeedback(null); // Close the "כל הכבוד!" popup when loading new exercise
     startTime.current = Date.now();
     firstActionRef.current = null;
     idCounter.current = 0;
   }, [exercise]);
 
-  const board4State = useMemo(() => buildBoardStateFromPlacements(placements), [placements]);
+  const board4State = useMemo(
+    () => buildBoardStateFromPlacements(placements),
+    [placements],
+  );
 
   const usedCubes = useMemo(() => {
     const counts: Record<string, number> = {};
-    Object.values(board4State).forEach(cell => {
+    Object.values(board4State).forEach((cell) => {
       if (!cell || !cell.slots) return;
-      Object.values(cell.slots).forEach(cube => {
+      Object.values(cell.slots).forEach((cube) => {
         if (cube) {
           const key = `${cube.color}-${cube.size}`;
           counts[key] = (counts[key] || 0) + 1;
@@ -177,18 +237,24 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
   }, [board4State]);
 
   const findPieceBySlot = useCallback(
-    (slotKey: SlotKey) => Object.entries(placements).find(([, placement]) => placement.slotKey === slotKey),
-    [placements]
+    (slotKey: SlotKey) =>
+      Object.entries(placements).find(
+        ([, placement]) => placement.slotKey === slotKey,
+      ),
+    [placements],
   );
 
-  const handleBankPress = useCallback((pieceId: string) => {
-    const template = bankPieces.find((p) => p.id === pieceId);
-    if (!template) return;
-    if (!firstActionRef.current) {
-      firstActionRef.current = Date.now();
-    }
-    setSelectedTemplate({ color: template.color, size: template.size });
-  }, [bankPieces]);
+  const handleBankPress = useCallback(
+    (pieceId: string) => {
+      const template = bankPieces.find((p) => p.id === pieceId);
+      if (!template) return;
+      if (!firstActionRef.current) {
+        firstActionRef.current = Date.now();
+      }
+      setSelectedTemplate({ color: template.color, size: template.size });
+    },
+    [bankPieces],
+  );
 
   const handleSlotPress = useCallback(
     (slotKey: SlotKey) => {
@@ -215,76 +281,48 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
         setMoveCount((prev) => prev + 1);
       }
     },
-    [findPieceBySlot, selectedTemplate]
+    [findPieceBySlot, selectedTemplate],
   );
 
-  const checkSolution = () => {
-    const hasAny = Object.values(placements).some((p) => p.slotKey);
-    if (!hasAny) {
-      return;
-    }
-
-    const target = exercise.targetBoard;
-    let isCorrect = true;
-
-    for (let i = 1; i <= 8; i++) {
-      const targetSlots = target[i]?.slots || {};
-      const userSlots = board4State[i]?.slots || {};
-
-      for (let s = 0; s < 4; s++) {
-        const tCube = targetSlots[s];
-        const uCube = userSlots[s];
-        if (!tCube && !uCube) continue;
-        if (!tCube || !uCube) {
-          isCorrect = false;
-          break;
-        }
-        if (tCube.color !== uCube.color || tCube.size !== uCube.size) {
-          isCorrect = false;
-          break;
-        }
-      }
-      if (!isCorrect) break;
-    }
-
-    if (isCorrect) {
-      const dimensionScores = computeDimensionScores(board4State, exercise.targetBoard);
-      const errorFlags: ErrorFlags = {
-        color: dimensionScores.color === 0,
-        size: dimensionScores.size === 0,
-        number: dimensionScores.number === 0,
-        location: dimensionScores.location === 0,
-      };
-      const metrics: ExerciseMetrics = {
-        exerciseId: exercise.id,
-        mode,
-        userId: user.id,
-        timestamp: Date.now(),
-        responseTimeMs: firstActionRef.current ? Date.now() - firstActionRef.current : null,
-        taskDurationMs: Date.now() - startTime.current,
-        moveCount,
-        absoluteScore: 1,
-        dimensionScores,
-        successRate: 1,
-        errorFlags,
-        userBoard: board4State,
-        targetBoard: exercise.targetBoard,
-      };
-      setShowFeedback('success');
-      setTimeout(() => {
-        onComplete(metrics);
-      }, 2000);
-    } else {
-      setShowFeedback('failure');
-      setTimeout(() => setShowFeedback(null), 1500);
-    }
+  const completeExercise = () => {
+    const isExactMatch = boardsEqual(board4State, exercise.targetBoard);
+    const dimensionScores = computeDimensionScores(
+      board4State,
+      exercise.targetBoard,
+    );
+    const errorFlags: ErrorFlags = {
+      color: dimensionScores.color === 0,
+      size: dimensionScores.size === 0,
+      number: dimensionScores.number === 0,
+      location: dimensionScores.location === 0,
+    };
+    const metrics: ExerciseMetrics = {
+      exerciseId: exercise.id,
+      mode,
+      userId: user.id,
+      timestamp: Date.now(),
+      responseTimeMs: firstActionRef.current
+        ? Date.now() - firstActionRef.current
+        : null,
+      taskDurationMs: Date.now() - startTime.current,
+      moveCount,
+      absoluteScore: isExactMatch ? 1 : 0,
+      dimensionScores,
+      successRate: isExactMatch ? 1 : 0,
+      errorFlags,
+      userBoard: board4State,
+      targetBoard: exercise.targetBoard,
+    };
+    onComplete(metrics);
   };
 
   return (
     <View style={styles.root}>
       {/* Exercise Info Bar */}
       <View style={styles.exerciseInfo}>
-        <Text style={styles.exerciseInfoText}>מספר תרגיל: {exercise.sequence || '02-05-26'}</Text>
+        <Text style={styles.exerciseInfoText}>
+          מספר תרגיל: {exercise.sequence || "02-05-26"}
+        </Text>
       </View>
 
       {/* Middle Section: Boards - RTL order: Board 1 on right, Board 4 on left */}
@@ -297,7 +335,9 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
             readOnly={false}
             isTarget
             title="לוח 4"
-            onSlotPress={(cellId, slotId) => handleSlotPress(`${cellId}-${slotId}` as SlotKey)}
+            onSlotPress={(cellId, slotId) =>
+              handleSlotPress(`${cellId}-${slotId}` as SlotKey)
+            }
           />
           <View style={styles.arrow} />
           <Board id={3} state={exercise.boards[2]} readOnly title="לוח 3" />
@@ -318,8 +358,8 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
         {/* Bank Container - no border */}
         <View style={styles.bankContainer}>
           {/* Complete Button - aligned left */}
-          <TouchableOpacity 
-            onPress={checkSolution} 
+          <TouchableOpacity
+            onPress={completeExercise}
             style={styles.completeButton}
             activeOpacity={0.85}
           >
@@ -334,20 +374,32 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
                   const key = `${color}-${size}`;
                   const count = usedCubes[key] || 0;
                   const isExhausted = count >= 4;
-                  const piece = bankPieces.find(p => p.color === color && p.size === size);
+                  const piece = bankPieces.find(
+                    (p) => p.color === color && p.size === size,
+                  );
                   if (!piece) return null;
 
                   // Size mapping: 4vw, 3.4vw, 2.8vw, 2.2vw
-                  const sizeMap: Record<number, number> = { 4: 4, 3: 3.4, 2: 2.8, 1: 2.2 };
+                  const sizeMap: Record<number, number> = {
+                    4: 4,
+                    3: 3.4,
+                    2: 2.8,
+                    1: 2.2,
+                  };
                   const sizePx = vw(sizeMap[size]);
-                  
-                  const isSelected = selectedTemplate?.color === color && selectedTemplate?.size === size;
+
+                  const isSelected =
+                    selectedTemplate?.color === color &&
+                    selectedTemplate?.size === size;
 
                   return (
                     <TouchableOpacity
                       key={size}
                       onPress={() => !isExhausted && handleBankPress(piece.id)}
-                      style={[styles.bankItem, { width: sizePx, height: sizePx }]}
+                      style={[
+                        styles.bankItem,
+                        { width: sizePx, height: sizePx },
+                      ]}
                       activeOpacity={isExhausted ? 1 : 0.7}
                       disabled={isExhausted}
                     >
@@ -357,12 +409,16 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
                           {
                             backgroundColor: colorMap[color],
                             borderWidth: isSelected ? 2 : 0,
-                            borderColor: isSelected ? '#111827' : 'transparent',
+                            borderColor: isSelected ? "#111827" : "transparent",
                             opacity: isExhausted ? 0.2 : 1,
                           },
                         ]}
                       >
-                        <Text style={[styles.cubeLabel, { fontSize: sizePx * 0.4 }]}>{size}</Text>
+                        <Text
+                          style={[styles.cubeLabel, { fontSize: sizePx * 0.4 }]}
+                        >
+                          {size}
+                        </Text>
                       </View>
                     </TouchableOpacity>
                   );
@@ -372,54 +428,35 @@ export const Exercise: React.FC<ExerciseProps> = ({ exercise, mode, user, onComp
           </View>
         </View>
       </View>
-
-      {/* Feedback Modal */}
-      {showFeedback && (
-        <View style={styles.feedbackModal}>
-          <View style={styles.feedbackModalContent}>
-            {showFeedback === 'success' ? (
-              <>
-                <Text style={styles.feedbackModalTitle}>כל הכבוד!</Text>
-                <Text style={styles.feedbackModalText}>סיימת את התרגיל.</Text>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.feedbackModalTitle, styles.feedbackModalTitleError]}>נסה שוב</Text>
-                <Text style={styles.feedbackModalText}>הפתרון אינו תואם לכלל</Text>
-              </>
-            )}
-          </View>
-        </View>
-      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { 
-    flex: 1, 
-    backgroundColor: '#fff',
+  root: {
+    flex: 1,
+    backgroundColor: "#fff",
   },
   exerciseInfo: {
     paddingVertical: 4,
     paddingHorizontal: 16,
-    backgroundColor: '#f9fafb',
-    alignItems: 'flex-end',
+    backgroundColor: "#f9fafb",
+    alignItems: "flex-end",
   },
   exerciseInfoText: {
     fontSize: 14,
-    color: '#6b7280',
-    fontWeight: '500',
+    color: "#6b7280",
+    fontWeight: "500",
   },
   middleSection: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   boardsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   arrow: {
     width: 0,
@@ -427,94 +464,94 @@ const styles = StyleSheet.create({
     borderTopWidth: 16,
     borderBottomWidth: 16,
     borderRightWidth: 12,
-    borderColor: 'transparent',
-    borderRightColor: '#B51818',
+    borderColor: "transparent",
+    borderRightColor: "#B51818",
     marginHorizontal: 4,
-    alignSelf: 'center',
+    alignSelf: "center",
   },
   bottomSection: {
     paddingHorizontal: 16,
     paddingBottom: 16,
   },
   bankHeader: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     marginBottom: 8,
   },
   bankTitle: {
     fontSize: 24,
-    fontWeight: '700',
-    color: '#000',
+    fontWeight: "700",
+    color: "#000",
   },
   bankContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
     paddingVertical: 8,
   },
   bankRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "flex-end",
     gap: screenWidth * 0.02,
   },
   colorGroup: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+    flexDirection: "row",
+    alignItems: "flex-end",
     gap: screenWidth * 0.008,
   },
   bankItem: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
+    alignItems: "center",
+    justifyContent: "flex-end",
   },
   cube: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
     borderRadius: 4,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 3,
     elevation: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   cubeLabel: {
-    color: '#fff',
-    fontWeight: '700',
+    color: "#fff",
+    fontWeight: "700",
   },
   completeButton: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: "#2E7D32",
     paddingHorizontal: 28,
     paddingVertical: 14,
     borderRadius: 8,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.2,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 4,
     elevation: 4,
   },
   completeButtonText: {
-    color: '#fff',
-    fontWeight: '700',
+    color: "#fff",
+    fontWeight: "700",
     fontSize: 18,
   },
   feedbackModal: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   feedbackModalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     padding: 32,
     borderRadius: 24,
-    alignItems: 'center',
+    alignItems: "center",
     maxWidth: 400,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.3,
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: 16,
@@ -522,18 +559,18 @@ const styles = StyleSheet.create({
   },
   feedbackModalTitle: {
     fontSize: 32,
-    fontWeight: '700',
-    color: '#1f2937',
+    fontWeight: "700",
+    color: "#1f2937",
     marginBottom: 12,
-    textAlign: 'center',
+    textAlign: "center",
   },
   feedbackModalTitleError: {
-    color: '#dc2626',
+    color: "#dc2626",
   },
   feedbackModalText: {
     fontSize: 18,
-    color: '#6b7280',
+    color: "#6b7280",
     marginBottom: 24,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

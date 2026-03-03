@@ -74,6 +74,8 @@ export interface User {
   cityId?: number;
   medication?: number;
   ses?: number;
+  currentSession?: number;
+  currentStep?: number;
   sessionCount: number;
   practiceIndex?: number;
   status: "Active" | "Inactive";
