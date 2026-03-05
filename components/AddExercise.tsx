@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+    Alert,
     StyleSheet,
     Text,
     TextInput,
@@ -54,6 +55,7 @@ const buildBoardStateFromPlacements = (
 interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
+  onGenerateWithAI: (session: number, step: number) => Promise<Exercise>;
   onLoadSessionStepPairs: () => Promise<
     Array<{ session: number; step: number }>
   >;
@@ -111,6 +113,7 @@ const toPlacementsForBoard = (
 export const AddExercise: React.FC<AddExerciseProps> = ({
   onSave,
   onCancel,
+  onGenerateWithAI,
   onLoadSessionStepPairs,
   onLoadExerciseBySessionStep,
 }) => {
@@ -131,6 +134,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   const [loadedExerciseId, setLoadedExerciseId] = useState<string>("");
   const [instructionsText, setInstructionsText] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [aiGenerating, setAiGenerating] = useState(false);
   const [canEditBoards, setCanEditBoards] = useState(true);
 
   const [selectedTemplate, setSelectedTemplate] = useState<{
@@ -327,6 +331,31 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     setLoadError("");
     setCanEditBoards(false);
     setSelectedTemplate(null);
+  };
+
+  const handleGenerateWithAI = async () => {
+    if (aiGenerating) {
+      return;
+    }
+
+    setAiGenerating(true);
+    try {
+      const generated = await onGenerateWithAI(activeSession, activeStep);
+      applyExerciseToBoards(generated);
+      setCanEditBoards(true);
+      Alert.alert("נוצר בהצלחה", "התרגיל נוצר והוצג בלוחות");
+    } catch (error) {
+      console.warn("AI generation failed", error);
+      const rawMessage =
+        error instanceof Error ? error.message.toLowerCase() : "";
+      const message =
+        rawMessage.includes("rate limit") || rawMessage.includes("429")
+          ? "השרת עמוס כרגע, נסה שוב בעוד כמה דקות"
+          : "יצירה נכשלה, נסה שוב";
+      Alert.alert("יצירה בעזרת AI נכשלה", message);
+    } finally {
+      setAiGenerating(false);
+    }
   };
 
   const handleLoadExisting = async () => {
@@ -526,10 +555,31 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
               <Text style={styles.completeButtonText}>ביטול</Text>
             </TouchableOpacity>
             {editorMode === "new" && (
-              <View style={styles.currentExerciseTag}>
-                <Text style={styles.currentExerciseTagText}>
-                  מפגש {activeSession} · תרגיל {activeStep}
-                </Text>
+              <View style={styles.currentExerciseActions}>
+                <View style={styles.currentExerciseTag}>
+                  <Text style={styles.currentExerciseTagText}>
+                    מפגש {activeSession} · תרגיל {activeStep}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.imageGenerateButton}
+                  onPress={() => {}}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.aiGenerateButtonText}>
+                    צור בעזרת תמונה
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.aiGenerateButton}
+                  onPress={() => void handleGenerateWithAI()}
+                  disabled={aiGenerating}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.aiGenerateButtonText}>
+                    {aiGenerating ? "מייצר..." : "צור באקראי"}
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -689,6 +739,32 @@ const styles = StyleSheet.create({
   },
   modeButtonTextActive: { color: "#ffffff" },
   modeButtonTextInactive: { color: "#111827" },
+  aiGenerateButton: {
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#16a34a",
+    backgroundColor: "#16a34a",
+  },
+  aiGenerateButtonText: {
+    color: "#ffffff",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  imageGenerateButton: {
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#0284c7",
+    backgroundColor: "#0284c7",
+  },
+  currentExerciseActions: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+  },
   metaInputsRow: {
     flexDirection: "row-reverse",
     alignItems: "center",

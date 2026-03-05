@@ -6,7 +6,10 @@ import React, {
     useState,
 } from "react";
 import {
+    Alert,
     Dimensions,
+    Modal,
+    ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -32,6 +35,10 @@ interface ExerciseProps {
   exercise: ExerciseType;
   mode: "demo" | "training" | "mediated";
   user: User;
+  onRequestHint: (
+    exercise: ExerciseType,
+    currentBoard: BoardState,
+  ) => Promise<string>;
   onComplete: (metrics: ExerciseMetrics) => void;
   onExit: () => void;
 }
@@ -261,6 +268,7 @@ export const Exercise: React.FC<ExerciseProps> = ({
   exercise,
   mode,
   user,
+  onRequestHint,
   onComplete,
   onExit,
 }) => {
@@ -289,6 +297,9 @@ export const Exercise: React.FC<ExerciseProps> = ({
     color: CubeColor;
     size: 1 | 2 | 3 | 4;
   } | null>(null);
+  const [requestingHint, setRequestingHint] = useState(false);
+  const [hintText, setHintText] = useState<string | null>(null);
+  const [hintVisible, setHintVisible] = useState(false);
   const idCounter = useRef(0);
   const startTime = useRef(Date.now());
   const firstActionRef = useRef<number | null>(null);
@@ -429,12 +440,69 @@ export const Exercise: React.FC<ExerciseProps> = ({
     onComplete(metrics);
   };
 
+  const requestHint = async () => {
+    if (requestingHint) {
+      console.warn("🔄 בקשה כבר בתהליך...");
+      return;
+    }
+
+    console.log("🎯 התחלת בקשת רמז עבור תרגיל:", {
+      exerciseId: exercise.id,
+      boardId: exercise.id,
+      rulesLength: exercise.rules?.length,
+      boardsCount: exercise.boards?.length,
+      board4StateKeys: Object.keys(board4State),
+      onRequestHintType: typeof onRequestHint,
+    });
+
+    setRequestingHint(true);
+    try {
+      console.log("📤 שולח בקשה ל-API עם ה-payload המלא...");
+
+      // Verify onRequestHint exists
+      if (typeof onRequestHint !== "function") {
+        throw new Error(
+          "onRequestHint is not a function: " + typeof onRequestHint,
+        );
+      }
+
+      const hint = await onRequestHint(exercise, board4State);
+
+      console.log("✅ קיבלנו הודעת רמז בחזרה, אורך:", hint?.length || 0);
+      console.log(
+        "📝 התוכן הראשון של הרמז:",
+        hint?.substring(0, 100) || "(ריק)",
+      );
+
+      console.log("🔔 מציג Modal עם הרמז...");
+      setHintText(hint);
+      setHintVisible(true);
+      console.log("✔️ Modal הופיע בהצלחה");
+    } catch (error: any) {
+      console.error("❌ שגיאה בבקשת רמז:", {
+        message: error?.message,
+        name: error?.name,
+        stack: error?.stack,
+      });
+      const errorMessage =
+        error?.name === "AbortError"
+          ? "זמן ההמתנה פג (פחות מ-60 שניות), אנא נסה שוב"
+          : "לא הצלחתי להביא רמז כרגע, נסה שוב בעוד רגע";
+      console.log("🔔 מציג Alert עם שגיאה...");
+      Alert.alert("עזרה מ-AI", errorMessage);
+      console.log("✔️ Error Alert הופיע בהצלחה");
+    } finally {
+      console.log("🏁 סיום בקשת רמז, reset requestingHint");
+      setRequestingHint(false);
+    }
+  };
+
   return (
     <View style={styles.root}>
       {/* Exercise Info Bar */}
       <View style={styles.exerciseInfo}>
         <Text style={styles.exerciseInfoText}>
-          מספר תרגיל: {exercise.sequence || "02-05-26"}
+          מספר תרגיל: {exercise.session}-{exercise.step || "01"}
         </Text>
       </View>
 
@@ -470,14 +538,26 @@ export const Exercise: React.FC<ExerciseProps> = ({
 
         {/* Bank Container - no border */}
         <View style={styles.bankContainer}>
-          {/* Complete Button - aligned left */}
-          <TouchableOpacity
-            onPress={completeExercise}
-            style={styles.completeButton}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.completeButtonText}>סיימתי</Text>
-          </TouchableOpacity>
+          {/* Action Buttons - aligned left */}
+          <View style={styles.leftActionsColumn}>
+            <TouchableOpacity
+              onPress={() => void requestHint()}
+              style={[styles.completeButton, styles.hintButton]}
+              activeOpacity={0.85}
+              disabled={requestingHint}
+            >
+              <Text style={styles.completeButtonText}>
+                {requestingHint ? "חושב..." : "עזרה מ-AI"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={completeExercise}
+              style={styles.completeButton}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.completeButtonText}>סיימתי</Text>
+            </TouchableOpacity>
+          </View>
 
           {/* Bank Row - aligned right */}
           <View style={styles.bankRow}>
@@ -541,6 +621,32 @@ export const Exercise: React.FC<ExerciseProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Hint Modal */}
+      <Modal
+        visible={hintVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setHintVisible(false)}
+      >
+        <View style={styles.hintModalOverlay}>
+          <View style={styles.hintModalContent}>
+            <Text style={styles.hintModalTitle}>עזרה מ-AI</Text>
+
+            <ScrollView style={styles.hintModalTextContainer}>
+              <Text style={styles.hintModalText}>{hintText}</Text>
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.hintModalCloseButton}
+              onPress={() => setHintVisible(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.hintModalCloseButtonText}>סגור</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -601,6 +707,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 8,
   },
+  leftActionsColumn: {
+    alignItems: "flex-start",
+    justifyContent: "center",
+    gap: 8,
+  },
   bankRow: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -642,6 +753,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 4,
     elevation: 4,
+  },
+  hintButton: {
+    backgroundColor: "#7c3aed",
   },
   completeButtonText: {
     color: "#fff",
@@ -685,5 +799,49 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     marginBottom: 24,
     textAlign: "center",
+  },
+  // Hint Modal Styles
+  hintModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "flex-end",
+  },
+  hintModalContent: {
+    backgroundColor: "#ffffff",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 32,
+    maxHeight: "80%",
+    width: "100%",
+  },
+  hintModalTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#1f2937",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  hintModalTextContainer: {
+    maxHeight: 300,
+    marginBottom: 20,
+  },
+  hintModalText: {
+    fontSize: 16,
+    color: "#374151",
+    lineHeight: 24,
+    textAlign: "right",
+  },
+  hintModalCloseButton: {
+    backgroundColor: "#7c3aed",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  hintModalCloseButtonText: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });

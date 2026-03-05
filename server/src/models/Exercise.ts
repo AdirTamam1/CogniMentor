@@ -7,6 +7,8 @@ export interface IExercise extends Document {
   rules?: string;
   boards?: any[];
   targetBoard?: Record<string, unknown>;
+  patternLogic?: Record<string, unknown>;
+  fingerprint?: number;
 }
 
 const ExerciseSchema: Schema = new Schema(
@@ -17,9 +19,13 @@ const ExerciseSchema: Schema = new Schema(
     rules: { type: String, default: "" },
     boards: [{ type: Schema.Types.Mixed }],
     targetBoard: { type: Schema.Types.Mixed },
+    patternLogic: { type: Schema.Types.Mixed },
+    fingerprint: { type: Number, index: true },
   },
   { strict: false },
 );
+
+ExerciseSchema.index({ fingerprint: 1 }, { unique: true, sparse: true });
 
 export const Exercise = mongoose.model<IExercise>(
   "Exercise",

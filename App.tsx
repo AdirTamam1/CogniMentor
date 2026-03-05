@@ -2,16 +2,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import React, { useEffect, useState } from "react";
 import {
-  Image,
-  Modal,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Image,
+    Modal,
+    Platform,
+    SafeAreaView,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { AddExercise } from "./components/AddExercise";
 import { AppHeader, DashboardShell } from "./components/DashboardLayout";
@@ -24,21 +24,23 @@ import ManageSystemUsers from "./components/ManageSystemUsers";
 import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
 import {
-  AVATARS,
-  getAvatarUri,
-  MOCK_EXERCISES,
-  participants,
-  systemUsers,
+    AVATARS,
+    getAvatarUri,
+    MOCK_EXERCISES,
+    participants,
+    systemUsers,
 } from "./constants";
 import "./serverMockData";
 import {
-  AppScreen,
-  ExerciseMetrics,
-  Exercise as ExerciseType,
-  FWITestResult,
-  Group,
-  LoginRequest,
-  User,
+    AppScreen,
+    BoardState,
+    CubeColor,
+    ExerciseMetrics,
+    Exercise as ExerciseType,
+    FWITestResult,
+    Group,
+    LoginRequest,
+    User,
 } from "./types";
 const cogniLogo = require("./assets/images/reallogo.png");
 const dynamicLogo = require("./assets/images/main1.png");
@@ -736,6 +738,274 @@ export default function App() {
           return a.step - b.step;
         },
       );
+  };
+
+  const requestExerciseAiHint = async (
+    exercise: ExerciseType,
+    currentBoard: BoardState,
+    userQuestion?: string,
+  ) => {
+    const payload = {
+      exercise,
+      currentBoard,
+      userQuestion,
+    };
+
+    console.log("🔍 [RequestHint] Preparation:", {
+      exerciseId: exercise.id,
+      rulesLength: exercise.rules?.length,
+      rulesPreview: exercise.rules?.substring(0, 50),
+      boardsCount: exercise.boards?.length,
+      hasTargetBoard: !!exercise.targetBoard,
+      currentBoardKeys: Object.keys(currentBoard || {}),
+      apiBase: API_BASE_URL,
+    });
+
+    const sendHintRequest = async (baseUrl: string) => {
+      console.log(`📡 [RequestHint] Sending to: ${baseUrl}/exercises/hint`);
+      console.log(
+        `📋 [RequestHint] Payload total size: ${JSON.stringify(payload).length} bytes`,
+      );
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        console.warn("⏱️ [RequestHint] Timeout triggered (60s)");
+        controller.abort();
+      }, 60000);
+
+      try {
+        const response = await fetch(`${baseUrl}/exercises/hint`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        console.log(
+          `📥 [RequestHint] Response status from ${baseUrl}:`,
+          response.status,
+          response.statusText,
+        );
+
+        const rawText = await response.text();
+        console.log(`📥 [RequestHint] Response text length:`, rawText.length);
+
+        let parsed: any = null;
+        try {
+          parsed = rawText ? JSON.parse(rawText) : null;
+          console.log(
+            `✅ [RequestHint] Parsed successfully, has hint:`,
+            !!parsed?.hint,
+          );
+          if (parsed?.hint) {
+            console.log(
+              `📝 [RequestHint] Hint length: ${parsed.hint.length}, preview: ${parsed.hint.substring(0, 80)}`,
+            );
+          }
+        } catch (e) {
+          console.warn(
+            `⚠️ [RequestHint] Failed to parse response as JSON`,
+            e instanceof Error ? e.message : e,
+          );
+          console.log(
+            `⚠️ [RequestHint] Raw response start: ${rawText.substring(0, 200)}`,
+          );
+          parsed = null;
+        }
+
+        return { response, parsed };
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+
+    let result = await sendHintRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.parsed || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      console.log("🔄 [RequestHint] Retrying on localhost...");
+      result = await sendHintRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      console.error(
+        "❌ [RequestHint] Response not ok:",
+        result.response.status,
+      );
+      throw new Error(
+        result.parsed?.error ||
+          `exercise AI hint failed (${result.response.status})`,
+      );
+    }
+
+    const hint =
+      typeof result.parsed?.hint === "string" ? result.parsed.hint.trim() : "";
+
+    console.log(
+      "🎯 [RequestHint] Final hint extracted, length:",
+      hint?.length || 0,
+    );
+
+    if (!hint) {
+      console.error("❌ [RequestHint] Empty hint response");
+      throw new Error("empty hint response");
+    }
+
+    console.log("✅ [RequestHint] Returning hint successfully");
+    return hint;
+  };
+
+  const generateExerciseWithAI = async (session: number, step: number) => {
+    const randomInt = (min: number, max: number) =>
+      Math.floor(Math.random() * (max - min + 1)) + min;
+
+    const pickOne = <T,>(arr: T[]): T => arr[randomInt(0, arr.length - 1)];
+
+    const pickDistinct = (arr: number[], count: number) => {
+      const pool = [...arr];
+      const out: number[] = [];
+      while (out.length < count && pool.length > 0) {
+        const index = randomInt(0, pool.length - 1);
+        out.push(pool.splice(index, 1)[0]);
+      }
+      return out;
+    };
+
+    const cloneBoard = (board: BoardState): BoardState =>
+      JSON.parse(JSON.stringify(board)) as BoardState;
+
+    const allCells = [1, 2, 3, 4, 5, 6, 7, 8];
+    const allSlots = [0, 1, 2, 3];
+    const allColors = [
+      CubeColor.Red,
+      CubeColor.Blue,
+      CubeColor.Yellow,
+      CubeColor.Green,
+    ];
+
+    let cubeCounter = 0;
+
+    const generateBoard1 = (): BoardState => {
+      const board: BoardState = {};
+      const selectedCells = pickDistinct(allCells, 2);
+
+      for (const [selectedIndex, cellId] of selectedCells.entries()) {
+        const fillCount =
+          selectedIndex === 1 ? randomInt(0, 4) : randomInt(1, 4);
+        if (fillCount === 0) {
+          continue;
+        }
+        const selectedSlots = pickDistinct(allSlots, fillCount);
+        const slots: Record<number, any> = {};
+
+        for (const slotId of selectedSlots) {
+          slots[slotId] = {
+            id: `rnd-${session}-${step}-${cubeCounter++}`,
+            color: pickOne(allColors),
+            size: randomInt(1, 4),
+          };
+        }
+
+        board[cellId] = { slots };
+      }
+
+      return board;
+    };
+
+    const applyRotateCells = (board: BoardState, steps: number): BoardState => {
+      const rotated: BoardState = {};
+      for (const [cellKey, cellValue] of Object.entries(board)) {
+        const cellId = Number(cellKey);
+        const index = allCells.indexOf(cellId);
+        if (index < 0) {
+          rotated[cellId] = { slots: { ...(cellValue?.slots || {}) } };
+          continue;
+        }
+
+        const targetIndex =
+          (((index - steps) % allCells.length) + allCells.length) %
+          allCells.length;
+        const targetCell = allCells[targetIndex];
+        rotated[targetCell] = { slots: { ...(cellValue?.slots || {}) } };
+      }
+
+      return rotated;
+    };
+
+    const applyRotateInsideCell = (
+      board: BoardState,
+      steps: number,
+    ): BoardState => {
+      const next = cloneBoard(board);
+
+      for (const [cellKey, cellValue] of Object.entries(next)) {
+        if (!cellValue?.slots) continue;
+        const rotatedSlots: Record<number, any> = {};
+
+        for (const [slotKey, cube] of Object.entries(cellValue.slots)) {
+          if (!cube) continue;
+          const slotId = Number(slotKey);
+          const targetSlot = (((slotId - steps) % 4) + 4) % 4;
+          rotatedSlots[targetSlot] = cube;
+        }
+
+        next[Number(cellKey)] = { slots: rotatedSlots };
+      }
+
+      return next;
+    };
+
+    const selectedRuleIds: number[] =
+      Math.random() < 0.5 ? [pickOne([1, 2])] : pickDistinct([1, 2], 2);
+
+    const operations = selectedRuleIds.map((ruleId) => {
+      if (ruleId === 1) {
+        return { type: "rotate_clockwise", steps: randomInt(1, 3) };
+      }
+      return { type: "rotate_slots_clockwise", steps: randomInt(1, 3) };
+    });
+
+    const applyRules = (board: BoardState) => {
+      let next = cloneBoard(board);
+      for (const op of operations) {
+        if (op.type === "rotate_clockwise") {
+          next = applyRotateCells(next, op.steps);
+        } else if (op.type === "rotate_slots_clockwise") {
+          next = applyRotateInsideCell(next, op.steps);
+        }
+      }
+      return next;
+    };
+
+    const board1 = generateBoard1();
+    const board2 = applyRules(board1);
+    const board3 = applyRules(board2);
+    const targetBoard = applyRules(board3);
+
+    const rulesLabel = operations
+      .map((operation) =>
+        operation.type === "rotate_clockwise"
+          ? `סיבוב בין תאים ב-${operation.steps}`
+          : `סיבוב בתוך התא ב-${operation.steps}`,
+      )
+      .join(" + ");
+
+    const generatedExercise: ExerciseType = {
+      id: `rnd-s${session}-st${step}-${Date.now()}`,
+      session,
+      step,
+      rules: `חוקים: ${rulesLabel}`,
+      boards: [board1, board2, board3],
+      targetBoard,
+    };
+
+    return generatedExercise;
   };
 
   const advanceParticipantWithToken = async (
@@ -2194,6 +2464,7 @@ export default function App() {
         <AddExercise
           onSave={(ex, action) => void addNewExercise(ex, action)}
           onCancel={() => setScreen(AppScreen.ResearcherDashboard)}
+          onGenerateWithAI={generateExerciseWithAI}
           onLoadSessionStepPairs={fetchExerciseSessionStepPairs}
           onLoadExerciseBySessionStep={fetchExerciseBySessionStep}
         />
@@ -2303,9 +2574,10 @@ export default function App() {
         : screen === AppScreen.ExerciseTraining
           ? "training"
           : "mediated";
-    // Do not show the mediation 'exit' button on the mediated exercise screen
+    // Do not show the mediation 'exit' button on the mediated exercise screen or training screen
     const exitHandler =
-      screen !== AppScreen.ExerciseMediated
+      screen !== AppScreen.ExerciseMediated &&
+      screen !== AppScreen.ExerciseTraining
         ? () => setScreen(AppScreen.Dashboard)
         : undefined;
     const handleDemoComplete = () => {
@@ -2395,7 +2667,9 @@ export default function App() {
           title={getScreenTitle(screen)}
           user={currentUser!}
           backgroundColor="#2563EB"
-          onExit={exitHandler}
+          onExit={
+            screen === AppScreen.ExerciseMediated ? undefined : exitHandler
+          }
           onHome={() => {
             setDemoIndex(0);
             setPracticeIndex(0);
@@ -2413,6 +2687,9 @@ export default function App() {
             exercise={exerciseToUse}
             mode={mode as any}
             user={currentUser!}
+            onRequestHint={(exercise, currentBoard) =>
+              requestExerciseAiHint(exercise, currentBoard)
+            }
             onComplete={(metrics) => {
               // attach session / step metadata so stored metrics are ready for DB upload
               const augmented = {
