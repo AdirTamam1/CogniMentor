@@ -181,4 +181,7 @@ app-example
 # generated native folders
 /ios
 /android
-.expo/devices.json
+
+#
+server/upload-stage-from-image/**/debug_output/
+.github/
