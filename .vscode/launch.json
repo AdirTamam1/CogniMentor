@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "parse_stage - Python Debugger",
+            "name": "parse_stage2 - Python Debugger",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}\\server\\upload-stage-from-image\\parse_stage.py",

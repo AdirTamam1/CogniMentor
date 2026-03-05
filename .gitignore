@@ -185,3 +185,4 @@ app-example
 #
 server/upload-stage-from-image/**/debug_output/
 .github/
+*/__pycache__/
