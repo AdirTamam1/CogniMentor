@@ -13,6 +13,8 @@ import { Group, User } from "../types";
 
 interface Props {
   participants: User[];
+  avatars?: Array<{ id: string; src: string }>;
+  onRefreshParticipants?: () => Promise<User[]>;
   onEnter: (user: User) => void | Promise<void>;
   onCancel: () => void;
   onManageParticipants: () => void;
@@ -25,6 +27,8 @@ const brandLogo = require("../assets/images/reallogo.png");
 
 export const ParticipantEntry: React.FC<Props> = ({
   participants,
+  avatars,
+  onRefreshParticipants,
   onEnter,
   onCancel,
   onManageParticipants,
@@ -71,8 +75,17 @@ export const ParticipantEntry: React.FC<Props> = ({
     };
   }, [onLoadMediationStatus]);
 
-  const handleVerify = () => {
-    const user = participants.find(
+  const handleVerify = async () => {
+    let latestParticipants = participants;
+    if (onRefreshParticipants) {
+      try {
+        latestParticipants = await onRefreshParticipants();
+      } catch {
+        latestParticipants = participants;
+      }
+    }
+
+    const user = latestParticipants.find(
       (u) => u.participantId === participantId.trim(),
     );
     if (user) {
@@ -108,6 +121,15 @@ export const ParticipantEntry: React.FC<Props> = ({
     }
   };
 
+  const verifiedAvatarUri = (() => {
+    if (!verifiedUser?.avatarId) return null;
+    const source = avatars?.find(
+      (avatar) => String(avatar.id) === String(verifiedUser.avatarId),
+    )?.src;
+    if (!source) return null;
+    return source.replace("/svg", "/png");
+  })();
+
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.header}>
@@ -122,18 +144,25 @@ export const ParticipantEntry: React.FC<Props> = ({
           <Text style={styles.brandText}>CogniMentor</Text>
         </View>
         <Text style={styles.headerTitle}>הכנסת משתתף למבחנים</Text>
-        <Text style={styles.headerDate}>DD/MM/YYYY HH:MM</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.mainContent}>
           <View style={styles.avatarWrapper}>
             <View style={styles.avatarCircle}>
-              <Image
-                source={defaultAvatar}
-                style={styles.avatarImage}
-                resizeMode="contain"
-              />
+              {verifiedAvatarUri ? (
+                <Image
+                  source={{ uri: verifiedAvatarUri }}
+                  style={styles.avatarImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Image
+                  source={defaultAvatar}
+                  style={styles.avatarImage}
+                  resizeMode="contain"
+                />
+              )}
             </View>
           </View>
 
@@ -158,7 +187,9 @@ export const ParticipantEntry: React.FC<Props> = ({
 
             <View style={[styles.row, styles.namesRow]}>
               <TouchableOpacity
-                onPress={handleVerify}
+                onPress={() => {
+                  void handleVerify();
+                }}
                 style={styles.verifyButton}
               >
                 <Text style={styles.verifyText}>אימות פרטים</Text>
@@ -308,7 +339,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111827",
   },
-  headerDate: { fontFamily: "monospace", fontSize: 16, color: "#374151" },
   body: { padding: 16 },
   mainContent: {
     flexDirection: "row",

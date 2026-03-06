@@ -7,7 +7,6 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import { getAvatarUri } from "../constants";
 import { AppScreen, User } from "../types";
 const menuIconDemo = require("../assets/images/menu1.png");
 const menuIcon2 = require("../assets/images/menu2.png");
@@ -18,9 +17,11 @@ const menuIcon6 = require("../assets/images/menu6.png");
 const menuIcon7 = require("../assets/images/menu7.png");
 const endTivuIcon = require("../assets/images/endtivu.png");
 const brandLogo = require("../assets/images/reallogo.png");
+const defaultAvatar = require("../assets/images/no_pro.png");
 
 interface DashboardLayoutProps {
   user: User;
+  avatars?: Array<{ id: string; src: string }>;
   currentScreen: AppScreen;
   title: string;
   onNavigate: (screen: AppScreen) => void;
@@ -32,6 +33,7 @@ interface DashboardLayoutProps {
 interface AppHeaderProps {
   title: string;
   user: User;
+  avatars?: Array<{ id: string; src: string }>;
   roleLabel?: string;
   roleIcon?: any;
   roleIconSymbol?: string;
@@ -45,6 +47,7 @@ interface AppHeaderProps {
 export const AppHeader: React.FC<AppHeaderProps> = ({
   title,
   user,
+  avatars,
   roleLabel = "תלמיד",
   roleIcon,
   roleIconSymbol,
@@ -54,6 +57,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onStats,
   textColor,
 }) => {
+  const avatarSrc = avatars?.find(
+    (avatar) => String(avatar.id) === String(user.avatarId),
+  )?.src;
+  const avatarUri = avatarSrc ? avatarSrc.replace("/svg", "/png") : undefined;
+
   return (
     <View style={[styles.header, backgroundColor ? { backgroundColor } : null]}>
       <View style={styles.headerLeft}>
@@ -139,10 +147,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             </Text>
           </View>
         ) : (
-          <Image
-            source={{ uri: getAvatarUri(user.avatarId, user.firstName) }}
-            style={styles.avatar}
-          />
+          <View style={[styles.avatar, styles.roleSymbolWrap]}>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatar} />
+            ) : (
+              <Image
+                source={defaultAvatar}
+                style={styles.avatar}
+                resizeMode="contain"
+              />
+            )}
+          </View>
         )}
       </View>
     </View>
@@ -162,6 +177,7 @@ const navButtonColor = "#00BCD4";
 
 export const DashboardShell: React.FC<DashboardLayoutProps> = ({
   user,
+  avatars,
   currentScreen,
   title,
   onNavigate,
@@ -217,6 +233,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
       <AppHeader
         title={title}
         user={user}
+        avatars={avatars}
         roleLabel="תלמיד"
         onHome={() => onNavigate(AppScreen.Dashboard)}
         onStats={onShowStats}

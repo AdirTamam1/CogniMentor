@@ -111,7 +111,7 @@ const normalizeUserFromApi = (raw: any): User => ({
       : Group.Mediated,
   school: String(raw?.school ?? ""),
   city: String(raw?.city ?? ""),
-  avatarId: raw?.avatarId,
+  avatarId: raw?.avatarId ?? raw?.avatar,
   participantId: raw?.participantId,
   age: raw?.age,
   subgroup: raw?.subgroup,
@@ -148,7 +148,7 @@ const normalizeParticipantFromApi = (raw: any): User => ({
   diagnoses: Array.isArray(raw?.diagnoses) ? raw.diagnoses : [],
   school: String(raw?.school ?? ""),
   city: String(raw?.city ?? ""),
-  avatarId: raw?.avatarId,
+  avatarId: raw?.avatarId ?? raw?.avatar,
   schoolId: typeof raw?.schoolId === "number" ? raw.schoolId : undefined,
   cityId: typeof raw?.cityId === "number" ? raw.cityId : undefined,
   medication: typeof raw?.medication === "number" ? raw.medication : undefined,
@@ -211,8 +211,18 @@ export default function App() {
   const [extraExercises, setExtraExercises] = useState<ExerciseType[]>([]);
   const [serverParticipants, setServerParticipants] = useState<User[]>([]);
   const [serverSystemUsers, setServerSystemUsers] = useState<User[]>([]);
+  const [serverAvatars, setServerAvatars] =
+    useState<Array<{ id: string; src: string }>>(AVATARS);
   const [apiExercise, setApiExercise] = useState<ExerciseType | null>(null);
   const [mediationLockActive, setMediationLockActive] = useState(false);
+
+  const getAvatarImageUri = (avatar: { id: string; src: string }) => {
+    const source = String(avatar?.src ?? "").trim();
+    if (source) {
+      return source.replace("/svg", "/png");
+    }
+    return getAvatarUri(avatar.id);
+  };
 
   useEffect(() => {
     if (!demoCongratsVisible) return;
@@ -258,6 +268,25 @@ export default function App() {
     }, 3000);
     return () => clearTimeout(timeout);
   }, [allSessionsCompleteVisible]);
+
+  useEffect(() => {
+    if (screen !== AppScreen.AvatarSelection) return;
+
+    let isMounted = true;
+
+    const loadAvatars = async () => {
+      const avatars = await fetchAvatars();
+      if (isMounted) {
+        setServerAvatars(avatars);
+      }
+    };
+
+    void loadAvatars();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [screen]);
 
   useEffect(() => {
     if (screen !== AppScreen.ExerciseMediated || !currentUser) {
@@ -346,6 +375,45 @@ export default function App() {
     }
 
     return normalizeUserFromApi(meData.user);
+  };
+
+  const fetchAvatars = async () => {
+    const sendFetchRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/avatars`, {
+        method: "GET",
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendFetchRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      console.warn("avatars fetch failed, using fallback");
+      return AVATARS;
+    }
+
+    const list = Array.isArray(result.payload?.avatars)
+      ? result.payload.avatars
+      : AVATARS;
+    return list;
   };
 
   const fetchParticipantsWithToken = async (token: string) => {
@@ -1679,12 +1747,27 @@ export default function App() {
     setCurrentUser(null);
     setServerParticipants([]);
     setServerSystemUsers([]);
+    setServerAvatars(AVATARS);
     setApiExercise(null);
     setMediationLockActive(false);
     setScreen(AppScreen.Login);
     setLoginError("");
     setStatsVisible(false);
     void clearAuthSession();
+  };
+
+  const refreshParticipantsForVerification = async () => {
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      if (!token) return serverParticipants;
+
+      const fetchedParticipants = await fetchParticipantsWithToken(token);
+      setServerParticipants(fetchedParticipants);
+      return fetchedParticipants;
+    } catch (error) {
+      console.warn("Participant refresh for verification failed", error);
+      return serverParticipants;
+    }
   };
 
   useEffect(() => {
@@ -1701,6 +1784,10 @@ export default function App() {
           const fetchedParticipants = await fetchParticipantsWithToken(token);
           setServerParticipants(fetchedParticipants);
         }
+
+        const fetchedAvatars = await fetchAvatars();
+        setServerAvatars(fetchedAvatars);
+
         setCurrentUser(verifiedUser);
         navigateByUserType(verifiedUser);
       } catch (error) {
@@ -2171,7 +2258,7 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.avatarContainer}>
             <Text style={styles.avatarTitle}>בחירת אווטר</Text>
             <View style={styles.avatarGrid}>
-              {AVATARS.map((av) => (
+              {serverAvatars.map((av) => (
                 <TouchableOpacity
                   key={av.id}
                   onPress={() => {
@@ -2184,7 +2271,7 @@ export default function App() {
                   ]}
                 >
                   <Image
-                    source={{ uri: getAvatarUri(av.id) }}
+                    source={{ uri: getAvatarImageUri(av) }}
                     style={styles.avatarImage}
                   />
                 </TouchableOpacity>
@@ -2439,6 +2526,8 @@ export default function App() {
           participants={
             currentUser?.type === "teacher" ? serverParticipants : participants
           }
+          avatars={serverAvatars}
+          onRefreshParticipants={refreshParticipantsForVerification}
           onEnter={handleParticipantEnter}
           onCancel={() => setScreen(AppScreen.Login)}
           onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
@@ -2456,6 +2545,7 @@ export default function App() {
         <AppHeader
           title="הוספת תרגיל"
           user={currentUser || systemUsers[0]}
+          avatars={serverAvatars}
           roleLabel="חוקר"
           roleIconSymbol={"🔍"}
           backgroundColor="#2563EB"
@@ -2495,6 +2585,7 @@ export default function App() {
         <AppHeader
           title={getScreenTitle(screen)}
           user={currentUser}
+          avatars={serverAvatars}
           backgroundColor="#9966ff"
           onHome={() => setScreen(AppScreen.Dashboard)}
         />
@@ -2520,6 +2611,7 @@ export default function App() {
         <AppHeader
           title={getScreenTitle(screen)}
           user={currentUser}
+          avatars={serverAvatars}
           onHome={() => {
             setStatsVisible(false);
             setScreen(AppScreen.Dashboard);
@@ -2666,6 +2758,7 @@ export default function App() {
         <AppHeader
           title={getScreenTitle(screen)}
           user={currentUser!}
+          avatars={serverAvatars}
           backgroundColor="#2563EB"
           onExit={
             screen === AppScreen.ExerciseMediated ? undefined : exitHandler
@@ -2867,6 +2960,7 @@ export default function App() {
 
       <DashboardShell
         user={currentUser!}
+        avatars={serverAvatars}
         currentScreen={screen}
         title={getScreenTitle(screen)}
         onNavigate={handleNavigate}

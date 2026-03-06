@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import authRoutes from "./routes/auth";
+import avatarsRoutes from "./routes/avatars";
 import exercisesRoutes from "./routes/exercises";
 import mediationsRoutes from "./routes/mediations";
 import participantsRoutes from "./routes/participants";
@@ -13,6 +14,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/auth", authRoutes);
+app.use("/avatars", avatarsRoutes);
 app.use("/exercises", exercisesRoutes);
 app.use("/mediations", mediationsRoutes);
 app.use("/participants", participantsRoutes);

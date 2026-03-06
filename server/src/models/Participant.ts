@@ -17,6 +17,7 @@ export interface IParticipant extends Document {
   medication?: number;
   school?: string;
   city?: string;
+  avatar?: string;
   status?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -40,6 +41,7 @@ const ParticipantSchema: Schema = new Schema(
     medication: { type: Number, default: 0 },
     school: { type: String },
     city: { type: String },
+    avatar: { type: String, default: "0" },
     status: { type: String },
     createdAt: { type: String },
     updatedAt: { type: String },

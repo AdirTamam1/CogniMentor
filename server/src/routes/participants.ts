@@ -164,6 +164,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       participantId,
       firstName: String(payload.firstName ?? "").trim(),
       lastName: String(payload.lastName ?? "").trim(),
+      avatar: "0",
       gender: Number(payload.gender),
       dateOfBirth,
       school: String(payload.school ?? "").trim(),
@@ -171,7 +172,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       group: normalizeGroup(payload.group),
       diagnoses: diagnoses.length > 0 ? diagnoses : ["NONE"],
       medication: normalizeMedication(payload.medication),
-      status: String(payload.status ?? "Active").trim(),
+      status: "Inactive",
       age:
         ageFromDob !== undefined
           ? ageFromDob
@@ -421,5 +422,48 @@ router.delete("/:participantId", requireAuth, async (req: AuthRequest, res) => {
     return res.status(500).json({ error: "server error" });
   }
 });
+
+// PATCH /participants/:participantId/avatar
+// Requires: Authorization: Bearer <token>
+// Access: Admin or Researcher
+// Body: { avatarId: string }
+router.patch(
+  "/:participantId/avatar",
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const requester = req.user;
+      if (!hasParticipantsWriteAccess(requester)) {
+        return res.status(403).json({ error: "forbidden" });
+      }
+
+      const participantId = String(req.params.participantId || "").trim();
+      if (!participantId) {
+        return res.status(400).json({ error: "participantId is required" });
+      }
+
+      const { avatarId } = req.body ?? {};
+      if (!avatarId || typeof avatarId !== "string") {
+        return res
+          .status(400)
+          .json({ error: "avatarId is required and must be a string" });
+      }
+
+      const participant = await Participant.findOne({ participantId });
+      if (!participant) {
+        return res.status(404).json({ error: "participant not found" });
+      }
+
+      participant.avatar = String(avatarId).trim();
+      await participant.save();
+
+      const participantObj = participant.toObject() as any;
+      return res.json({ participant: participantObj });
+    } catch (err) {
+      console.error("participants avatar update error", err);
+      return res.status(500).json({ error: "server error" });
+    }
+  },
+);
 
 export default router;

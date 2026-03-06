@@ -52,6 +52,145 @@ const buildBoardStateFromPlacements = (
   return state;
 };
 
+type SolverOperation =
+  | { type: "rotate_clockwise"; steps: 1 | 2 | 3 }
+  | { type: "rotate_slots_clockwise"; steps: 1 | 2 | 3 };
+
+const allCells = [1, 2, 3, 4, 5, 6, 7, 8];
+
+const cloneBoardState = (board: BoardState): BoardState => {
+  const next: BoardState = {};
+  Object.entries(board || {}).forEach(([cellKey, cellValue]) => {
+    if (!cellValue?.slots) return;
+    const clonedSlots: Record<number, any> = {};
+    Object.entries(cellValue.slots).forEach(([slotKey, cube]) => {
+      if (!cube) return;
+      clonedSlots[Number(slotKey)] = { ...cube };
+    });
+    if (Object.keys(clonedSlots).length > 0) {
+      next[Number(cellKey)] = { slots: clonedSlots };
+    }
+  });
+  return next;
+};
+
+const applyRotateCells = (board: BoardState, steps: 1 | 2 | 3): BoardState => {
+  const rotated: BoardState = {};
+
+  Object.entries(board || {}).forEach(([cellKey, cellValue]) => {
+    if (!cellValue?.slots || Object.keys(cellValue.slots).length === 0) return;
+
+    const cellId = Number(cellKey);
+    const index = allCells.indexOf(cellId);
+    if (index < 0) {
+      rotated[cellId] = { slots: { ...cellValue.slots } };
+      return;
+    }
+
+    const targetIndex =
+      (((index - steps) % allCells.length) + allCells.length) % allCells.length;
+    const targetCell = allCells[targetIndex];
+    rotated[targetCell] = { slots: { ...cellValue.slots } };
+  });
+
+  return rotated;
+};
+
+const applyRotateInsideCell = (
+  board: BoardState,
+  steps: 1 | 2 | 3,
+): BoardState => {
+  const next = cloneBoardState(board);
+
+  Object.entries(next).forEach(([cellKey, cellValue]) => {
+    if (!cellValue?.slots) return;
+
+    const rotatedSlots: Record<number, any> = {};
+    Object.entries(cellValue.slots).forEach(([slotKey, cube]) => {
+      if (!cube) return;
+      const slotId = Number(slotKey);
+      const targetSlot = (((slotId - steps) % 4) + 4) % 4;
+      rotatedSlots[targetSlot] = cube;
+    });
+
+    next[Number(cellKey)] = { slots: rotatedSlots };
+  });
+
+  return next;
+};
+
+const applyOperations = (
+  board: BoardState,
+  operations: SolverOperation[],
+): BoardState => {
+  let next = cloneBoardState(board);
+
+  operations.forEach((operation) => {
+    if (operation.type === "rotate_clockwise") {
+      next = applyRotateCells(next, operation.steps);
+      return;
+    }
+    next = applyRotateInsideCell(next, operation.steps);
+  });
+
+  return next;
+};
+
+const boardSignature = (board: BoardState): string => {
+  const cells = Object.entries(board || {})
+    .map(([cellKey, cellValue]) => {
+      const slots = Object.entries(cellValue?.slots || {})
+        .filter(([, cube]) => Boolean(cube))
+        .map(([slotKey, cube]) => [Number(slotKey), cube.color, cube.size])
+        .sort((a, b) => Number(a[0]) - Number(b[0]));
+
+      return [Number(cellKey), slots] as const;
+    })
+    .filter(([, slots]) => slots.length > 0)
+    .sort((a, b) => Number(a[0]) - Number(b[0]));
+
+  return JSON.stringify(cells);
+};
+
+const boardsMatch = (left: BoardState, right: BoardState) =>
+  boardSignature(left) === boardSignature(right);
+
+const countCubes = (board: BoardState) =>
+  Object.values(board || {}).reduce(
+    (sum, cell) => sum + Object.keys(cell?.slots || {}).length,
+    0,
+  );
+
+const buildCandidateOperationSets = (): SolverOperation[][] => {
+  const steps: Array<1 | 2 | 3> = [1, 2, 3];
+  const candidates: SolverOperation[][] = [];
+
+  steps.forEach((step) => {
+    candidates.push([{ type: "rotate_clockwise", steps: step }]);
+    candidates.push([{ type: "rotate_slots_clockwise", steps: step }]);
+  });
+
+  steps.forEach((outerStep) => {
+    steps.forEach((innerStep) => {
+      candidates.push([
+        { type: "rotate_clockwise", steps: outerStep },
+        { type: "rotate_slots_clockwise", steps: innerStep },
+      ]);
+      candidates.push([
+        { type: "rotate_slots_clockwise", steps: innerStep },
+        { type: "rotate_clockwise", steps: outerStep },
+      ]);
+    });
+  });
+
+  return candidates;
+};
+
+const operationLabel = (operation: SolverOperation) =>
+  operation.type === "rotate_clockwise"
+    ? `סיבוב בין תאים ב-${operation.steps}`
+    : `סיבוב בתוך התא ב-${operation.steps}`;
+
 interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
@@ -358,6 +497,69 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
   };
 
+  const handleSolveExercise = () => {
+    if (editorMode !== "new") {
+      return;
+    }
+
+    const cubesInBoard1 = countCubes(board1);
+    const cubesInBoard2 = countCubes(board2);
+    const cubesInBoard3 = countCubes(board3);
+    const cubesInBoard4 = countCubes(board4);
+
+    if (cubesInBoard1 === 0 || cubesInBoard2 === 0 || cubesInBoard3 === 0) {
+      setLoadError("יש למלא את לוחות 1-3 לפני פתרון");
+      return;
+    }
+
+    if (cubesInBoard4 > 0) {
+      setLoadError("יש להשאיר את לוח 4 ריק לפני פתרון");
+      return;
+    }
+
+    const candidates = buildCandidateOperationSets();
+
+    const matched = candidates.find((operations) => {
+      const computedBoard2 = applyOperations(board1, operations);
+      if (!boardsMatch(computedBoard2, board2)) {
+        return false;
+      }
+
+      const computedBoard3 = applyOperations(board2, operations);
+      return boardsMatch(computedBoard3, board3);
+    });
+
+    if (!matched) {
+      setLoadError("לא נמצא פתרון חוקי עבור לוחות 1-3");
+      Alert.alert(
+        "לא נמצא פתרון חוקי",
+        "לא נמצאה התאמה לחוקי הסיבוב עבור לוחות 1-3",
+      );
+      return;
+    }
+
+    const solvedBoard4 = applyOperations(board3, matched);
+
+    setPlacements((prev) => ({
+      ...prev,
+      4: toPlacementsForBoard(solvedBoard4, 4),
+    }));
+
+    const rulesLabel = matched
+      .map((operation) => operationLabel(operation))
+      .join(" + ");
+    setInstructionsText(`חוקים: ${rulesLabel}`);
+    setLoadError("");
+    Alert.alert("נמצא פתרון", "לוח 4 חושב אוטומטית לפי חוקי הסיבוב");
+  };
+
+  const canSolveExerciseInNewMode =
+    editorMode === "new" &&
+    countCubes(board1) > 0 &&
+    countCubes(board2) > 0 &&
+    countCubes(board3) > 0 &&
+    countCubes(board4) === 0;
+
   const handleLoadExisting = async () => {
     if (selectedEditSession === null || selectedEditStep === null) {
       setLoadError("בחר מפגש ותרגיל");
@@ -580,6 +782,19 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
                     {aiGenerating ? "מייצר..." : "צור באקראי"}
                   </Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.solveButton,
+                    canSolveExerciseInNewMode
+                      ? styles.solveButtonEnabled
+                      : styles.solveButtonDisabled,
+                  ]}
+                  onPress={handleSolveExercise}
+                  disabled={!canSolveExerciseInNewMode}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.solveButtonText}>פתור תרגיל</Text>
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -656,7 +871,6 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
                   </View>
                 </>
               )}
-
               {!!pairsError && (
                 <Text style={styles.errorTextInline}>{pairsError}</Text>
               )}
@@ -823,6 +1037,21 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   loadButtonText: {
+    color: "#ffffff",
+    fontWeight: "700",
+  },
+  solveButton: {
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  solveButtonEnabled: {
+    backgroundColor: "#DC2626",
+  },
+  solveButtonDisabled: {
+    backgroundColor: "#9ca3af",
+  },
+  solveButtonText: {
     color: "#ffffff",
     fontWeight: "700",
   },
