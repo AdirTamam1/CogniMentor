@@ -25,7 +25,8 @@ npx expo prebuild
 REM delete & install clean native dev build
 npx expo prebuild --clean
 
-
+REM compile standalone APK
+npx expo run:android --variant release
 
 
 REM ?

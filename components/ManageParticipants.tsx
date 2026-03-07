@@ -385,7 +385,7 @@ export const ManageParticipants: React.FC<Props> = ({
             ? formState.diagnoses
             : [Diagnosis.NONE],
         medication: formState.treatment ? 1 : 0,
-        status: "Active",
+        status: "Inactive",
         currentSession: 1,
         currentStep: 1,
       });

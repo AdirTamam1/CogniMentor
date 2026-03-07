@@ -144,6 +144,7 @@ export const ParticipantEntry: React.FC<Props> = ({
           <Text style={styles.brandText}>CogniMentor</Text>
         </View>
         <Text style={styles.headerTitle}>הכנסת משתתף למבחנים</Text>
+        <Text style={styles.headerDate}>{new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
@@ -250,7 +251,10 @@ export const ParticipantEntry: React.FC<Props> = ({
 
         <View style={styles.footerButtons}>
           <TouchableOpacity
-            style={styles.manageButton}
+            style={[
+              styles.primaryButton,
+              false && styles.primaryButtonDisabled,
+            ]}
             onPress={onManageParticipants}
           >
             <Text style={styles.manageText}>ניהול משתתפים</Text>
@@ -339,6 +343,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111827",
   },
+  headerDate: { fontFamily: "monospace", fontSize: 16, color: "#374151" },
   body: { padding: 16 },
   mainContent: {
     flexDirection: "row",

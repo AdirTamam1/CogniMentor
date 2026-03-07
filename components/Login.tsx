@@ -28,27 +28,28 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
           <Text style={styles.title}>מחקר CogniMentor</Text>
         </View>
 
-        <Text style={styles.subtitle}>מורה יקר/ה, ברוכים הבאים למחקר CogniMentor.</Text>
+        <Text style={styles.multiGenderHebrewSubtitle}>מורה יקר׌, ברוכ׌ הבא׌ למחקר CogniMentor.</Text>
         <Text style={styles.subtitle}>לכניסה למערכת יש להזין מזהה משתמש וסיסמה:</Text>
 
         <View style={styles.formRow}>
           <Text style={styles.label}>מזהה משתמש</Text>
-          <TextInput value={userId} onChangeText={setUserId} style={styles.input} placeholder="הקלד/י מזהה" placeholderTextColor="#94a3b8" />
+          <TextInput value={userId} onChangeText={setUserId} style={[styles.input, { textAlign: 'right' }]} placeholder="הקלידו מזהה" placeholderTextColor="#94a3b8" />
         </View>
         <View style={styles.formRow}>
           <Text style={styles.label}>סיסמה</Text>
-          <TextInput value={password} onChangeText={setPassword} style={styles.input} placeholder="הקלד/י סיסמה" placeholderTextColor="#94a3b8" secureTextEntry />
+          <TextInput value={password} onChangeText={setPassword} style={[styles.input, { textAlign: 'right' }]} placeholder="הקלידו סיסמה" placeholderTextColor="#94a3b8" secureTextEntry />
         </View>
 
         {!!errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
 
         <TouchableOpacity onPress={handleLogin} style={styles.loginButton}>
-          <Text style={styles.loginLabel}>לכניסה לחץ/י כאן</Text>
+          <Text style={styles.loginLabel}>כניסה</Text>
         </TouchableOpacity>
 
-        <View style={styles.linksRow}>
-          <Text style={styles.link}>{paddedLink('שכחתי סיסמא')}</Text>
-          <Text style={styles.link}>{paddedLink('תמיכה טכנית')}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+          {/* <View style={{ padding: 10, backgroundColor: '#f1f5f9', borderRadius: 8 }}>
+            <Text style={{ color: '#0284c7', fontWeight: '600' }}>{paddedLink('שכחת סיסמא? פנה למנהל הניסוי')}</Text>
+          </View> */}
         </View>
       </View>
     </ScrollView>
@@ -98,6 +99,7 @@ const styles = StyleSheet.create({
   brandLogo: { width: '100%', height: '100%' },
   title: { fontSize: 18, fontWeight: '700', color: '#111827' },
   subtitle: { fontSize: 14, color: '#111827', marginBottom: 6, textAlign: 'right' },
+  multiGenderHebrewSubtitle: {fontFamily: "AlefMultiGndr-Regular", fontSize: 14, color: '#111827', marginBottom: 6, textAlign: 'right' },
   formRow: { marginBottom: 10 },
   label: { fontWeight: '700', marginBottom: 4, color: '#1f2937', textAlign: 'right' },
   input: {
