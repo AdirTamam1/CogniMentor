@@ -1,0 +1,78 @@
+{
+  "boards": [
+    {
+      "7": {
+        "slots": {
+          "0": {
+            "id": "170tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "1": {
+            "id": "171tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "2": {
+            "id": "172tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "3": {
+            "id": "173tz4",
+            "color": "tz",
+            "size": 4
+          }
+        }
+      }
+    },
+    {
+      "6": {
+        "slots": {
+          "0": {
+            "id": "260ka3",
+            "color": "ka",
+            "size": 3
+          },
+          "1": {
+            "id": "261ka3",
+            "color": "ka",
+            "size": 3
+          },
+          "2": {
+            "id": "262ka3",
+            "color": "ka",
+            "size": 3
+          }
+        }
+      }
+    },
+    {
+      "5": {
+        "slots": {
+          "0": {
+            "id": "350ya2",
+            "color": "ya",
+            "size": 2
+          },
+          "2": {
+            "id": "352ya2",
+            "color": "ya",
+            "size": 2
+          }
+        }
+      }
+    }
+  ],
+  "targetBoard": {
+    "4": {
+      "slots": {
+        "2": {
+          "id": "442ad1",
+          "color": "ad",
+          "size": 1
+        }
+      }
+    }
+  }
+}

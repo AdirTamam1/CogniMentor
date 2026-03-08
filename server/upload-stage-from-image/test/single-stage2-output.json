@@ -1,0 +1,224 @@
+Debug images will be saved to: test\debug_output
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c1_s0.png
+  [detect_slot_color] slot=1: ad rejected (only 35/6889 px in slot content area), debug_file=08_b1_c1_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c1_s2.png
+  [detect_slot_color] slot=3: ka rejected (only 78/6889 px in slot content area), debug_file=08_b1_c1_s3.png
+  [detect_slot_color] slot=0: ad (top_y=96, strip_area=2132, slot_px=1194, pick=topmost), debug_file=08_b1_c2_s0.png
+  [size_by_top] slot=0, color=ad, min_y=95, slot_bottom=233, height=138, content_h=166, ratio=0.831, row=0, col=0, debug_file=08_b1_c2_s0.png
+  [detect_slot_color] slot=1: tz (top_y=154, strip_area=566, slot_px=2494, pick=topmost), debug_file=08_b1_c2_s1.png
+  [size_by_top] slot=1, color=tz, height_ratio=0.530, blob_frac=0.318 (blob-area for right-col slot), debug_file=08_b1_c2_s1.png
+  [detect_slot_color] slot=2: ka (top_y=0, strip_area=2548, slot_px=2548, pick=dominant), debug_file=08_b1_c2_s2.png
+  [size_by_top] slot=2, color=ka, min_y=156, slot_bottom=316, height=160, content_h=166, ratio=0.964, row=1, col=0, debug_file=08_b1_c2_s2.png
+  [detect_slot_color] slot=3: ya (top_y=0, strip_area=1759, slot_px=1759, pick=dominant), debug_file=08_b1_c2_s3.png
+  [size_by_top] slot=3, color=ya, height_ratio=0.681, blob_frac=0.255 (blob-area for right-col slot), debug_file=08_b1_c2_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c3_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b1_c3_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c3_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c3_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c8_s0.png
+  [detect_slot_color] slot=1: ka rejected (only 0/6889 px in slot content area), debug_file=08_b1_c8_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c8_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c8_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c4_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b1_c4_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c4_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c4_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c7_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b1_c7_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c7_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c7_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c6_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b1_c6_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c6_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c6_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b1_c5_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b1_c5_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c5_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b1_c5_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c1_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c1_s1.png
+  [detect_slot_color] slot=2: ad rejected (only 612/6889 px in slot content area), debug_file=08_b2_c1_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 10, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c1_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c2_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c2_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c2_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c2_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c3_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c3_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c3_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c3_s3.png
+  [detect_slot_color] slot=0: ad (top_y=131, strip_area=1960, slot_px=1348, pick=topmost), debug_file=08_b2_c8_s0.png
+  [size_by_top] slot=0, color=ad, min_y=130, slot_bottom=233, height=103, content_h=166, ratio=0.620, row=0, col=0, debug_file=08_b2_c8_s0.png
+  [detect_slot_color] slot=1: tz (top_y=178, strip_area=118, slot_px=2110, pick=topmost), debug_file=08_b2_c8_s1.png
+  [size_by_top] slot=1, color=tz, height_ratio=0.524, blob_frac=0.299 (blob-area for right-col slot), debug_file=08_b2_c8_s1.png
+  [detect_slot_color] slot=2: ka (top_y=0, strip_area=2891, slot_px=2891, pick=dominant), debug_file=08_b2_c8_s2.png
+  [size_by_top] slot=2, color=ka, min_y=191, slot_bottom=316, height=125, content_h=166, ratio=0.753, row=1, col=0, debug_file=08_b2_c8_s2.png
+  [detect_slot_color] slot=3: ya (top_y=0, strip_area=2141, slot_px=2144, pick=dominant), debug_file=08_b2_c8_s3.png
+  [size_by_top] slot=3, color=ya, height_ratio=0.675, blob_frac=0.311 (blob-area for right-col slot), debug_file=08_b2_c8_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c4_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c4_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c4_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c4_s3.png
+  [detect_slot_color] slot=0: ka rejected (only 0/6889 px in slot content area), debug_file=08_b2_c7_s0.png
+  [detect_slot_color] slot=1: tz rejected (only 0/6889 px in slot content area), debug_file=08_b2_c7_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c7_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c7_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c6_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c6_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c6_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c6_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b2_c5_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b2_c5_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c5_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b2_c5_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c1_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c1_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c1_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c1_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c2_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c2_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c2_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c2_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c3_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c3_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c3_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c3_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c8_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c8_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c8_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c8_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c4_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c4_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c4_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c4_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c7_s0.png
+  [detect_slot_color] slot=1: ad rejected (only 455/6889 px in slot content area), debug_file=08_b3_c7_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c7_s2.png
+  [detect_slot_color] slot=3: ka rejected (only 183/6889 px in slot content area), debug_file=08_b3_c7_s3.png
+  [detect_slot_color] slot=0: ad (top_y=149, strip_area=1484, slot_px=1477, pick=topmost), debug_file=08_b3_c6_s0.png
+  [size_by_top] slot=0, color=ad, min_y=148, slot_bottom=233, height=85, content_h=166, ratio=0.512, row=0, col=0, debug_file=08_b3_c6_s0.png
+  [detect_slot_color] slot=1: tz (top_y=169, strip_area=755, slot_px=2626, pick=topmost), debug_file=08_b3_c6_s1.png
+  [size_by_top] slot=1, color=tz, height_ratio=0.596, blob_frac=0.379 (blob-area for right-col slot), debug_file=08_b3_c6_s1.png
+  [detect_slot_color] slot=2: ka (top_y=0, strip_area=2952, slot_px=2952, pick=dominant), debug_file=08_b3_c6_s2.png
+  [size_by_top] slot=2, color=ka, min_y=214, slot_bottom=316, height=102, content_h=166, ratio=0.614, row=1, col=0, debug_file=08_b3_c6_s2.png
+  [detect_slot_color] slot=3: ya (top_y=0, strip_area=3268, slot_px=3268, pick=dominant), debug_file=08_b3_c6_s3.png
+  [size_by_top] slot=3, color=ya, height_ratio=0.747, blob_frac=0.266 (blob-area for right-col slot), debug_file=08_b3_c6_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b3_c5_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b3_c5_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c5_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b3_c5_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 35, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c1_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c1_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c1_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c1_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c2_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c2_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c2_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c2_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c3_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c3_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c3_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c3_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 6, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c8_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c8_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c8_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c8_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c4_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c4_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c4_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c4_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 6, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c7_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c7_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c7_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c7_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c6_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c6_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c6_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c6_s3.png
+  [detect_slot_color] slot=0: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=47), debug_file=08_b4_c5_s0.png
+  [detect_slot_color] slot=1: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=48), debug_file=08_b4_c5_s1.png
+  [detect_slot_color] slot=2: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c5_s2.png
+  [detect_slot_color] slot=3: NO colour found (raw_px={'ad': 0, 'tz': 0, 'ya': 0, 'ka': 0}, min_blob=34), debug_file=08_b4_c5_s3.png
+{
+  "boards": [
+    {
+      "2": {
+        "slots": {
+          "0": {
+            "id": "120ad4",
+            "color": "ad",
+            "size": 4
+          },
+          "1": {
+            "id": "121tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "2": {
+            "id": "122ka4",
+            "color": "ka",
+            "size": 4
+          },
+          "3": {
+            "id": "123ya2",
+            "color": "ya",
+            "size": 2
+          }
+        }
+      }
+    },
+    {
+      "8": {
+        "slots": {
+          "0": {
+            "id": "280ad3",
+            "color": "ad",
+            "size": 3
+          },
+          "1": {
+            "id": "281tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "2": {
+            "id": "282ka3",
+            "color": "ka",
+            "size": 3
+          },
+          "3": {
+            "id": "283ya3",
+            "color": "ya",
+            "size": 3
+          }
+        }
+      }
+    },
+    {
+      "6": {
+        "slots": {
+          "0": {
+            "id": "360ad2",
+            "color": "ad",
+            "size": 2
+          },
+          "1": {
+            "id": "361tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "2": {
+            "id": "362ka2",
+            "color": "ka",
+            "size": 2
+          },
+          "3": {
+            "id": "363ya2",
+            "color": "ya",
+            "size": 2
+          }
+        }
+      }
+    }
+  ],
+  "targetBoard": {}
+}

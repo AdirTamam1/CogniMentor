@@ -1,0 +1,23 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "parse_stage - Python Debugger",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}\\server\\upload-stage-from-image\\parse_stage.py",
+            "console": "integratedTerminal",
+            "args": [
+                "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage3.png",
+                "--debug"
+            ],
+            "redirectOutput": {
+                "destination": "file",
+                "path": "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage3-output.json"
+            }
+        }
+    ]
+}

@@ -1,0 +1,71 @@
+Uncertain detection at board=4, cell=8, slot=0: Uncertain cube/color detection: weak color confidence (debug_image=08_b4_c8_s0.png)
+Uncertain detection at board=4, cell=4, slot=0: Uncertain cube/color detection: weak color confidence (debug_image=08_b4_c4_s0.png)
+Uncertain detection at board=4, cell=5, slot=0: Uncertain cube/color detection: weak color confidence (debug_image=08_b4_c5_s0.png)
+{
+  "boards": [
+    {
+      "7": {
+        "slots": {
+          "0": {
+            "id": "170tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "1": {
+            "id": "171tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "2": {
+            "id": "172tz4",
+            "color": "tz",
+            "size": 4
+          },
+          "3": {
+            "id": "173tz3",
+            "color": "tz",
+            "size": 3
+          }
+        }
+      }
+    },
+    {
+      "6": {
+        "slots": {
+          "0": {
+            "id": "260ka4",
+            "color": "ka",
+            "size": 4
+          },
+          "1": {
+            "id": "261ka4",
+            "color": "ka",
+            "size": 4
+          },
+          "2": {
+            "id": "262ka4",
+            "color": "ka",
+            "size": 4
+          }
+        }
+      }
+    },
+    {
+      "5": {
+        "slots": {
+          "0": {
+            "id": "350ya4",
+            "color": "ya",
+            "size": 4
+          },
+          "2": {
+            "id": "352ya4",
+            "color": "ya",
+            "size": 4
+          }
+        }
+      }
+    }
+  ],
+  "targetBoard": {}
+}
