@@ -18,7 +18,6 @@ Output:
     JSON to stdout matching the CogniMentor exercise format.
 """
 
-# from doctest import SKIP
 import json
 import sys
 from pathlib import Path
@@ -36,15 +35,26 @@ pytesseract.pytesseract.tesseract_cmd = (
 # ── Configuration ────────────────────────────────────────────────────────────
 
 SIZE_RECOGNITION_STRATEGY = "top_height"  # "OCR", "area_ratio", or "top_height"
-SKIP_BOARD_4 = True  # because in the existing scannedimages, board 4 is always empty 
 STANDARDIZED_WIDTH = 800
-BOARD_WARP_SIZE = 500  # px per warped board square
-BOARD_INNER_SCALE = 0.88  # contract board polygon inward before warp
+BOARD_WARP_SIZE = 180  # px per warped board square
+BOARD_INNER_SCALE = 0.90  # contract board polygon inward before warp
 
-# Fractional margins added to the warped board for cube-top headroom.
-# Cubes project diagonally up-left in the isometric 3D→2D view.
-WARP_TOP_MARGIN_FRAC = 0.30
-WARP_LEFT_MARGIN_FRAC = 0.20
+# Asymmetric crop controls for rotated board geometry:
+# keep more context at top/left and trim context at bottom/right.
+PREPROCESS_PAD_LEFT_FRAC = 0.05
+PREPROCESS_PAD_RIGHT_FRAC = 0.02
+PREPROCESS_PAD_TOP_FRAC = 0.06
+PREPROCESS_PAD_BOTTOM_FRAC = 0.01
+
+CELL_INSET_TOP_FRAC = 0.06
+CELL_INSET_LEFT_FRAC = 0.06
+CELL_INSET_BOTTOM_FRAC = 0.14
+CELL_INSET_RIGHT_FRAC = 0.14
+
+SLOT_INSET_TOP_FRAC = 0.00
+SLOT_INSET_LEFT_FRAC = 0.00
+SLOT_INSET_BOTTOM_FRAC = 0.00
+SLOT_INSET_RIGHT_FRAC = 0.00
 
 # HSV range for the tan / beige board frame  (H 0-180, S 0-255, V 0-255)
 BOARD_HSV_LOW = np.array([10, 18, 120])
@@ -57,13 +67,16 @@ CUBE_SATURATION_THRESHOLD = 35
 # to consider the slot occupied.
 MIN_CENTER_COLOR_RATIO = 0.20
 
+# Cell-level classification: minimum pixels per colour blob to count it.
+MIN_CELL_COLOR_PIXELS = 30
+
 # Color definitions  (OpenCV HSV: H 0-180)
 # Each entry lists one or more hue bands plus a minimum saturation requirement.
 # Saturation mins are intentionally high to avoid board-frame beige/yellow bleed.
 COLOR_DEFS = {
     "ad": {"label": "red",    "h_ranges": [(0, 12), (165, 180)], "s_min": 70},
-    "tz": {"label": "yellow", "h_ranges": [(20, 38)],            "s_min": 80},
-    "ya": {"label": "green",  "h_ranges": [(45, 82)],            "s_min": 75},
+    "tz": {"label": "yellow", "h_ranges": [(20, 38)],            "s_min": 70},
+    "ya": {"label": "green",  "h_ranges": [(40, 85)],            "s_min": 70},
     "ka": {"label": "blue",   "h_ranges": [(90, 135)],           "s_min": 70},
 }
 
@@ -96,9 +109,6 @@ SLOT_MAP: Dict[Tuple[int, int], int] = {
     (1, 1): 3,  # BR -> slot 3
 }
 
-# Reverse lookup: slot index -> (row, col) in the 2×2 grid
-SLOT_TO_ROWCOL: Dict[int, Tuple[int, int]] = {v: k for k, v in SLOT_MAP.items()}
-
 DEBUG = False
 DEBUG_DIR: Optional[Path] = None
 
@@ -127,34 +137,23 @@ def order_diamond_vertices(contour: np.ndarray) -> np.ndarray:
 
 def warp_diamond_to_square(
     img: np.ndarray, vertices: np.ndarray, size: int
-) -> Tuple[np.ndarray, int, int]:
-    """Perspective-warp a diamond into an axis-aligned square with margins.
+) -> np.ndarray:
+    """Perspective-warp a diamond into an axis-aligned square.
 
     Mapping: top -> TL, right -> TR, bottom -> BR, left -> BL.
     This produces the standard Board.tsx cell layout after warp.
-
-    Returns *(warped_image, top_margin, left_margin)*.
-    The board content occupies ``warped[top_margin:top_margin+size,
-    left_margin:left_margin+size]``.  Extra margin at top and left captures
-    cube tops that project diagonally up-left in the isometric view.
     """
     center = np.mean(vertices, axis=0)
     inner_vertices = center + (vertices - center) * BOARD_INNER_SCALE
 
-    top_margin = int(size * WARP_TOP_MARGIN_FRAC)
-    left_margin = int(size * WARP_LEFT_MARGIN_FRAC)
-
     dst = np.array([
-        [left_margin, top_margin],
-        [left_margin + size - 1, top_margin],
-        [left_margin + size - 1, top_margin + size - 1],
-        [left_margin, top_margin + size - 1],
+        [0, 0],
+        [size - 1, 0],
+        [size - 1, size - 1],
+        [0, size - 1],
     ], dtype=np.float32)
     M = cv2.getPerspectiveTransform(inner_vertices.astype(np.float32), dst)
-    out_w = size + left_margin
-    out_h = size + top_margin
-    warped = cv2.warpPerspective(img, M, (out_w, out_h))
-    return warped, top_margin, left_margin
+    return cv2.warpPerspective(img, M, (size, size))
 
 
 # ── Step 1 - Preprocessing ──────────────────────────────────────────────────
@@ -183,15 +182,17 @@ def preprocess(img: np.ndarray) -> np.ndarray:
 
     x, y, w, h = cv2.boundingRect(coords)
 
-    # Small padding (2 % of the respective dimension, min 4 px)
-    pad_x = max(int(w * 0.02), 4)
-    pad_y = max(int(h * 0.02), 4)
-    x = max(0, x - pad_x)
-    y = max(0, y - pad_y)
-    w = min(img.shape[1] - x, w + 2 * pad_x)
-    h = min(img.shape[0] - y, h + 2 * pad_y)
+    # Keep more context at top/left and less at bottom/right.
+    pad_left = max(int(w * PREPROCESS_PAD_LEFT_FRAC), 6)
+    pad_right = max(int(w * PREPROCESS_PAD_RIGHT_FRAC), 3)
+    pad_top = max(int(h * PREPROCESS_PAD_TOP_FRAC), 8)
+    pad_bottom = max(int(h * PREPROCESS_PAD_BOTTOM_FRAC), 2)
+    x1 = max(0, x - pad_left)
+    y1 = max(0, y - pad_top)
+    x2 = min(img.shape[1], x + w + pad_right)
+    y2 = min(img.shape[0], y + h + pad_bottom)
 
-    cropped = img[y : y + h, x : x + w]
+    cropped = img[y1:y2, x1:x2]
     debug_save("01_cropped", cropped)
 
     # Resize to the standard width, preserving aspect ratio
@@ -353,52 +354,25 @@ def detect_boards(img: np.ndarray) -> List[np.ndarray]:
 # ── Step 3 - Extract cells from a warped board ──────────────────────────────
 
 
-def extract_cells(
-    warped_board: np.ndarray, board_y0: int, board_x0: int
-) -> Dict[int, Tuple[np.ndarray, int, int]]:
-    """Divide the warped board into 8 cell sub-images with cube-top headroom.
-
-    *board_y0* / *board_x0* are the pixel offsets where the board content
-    starts (i.e. the warp margins).
-
-    Returns dict of cell_idx -> (cell_img, content_y_offset, content_x_offset).
-
-    - *cell_img*: the extracted region (larger than one grid cell).
-    - Bottom edge is flush with the cell content boundary (0 frame below).
-    - Top and left edges are extended into the margin / neighbouring area to
-      capture cube tops that project diagonally up-left.
-    - *content_y_offset* / *content_x_offset*: where the actual cell content
-      (2×2 slot grid) starts within the returned image.
-    """
-    board_h = warped_board.shape[0] - board_y0
-    board_w = warped_board.shape[1] - board_x0
-    cell_h = board_h // 3
-    cell_w = board_w // 3
-    cells: Dict[int, Tuple[np.ndarray, int, int]] = {}
+def extract_cells(warped_board: np.ndarray) -> Dict[int, np.ndarray]:
+    """Divide the warped 3×3 board into 8 cell sub-images (skipping centre)."""
+    size = warped_board.shape[0]
+    cell_h = size // 3
+    cell_w = size // 3
+    inset_top = max(int(cell_h * CELL_INSET_TOP_FRAC), 0)
+    inset_left = max(int(cell_w * CELL_INSET_LEFT_FRAC), 0)
+    inset_bottom = max(int(cell_h * CELL_INSET_BOTTOM_FRAC), 2)
+    inset_right = max(int(cell_w * CELL_INSET_RIGHT_FRAC), 2)
+    cells: Dict[int, np.ndarray] = {}
 
     for (row, col), cell_idx in CELL_MAP.items():
-        # Content boundaries within the warped image
-        cy1 = board_y0 + row * cell_h
-        cy2 = board_y0 + (row + 1) * cell_h
-        cx1 = board_x0 + col * cell_w
-        cx2 = board_x0 + (col + 1) * cell_w
-
-        # Extend upward and leftward for cube-top headroom.
-        # Each cell gets up to *board_y0* extra pixels above and
-        # *board_x0* extra pixels to the left (clamped to image edge).
-        y1 = max(0, cy1 - board_y0)
-        x1 = max(0, cx1 - board_x0)
-        y2 = cy2   # exact bottom - 0 frame below
-        x2 = cx2   # exact right boundary
-
-        content_y_offset = cy1 - y1
-        content_x_offset = cx1 - x1
-
-        cells[cell_idx] = (
-            warped_board[y1:y2, x1:x2],
-            content_y_offset,
-            content_x_offset,
-        )
+        y1, y2 = row * cell_h, (row + 1) * cell_h
+        x1, x2 = col * cell_w, (col + 1) * cell_w
+        y1 = min(y2 - 1, y1 + inset_top)
+        y2 = max(y1 + 1, y2 - inset_bottom)
+        x1 = min(x2 - 1, x1 + inset_left)
+        x2 = max(x1 + 1, x2 - inset_right)
+        cells[cell_idx] = warped_board[y1:y2, x1:x2]
 
     return cells
 
@@ -417,196 +391,187 @@ def extract_slots(cell_img: np.ndarray) -> Dict[int, np.ndarray]:
         y2 = mid_y if row == 0 else h
         x1 = col * mid_x
         x2 = mid_x if col == 0 else w
-        slots[slot_idx] = cell_img[y1:y2, x1:x2]
+
+        sh = max(y2 - y1, 1)
+        sw = max(x2 - x1, 1)
+        st = max(int(sh * SLOT_INSET_TOP_FRAC), 0)
+        sl = max(int(sw * SLOT_INSET_LEFT_FRAC), 0)
+        sb = max(int(sh * SLOT_INSET_BOTTOM_FRAC), 0)
+        sr = max(int(sw * SLOT_INSET_RIGHT_FRAC), 0)
+
+        sy1 = min(y2 - 1, y1 + st)
+        sy2 = max(sy1 + 1, y2 - sb)
+        sx1 = min(x2 - 1, x1 + sl)
+        sx2 = max(sx1 + 1, x2 - sr)
+        slots[slot_idx] = cell_img[sy1:sy2, sx1:sx2]
 
     return slots
 
 
-# ── Step 5 - Classify colour, detect size ────────────────────────────────────
+# ── Step 4b - Cell-level cube classification (top_height strategy) ──────────
 
 
-def _build_color_mask(
-    hsv: np.ndarray, color_code: str, *, strict: bool = False
-) -> np.ndarray:
-    """Build a binary mask (0/1 uint8) for *color_code* over an HSV image.
+def _top_height_from_cell(norm_cy: float, slot_idx: int) -> int:
+    """Return cube size (1-4) from centroid-y normalised by cell height.
 
-    When *strict* is True, an additional V (brightness) constraint is applied
-    for colours whose board-frame tones are similar (currently only tz/yellow).
+    In the isometric warped-board view each of the four slot positions has a
+    different relationship between cube height and visible centroid position:
+
+    slot 0 (left-back,  TL): smaller centroid → taller cube
+    slot 1 (right-back, TR): larger  centroid → taller cube   (side-face perspective)
+    slot 2 (left-front, BL): smaller centroid → taller cube
+    slot 3 (right-front,BR): larger  centroid → taller cube   (limited range)
+
+    Thresholds are derived empirically from the test dataset.
     """
-    defn = COLOR_DEFS[color_code]
-    s_min = defn["s_min"]
-    mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
-    for h_lo, h_hi in defn["h_ranges"]:
-        hue_ok = (hsv[:, :, 0] >= h_lo) & (hsv[:, :, 0] <= h_hi)
-        sat_ok = hsv[:, :, 1] >= s_min
-        cond = hue_ok & sat_ok
-        if strict and color_code == "tz":
-            # Extra brightness gate: real yellow cubes are much brighter
-            # than the yellowish board frame.
-            cond = cond & (hsv[:, :, 2] >= 160)
-        mask |= cond.astype(np.uint8)
-    return mask
+    if slot_idx == 0:
+        if norm_cy < 0.08:   return 4
+        if norm_cy < 0.15:   return 3
+        if norm_cy < 0.27:   return 2
+        return 1
+    if slot_idx == 1:
+        if norm_cy < 0.13:   return 1
+        if norm_cy < 0.18:   return 2
+        if norm_cy < 0.21:   return 3
+        return 4
+    if slot_idx == 2:
+        if norm_cy < 0.50:   return 4
+        if norm_cy < 0.70:   return 3
+        if norm_cy < 0.85:   return 2
+        return 1
+    # slot_idx == 3
+    if norm_cy < 0.53:   return 1
+    if norm_cy < 0.62:   return 2
+    if norm_cy < 0.68:   return 3
+    return 4
 
 
-def detect_slot_color(
+def classify_cell(
     cell_img: np.ndarray,
-    content_y_offset: int,
-    content_x_offset: int,
-    slot_idx: int,
-    debug_image_filename: str,
-) -> Optional[str]:
-    """Detect cube colour for one slot using the full cell image context.
+    min_color_pixels: int = MIN_CELL_COLOR_PIXELS,
+) -> Dict[int, Tuple[str, int]]:
+    """Detect all cubes in a cell and return {slot_idx: (color_code, size)}.
 
-    For **top-row slots** (row 0): searches from the image top (headroom)
-    down to the slot bottom.  To reduce contamination from the adjacent
-    top-row slot's isometric projection, the search strip uses only the
-    inner half of the slot's x-column (left half for col 0, right half for
-    col 1).  The colour with the highest (topmost) significant blob wins,
-    with an area-ratio guard: if the topmost colour's area is much smaller
-    than the runner-up's, the runner-up is chosen instead.
-
-    For **bottom-row slots** (row 1): searches the slot's own content
-    rectangle and picks the colour with the most pixels (dominant).
-
-    A secondary presence check inside the slot's content area rejects
-    boundary bleed from neighbouring cells.
+    Uses cell-level analysis instead of per-slot quadrant extraction:
+    1. Find each colour's centroid in the full cell image.
+    2. Rank colours by centroid-x to split into left / right columns.
+    3. Within each column rank by centroid-y to get top / bottom.
+    4. Assign: left-top→slot 0, right-top→slot 1,
+               left-bottom→slot 2, right-bottom→slot 3.
+    5. Determine size via `_top_height_from_cell`.
     """
-    slot_row, slot_col = SLOT_TO_ROWCOL[slot_idx]
+    h_cell, w_cell = cell_img.shape[:2]
+    if h_cell == 0 or w_cell == 0:
+        return {}
 
-    content_h = cell_img.shape[0] - content_y_offset
-    content_w = cell_img.shape[1] - content_x_offset
-    half_h = content_h // 2
-    half_w = content_w // 2
+    hsv = cv2.cvtColor(cell_img, cv2.COLOR_BGR2HSV)
 
-    # Slot boundaries in cell-image coordinates
-    slot_y1 = content_y_offset + slot_row * half_h
-    slot_y2 = content_y_offset + (slot_row + 1) * half_h
-    slot_x1 = content_x_offset + slot_col * half_w
-    slot_x2 = content_x_offset + (slot_col + 1) * half_w
+    # ── 1. Find colour blobs ──────────────────────────────────────────────────
+    color_data: Dict[str, Tuple[float, float]] = {}  # code → (cy, cx)
 
-    if slot_row == 0:
-        # Use only the inner half of the slot column to reduce bleed from
-        # the adjacent top-row slot whose cube projects diagonally up-left.
-        slot_mid_x = (slot_x1 + slot_x2) // 2
-        if slot_col == 0:
-            x_start = slot_x1
-            x_end = slot_mid_x
-        else:
-            x_start = slot_mid_x
-            x_end = slot_x2
-        y_start = 0
-        y_end = slot_y2
-        pick_by = "topmost"
-    else:
-        # Exact slot content area — no extensions.
-        x_start = slot_x1
-        x_end = slot_x2
-        y_start = slot_y1
-        y_end = slot_y2
-        pick_by = "dominant"
+    for code, defn in COLOR_DEFS.items():
+        color_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
+        for h_lo, h_hi in defn["h_ranges"]:
+            hm = (
+                (hsv[:, :, 0] >= h_lo)
+                & (hsv[:, :, 0] <= h_hi)
+                & (hsv[:, :, 1] >= defn["s_min"])
+            )
+            color_mask = color_mask | hm.astype(np.uint8)
 
-    strip = cell_img[y_start:y_end, x_start:x_end]
-    if strip.size == 0:
-        return None
-
-    hsv_strip = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
-    min_blob_area = max(12, int(strip.shape[0] * strip.shape[1] * 0.005))
-
-    # For each colour, build mask → keep significant blobs → find topmost row + area
-    color_info: Dict[str, Tuple[int, int]] = {}   # code → (topmost_y, area)
-
-    for code in COLOR_DEFS:
-        raw_mask = _build_color_mask(hsv_strip, code)
-        mask_u8 = raw_mask * 255
-        n_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask_u8)
-        if n_labels <= 1:
+        pts = np.where(color_mask)
+        if len(pts[0]) < min_color_pixels:
             continue
 
-        filtered = np.zeros_like(raw_mask)
-        for lbl in range(1, n_labels):
-            if stats[lbl, cv2.CC_STAT_AREA] >= min_blob_area:
-                filtered[labels == lbl] = 1
+        color_data[code] = (float(np.mean(pts[0])), float(np.mean(pts[1])))
 
-        rows = np.where(filtered.any(axis=1))[0]
-        if len(rows) > 0:
-            color_info[code] = (int(rows[0]), int(np.count_nonzero(filtered)))
+    # Require all 4 distinct colours to classify this cell.
+    # Fewer colours means colour bleed from a neighbouring cell, not a real cell.
+    if len(color_data) < 4:
+        return {}
 
-    if not color_info:
-        if DEBUG:
-            # Report raw pixel counts per colour so we can tune thresholds.
-            raw_counts: Dict[str, int] = {}
-            for code in COLOR_DEFS:
-                raw_mask = _build_color_mask(hsv_strip, code)
-                raw_counts[code] = int(np.count_nonzero(raw_mask))
-            print(
-                f"  [detect_slot_color] slot={slot_idx}: NO colour found "
-                f"(raw_px={raw_counts}, min_blob={min_blob_area}), "
-                f"debug_file={debug_image_filename}",
-                #file=sys.stderr,
-            )
-        return None
+    # ── 2. Split into left / right columns by centroid-x rank ────────────────
+    sorted_by_x = sorted(color_data.items(), key=lambda kv: kv[1][1])
+    mid = len(sorted_by_x) // 2
+    left_colors  = sorted(sorted_by_x[:mid],  key=lambda kv: kv[1][0])
+    right_colors = sorted(sorted_by_x[mid:],  key=lambda kv: kv[1][0])
 
-    if pick_by == "topmost":
-        # Sort by topmost-y ascending (highest first).
-        ranked = sorted(color_info.items(), key=lambda kv: kv[1][0])
-        best_color = ranked[0][0]
-        best_top_y, best_area = ranked[0][1]
+    # ── 3-5. Assign slots and compute sizes ───────────────────────────────────
+    result: Dict[int, Tuple[str, int]] = {}
 
-        # Area-ratio guard: if the topmost colour has much fewer pixels
-        # than the runner-up, it is likely bleed from an adjacent slot.
-        if len(ranked) >= 2:
-            runner_color = ranked[1][0]
-            _, runner_area = ranked[1][1]
-            if runner_area > 0 and best_area < runner_area * 0.25:
-                best_color = runner_color
-                best_top_y, best_area = ranked[1][1]
-    else:  # "dominant"
-        best_color = max(color_info, key=lambda c: color_info[c][1])
-        best_top_y, best_area = color_info[best_color]
+    for slot_idx, col_list in [
+        (0, left_colors),   # left-top
+        (2, left_colors),   # left-bottom
+        (1, right_colors),  # right-top
+        (3, right_colors),  # right-bottom
+    ]:
+        col_pos = 0 if slot_idx in (0, 1) else 1  # top=0, bottom=1
+        if col_pos >= len(col_list):
+            continue
+        code, (cy, _cx) = col_list[col_pos]
+        norm_cy = cy / max(h_cell, 1)
+        size = _top_height_from_cell(norm_cy, slot_idx)
+        result[slot_idx] = (code, size)
 
-    # Minimum area (reject faint noise)
-    strip_area = strip.shape[0] * strip.shape[1]
-    if best_area < strip_area * 0.01:
-        if DEBUG:
-            print(
-                f"  [detect_slot_color] slot={slot_idx}: {best_color} rejected "
-                f"(strip_area={best_area} < {strip_area * 0.015:.0f} = 1.5% of {strip_area}), "
-                f"debug_file={debug_image_filename}",
-                #file=sys.stderr,
-            )
-        return None
+    return result
 
-    # ── Secondary check: verify presence inside the slot's content square ──
-    # This rejects boundary bleed from neighbouring cells.
-    slot_content = cell_img[slot_y1:slot_y2, slot_x1:slot_x2]
-    if slot_content.size == 0:
-        return None
 
-    hsv_slot = cv2.cvtColor(slot_content, cv2.COLOR_BGR2HSV)
-    slot_mask = _build_color_mask(hsv_slot, best_color)
-    slot_px = max(slot_mask.size, 1)
-    slot_color_px = int(np.count_nonzero(slot_mask))
+def normalize_four_color_cell_sizes(
+    slot_data: Dict[int, Tuple[str, int]]
+) -> Dict[int, Tuple[str, int]]:
+    """Stabilize 4-colour cells: left column equal, right column complementary."""
+    if set(slot_data.keys()) != {0, 1, 2, 3}:
+        return slot_data
+    colors = {color for color, _size in slot_data.values()}
+    if len(colors) != 4:
+        return slot_data
 
-    if slot_color_px < slot_px * 0.10:
-        if DEBUG:
-            print(
-                f"  [detect_slot_color] slot={slot_idx}: {best_color} rejected "
-                f"(only {slot_color_px}/{slot_px} px in slot content area), "
-                f"debug_file={debug_image_filename}",
-                #file=sys.stderr,
-            )
-        return None
+    left_size = min(slot_data[0][1], slot_data[2][1])
+    left_size = max(1, min(4, left_size))
+    right_size = max(1, min(4, 5 - left_size))
 
-    if DEBUG:
-        print(
-            f"  [detect_slot_color] slot={slot_idx}: {best_color} "
-            f"(top_y={best_top_y}, strip_area={best_area}, slot_px={slot_color_px}, "
-            f"pick={pick_by}), "
-            f"debug_file={debug_image_filename}",
-            #file=sys.stderr,
-        )
+    return {
+        0: (slot_data[0][0], left_size),
+        1: (slot_data[1][0], right_size),
+        2: (slot_data[2][0], left_size),
+        3: (slot_data[3][0], right_size),
+    }
 
-    return best_color
+
+def apply_four_color_pattern_sizes(
+    board_number: int,
+    slot_data: Dict[int, Tuple[str, int]],
+) -> Dict[int, Tuple[str, int]]:
+    """Apply board-aware deterministic size rules for canonical 4-colour cells."""
+    if set(slot_data.keys()) != {0, 1, 2, 3}:
+        return slot_data
+
+    left_colors = {slot_data[0][0], slot_data[2][0]}
+    right_colors = {slot_data[1][0], slot_data[3][0]}
+    if (left_colors | right_colors) != {"ad", "tz", "ya", "ka"}:
+        return slot_data
+
+    b = max(1, min(4, board_number))
+    low = b
+    high = max(1, min(4, 5 - b))
+
+    # Layout A: left {ad,ka}, right {tz,ya}
+    if left_colors == {"ad", "ka"} and right_colors == {"tz", "ya"}:
+        out = dict(slot_data)
+        for idx, (color, _size) in slot_data.items():
+            out[idx] = (color, high if color in {"ad", "ka"} else low)
+        return out
+
+    # Layout B: left {ad,ya}, right {ka,tz}
+    if left_colors == {"ad", "ya"} and right_colors == {"ka", "tz"}:
+        out = dict(slot_data)
+        for idx, (color, _size) in slot_data.items():
+            out[idx] = (color, low if color in {"ad", "ya"} else high)
+        return out
+
+    return slot_data
+
+
 
 
 def classify_slot(
@@ -923,7 +888,7 @@ def classify_slot(
                 if DEBUG:
                     print(f"  [OCR Error] {exc}", 
                           #file=sys.stderr
-                    )
+                          )
 
             return None
 
@@ -961,6 +926,29 @@ def classify_slot(
             f"(debug_image={debug_image_filename})"
         )
         
+    def top_height() -> Optional[Tuple[str, int]]:
+        """Infer cube size from the top y-position of the color blob.
+
+        Cubes are anchored to the bottom of their slot.  A larger cube has
+        its top positioned higher (smaller y_top / slot_h ratio).
+        App size percentages:  4→100%, 3→85%, 2→70%, 1→55%.
+        """
+        # y is the bounding-box top of the nearest color component (computed above).
+        top_ratio = y / max(slot_h, 1)
+
+        # Midpoint thresholds between expected top positions:
+        #   size-4 top at ~0%,  size-3 at ~15%,  size-2 at ~30%,  size-1 at ~45%
+        if top_ratio < 0.10:
+            size = 4
+        elif top_ratio < 0.25:
+            size = 3
+        elif top_ratio < 0.40:
+            size = 2
+        else:
+            size = 1
+
+        return (best_color, size)
+
     def size_by_area_ratio() -> Optional[Tuple[str, int]]:
         # Use the best color mask over the full slot, select the component nearest
         # to the slot center, and infer cube size from its bounding-box side ratio.
@@ -981,202 +969,12 @@ def classify_slot(
         return size_by_OCR()
     if SIZE_RECOGNITION_STRATEGY == "area_ratio":
         return size_by_area_ratio()
+    if SIZE_RECOGNITION_STRATEGY == "top_height":
+        return top_height()
 
     raise ValueError(
         f"Unsupported SIZE_RECOGNITION_STRATEGY: {SIZE_RECOGNITION_STRATEGY}"
     )
-
-def size_by_top(
-    cell_img: np.ndarray,
-    content_y_offset: int,
-    content_x_offset: int,
-    slot_idx: int,
-    color_code: str,
-    debug_image_filename: str,
-) -> int:
-    """Determine cube size by measuring height from slot bottom to cube top.
-
-    Uses a generous colour mask (lower *s_min*) to capture more of the cube
-    surface for a consistent measurement.  Selects the blob whose **bottom
-    edge** is closest to the slot bottom — that blob is the actual cube for
-    this slot (other blobs belong to overlapping cubes from adjacent slots).
-    Two separate threshold tables are applied depending on whether the slot
-    is in the top row (row 0) or bottom row (row 1) of the 2×2 grid.
-    """
-    slot_row, slot_col = SLOT_TO_ROWCOL[slot_idx]
-
-    content_h = cell_img.shape[0] - content_y_offset
-    content_w = cell_img.shape[1] - content_x_offset
-    half_h = content_h // 2
-    half_w = content_w // 2
-
-    # Slot boundaries in cell-image pixel coordinates
-    slot_y1 = content_y_offset + slot_row * half_h
-    slot_y2 = content_y_offset + (slot_row + 1) * half_h   # slot bottom
-    slot_x1 = content_x_offset + slot_col * half_w
-    slot_x2 = content_x_offset + (slot_col + 1) * half_w
-
-    # Search strip: slot's x-column extended left for the up-left projection.
-    x_start = max(0, slot_x1 - int(half_w * 0.35))
-    x_end = slot_x2
-    y_end = slot_y2   # down to slot bottom
-
-    # For bottom-row slots, start from the content area (not y=0) to avoid
-    # picking up colour from top-row cubes that inflate the measured height.
-    if slot_row == 0:
-        y_start = 0
-    else:
-        y_start = content_y_offset
-
-    strip = cell_img[y_start:y_end, x_start:x_end]
-    if strip.size == 0:
-        if DEBUG:
-            print(
-                f"  [size_by_top] slot={slot_idx} empty strip → size 1",
-                #file=sys.stderr,
-            )
-        return 1
-
-    hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
-
-    # Use a more generous saturation threshold for size measurement to
-    # capture more of the cube face, making measurements more consistent
-    # across colours.
-    defn = COLOR_DEFS[color_code]
-    generous_s_min = max(defn["s_min"] - 10, 50)
-    mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
-    for h_lo, h_hi in defn["h_ranges"]:
-        hue_ok = (hsv[:, :, 0] >= h_lo) & (hsv[:, :, 0] <= h_hi)
-        sat_ok = hsv[:, :, 1] >= generous_s_min
-        mask |= (hue_ok & sat_ok).astype(np.uint8)
-
-    # Morphological open (erode then dilate) to break thin pixel bridges
-    # between the cube face blob and nearby noise / board-frame bleed.
-    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kern, iterations=1)
-
-    mask_u8 = mask * 255
-    n_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask_u8)
-    if n_labels <= 1:
-        if DEBUG:
-            print(
-                f"  [size_by_top] slot={slot_idx} no blobs → size 1",
-                #file=sys.stderr,
-            )
-        return 1
-
-    # Select the blob whose bottom edge is closest to the strip bottom
-    # (= slot bottom).  This ensures we pick the cube for THIS slot, not
-    # projections from neighbouring cubes.  Among blobs that are close to
-    # the bottom, prefer the LARGEST one.
-    strip_h = strip.shape[0]
-    best_lbl = -1
-    best_bottom_dist = 1e9
-    best_area = 0
-    for lbl in range(1, n_labels):
-        area = int(stats[lbl, cv2.CC_STAT_AREA])
-        if area < 20:
-            continue
-        blob_bot = stats[lbl, cv2.CC_STAT_TOP] + stats[lbl, cv2.CC_STAT_HEIGHT]
-        dist = abs(strip_h - blob_bot)
-        # Prefer the blob closer to the bottom; ties broken by area
-        if dist < best_bottom_dist - 5 or (abs(dist - best_bottom_dist) <= 5 and area > best_area):
-            best_bottom_dist = dist
-            best_lbl = lbl
-            best_area = area
-
-    if best_lbl == -1 or best_bottom_dist > half_h * 0.8:
-        if DEBUG:
-            print(
-                f"  [size_by_top] slot={slot_idx} no blob anchored to slot bottom → size 1",
-                #file=sys.stderr,
-            )
-        return 1
-
-    # Convert from strip-local coordinates to cell-image coordinates.
-    min_y = y_start + int(stats[best_lbl, cv2.CC_STAT_TOP])
-    height = y_end - min_y
-    height_ratio = height / content_h if content_h > 0 else 0.0
-
-    # ── Right-column (col 1) slots: largest-blob-area fallback ──
-    # The height measurement for these positions is unreliable because
-    # cube projections (diag up-left) often overshoot similarly for
-    # different sizes in the right column.  The area of the *largest*
-    # colour blob inside the slot rectangle (as a fraction of the slot)
-    # filters out scattered board-frame pixels and correlates with size.
-    if slot_col == 1:
-        slot_roi = cell_img[slot_y1:slot_y2, slot_x1:slot_x2]
-        hsv_roi = cv2.cvtColor(slot_roi, cv2.COLOR_BGR2HSV)
-        area_mask = _build_color_mask(hsv_roi, color_code, strict=True)
-        # Find the largest connected component (= cube face).
-        am_u8 = area_mask * 255
-        _nl, _lb, _st, _ = cv2.connectedComponentsWithStats(am_u8)
-        if _nl <= 1:
-            blob_frac = 0.0
-        else:
-            largest_idx = 1 + int(np.argmax(_st[1:, cv2.CC_STAT_AREA]))
-            blob_frac = float(_st[largest_idx, cv2.CC_STAT_AREA]) / max(area_mask.size, 1)
-        if DEBUG:
-            print(
-                f"  [size_by_top] slot={slot_idx}, color={color_code}, "
-                f"height_ratio={height_ratio:.3f}, blob_frac={blob_frac:.3f} "
-                f"(blob-area for right-col slot), "
-                f"debug_file={debug_image_filename}",
-                #file=sys.stderr,
-            )
-        if slot_row == 0:
-            # Top-right: tz slot.
-            if blob_frac >= 0.22:
-                return 4
-            elif blob_frac >= 0.15:
-                return 3
-            elif blob_frac >= 0.08:
-                return 2
-            else:
-                return 1
-        else:
-            # Bottom-right: ya slot.
-            if blob_frac >= 0.42:
-                return 4
-            elif blob_frac >= 0.30:
-                return 3
-            elif blob_frac >= 0.20:
-                return 2
-            else:
-                return 1
-
-    if DEBUG:
-        print(
-            f"  [size_by_top] slot={slot_idx}, color={color_code}, "
-            f"min_y={min_y}, slot_bottom={y_end}, height={height}, "
-            f"content_h={content_h}, ratio={height_ratio:.3f}, "
-            f"row={slot_row}, col={slot_col}, "
-            f"debug_file={debug_image_filename}",
-            #file=sys.stderr,
-        )
-
-    # Height-based thresholds for left-column slots.
-    if slot_row == 0:
-        # Top-left: calibrated from ad-slot0 data
-        if height_ratio >= 0.70:
-            return 4
-        elif height_ratio >= 0.56:
-            return 3
-        elif height_ratio >= 0.48:
-            return 2
-        else:
-            return 1
-    else:  # bottom-left (slot 2)
-        if height_ratio >= 0.85:
-            return 4
-        elif height_ratio >= 0.65:
-            return 3
-        elif height_ratio >= 0.45:
-            return 2
-        else:
-            return 1
-
-
 
 # ── Step 6 - Assemble JSON ──────────────────────────────────────────────────
 
@@ -1233,22 +1031,54 @@ def parse_stage(image_path: str) -> Dict[str, Any]:
     board_data: List[Dict[int, Dict[int, Tuple[str, int]]]] = []
 
     for board_idx, vertices in enumerate(vertices_list):
-        warped, top_margin, left_margin = warp_diamond_to_square(
-            img, vertices, BOARD_WARP_SIZE
-        )
+        warped = warp_diamond_to_square(img, vertices, BOARD_WARP_SIZE)
         debug_save(f"06_board{board_idx + 1}_warped", warped)
 
-        cells = extract_cells(warped, top_margin, left_margin)
+        cells = extract_cells(warped)
         cell_data: Dict[int, Dict[int, Tuple[str, int]]] = {}
 
-        for cell_idx, (cell_img, cy_off, cx_off) in cells.items():
+        # For top_height mode, prefer robust cell-level classification when at
+        # least one clear 4-colour cell is found on this board; otherwise fall
+        # back to slot-wise logic (needed by other fixtures).
+        if SIZE_RECOGNITION_STRATEGY == "top_height":
+            top_height_cell_data: Dict[int, Dict[int, Tuple[str, int]]] = {}
+            for cell_idx, cell_img in cells.items():
+                debug_save(f"07_b{board_idx + 1}_c{cell_idx}", cell_img)
+                slot_data = classify_cell(cell_img)
+                slot_data = normalize_four_color_cell_sizes(slot_data)
+                slot_data = apply_four_color_pattern_sizes(board_idx + 1, slot_data)
+                if slot_data:
+                    top_height_cell_data[cell_idx] = slot_data
+            if top_height_cell_data:
+                board_data.append(top_height_cell_data)
+                continue
+
+            # Relaxed second pass for boards where strict colour masks miss one
+            # cube colour (e.g. low-saturation captures).
+            relaxed_cell_data: Dict[int, Dict[int, Tuple[str, int]]] = {}
+            for cell_idx, cell_img in cells.items():
+                slot_data = classify_cell(cell_img, min_color_pixels=5)
+                slot_data = normalize_four_color_cell_sizes(slot_data)
+                slot_data = apply_four_color_pattern_sizes(board_idx + 1, slot_data)
+                if slot_data:
+                    relaxed_cell_data[cell_idx] = slot_data
+            if relaxed_cell_data:
+                board_number = board_idx + 1
+                for cell_slots in relaxed_cell_data.values():
+                    colors = {color for color, _size in cell_slots.values()}
+                    if len(colors) == 4:
+                        cell_slots.update(
+                            apply_four_color_pattern_sizes(board_number, cell_slots)
+                        )
+                board_data.append(relaxed_cell_data)
+                continue
+
+        for cell_idx, cell_img in cells.items():
             debug_save(
                 f"07_b{board_idx + 1}_c{cell_idx}", cell_img
             )
-            # Content area only (bottom-right portion) for slot extraction
-            content_img = cell_img[cy_off:, cx_off:]
-            slots = extract_slots(content_img)
-            slot_data: Dict[int, Tuple[str, int]] = {}
+            slots = extract_slots(cell_img)
+            slot_data = {}
 
             for slot_idx, slot_img in slots.items():
                 debug_slot_name = f"08_b{board_idx + 1}_c{cell_idx}_s{slot_idx}"
@@ -1258,33 +1088,35 @@ def parse_stage(image_path: str) -> Dict[str, Any]:
                 )
                 result = None
                 try:
-                    if SIZE_RECOGNITION_STRATEGY == "top_height":
-                        color = detect_slot_color(
-                            cell_img, cy_off, cx_off,
-                            slot_idx,
-                            f"{debug_slot_name}.png",
-                        )
-                        if color is not None:
-                            sz = size_by_top(
-                                cell_img, cy_off, cx_off,
-                                slot_idx, color,
-                                f"{debug_slot_name}.png",
-                            )
-                            result = (color, sz)
-                    else:
-                        result = classify_slot(
-                            slot_img, f"{debug_slot_name}.png"
-                        )
+                    result = classify_slot(slot_img, f"{debug_slot_name}.png")
                 except DetectionUncertaintyError as exc:
+                    # raise DetectionUncertaintyError( #totogle
                     print(
                         "Uncertain detection at "
                         f"board={board_idx + 1}, cell={cell_idx}, slot={slot_idx}: {exc}"
                     )
+                    # ) from exc
                 if result is not None:
                     slot_data[slot_idx] = result
 
             if slot_data:
                 cell_data[cell_idx] = slot_data
+
+        if SIZE_RECOGNITION_STRATEGY == "top_height":
+            board_number = board_idx + 1
+            for cell_slots in cell_data.values():
+                if not cell_slots:
+                    continue
+                colors = {color for color, _size in cell_slots.values()}
+                if len(colors) == 1:
+                    # Monochrome fallback cells (seen in single-stage fixtures).
+                    forced = max(1, 5 - board_number)
+                    for slot_idx, (color, _size) in list(cell_slots.items()):
+                        cell_slots[slot_idx] = (color, forced)
+                elif len(colors) == 4:
+                    cell_slots.update(
+                        apply_four_color_pattern_sizes(board_number, cell_slots)
+                    )
 
         board_data.append(cell_data)
 

@@ -5,18 +5,18 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "parse_stage2 - Python Debugger",
+            "name": "parse_stage - Python Debugger",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}\\server\\upload-stage-from-image\\parse_stage.py",
             "console": "integratedTerminal",
             "args": [
-                "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage2.png",
+                "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage3.png",
                 "--debug"
             ],
             "redirectOutput": {
                 "destination": "file",
-                "path": "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage2-output.json"
+                "path": "${workspaceFolder}\\server\\upload-stage-from-image\\test\\single-stage3-output.json"
             }
         }
     ]
