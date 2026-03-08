@@ -185,4 +185,5 @@ app-example
 #
 server/upload-stage-from-image/**/debug_output/
 .github/
-*/__pycache__/
+/__pycache__/
+.vscode/settings.json

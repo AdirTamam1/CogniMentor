@@ -18,7 +18,7 @@ Output:
     JSON to stdout matching the CogniMentor exercise format.
 """
 
-from doctest import SKIP
+# from doctest import SKIP
 import json
 import sys
 from pathlib import Path
@@ -36,7 +36,8 @@ pytesseract.pytesseract.tesseract_cmd = (
 # ── Configuration ────────────────────────────────────────────────────────────
 
 SIZE_RECOGNITION_STRATEGY = "top_height"  # "OCR", "area_ratio", or "top_height"
-SKIP_BOARD_4 = True  # because in the existing scannedimages, board 4 is always empty STANDARDIZED_WIDTH = 800
+SKIP_BOARD_4 = True  # because in the existing scannedimages, board 4 is always empty 
+STANDARDIZED_WIDTH = 800
 BOARD_WARP_SIZE = 500  # px per warped board square
 BOARD_INNER_SCALE = 0.88  # contract board polygon inward before warp
 
@@ -541,7 +542,7 @@ def detect_slot_color(
                 f"  [detect_slot_color] slot={slot_idx}: NO colour found "
                 f"(raw_px={raw_counts}, min_blob={min_blob_area}), "
                 f"debug_file={debug_image_filename}",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return None
 
@@ -571,7 +572,7 @@ def detect_slot_color(
                 f"  [detect_slot_color] slot={slot_idx}: {best_color} rejected "
                 f"(strip_area={best_area} < {strip_area * 0.015:.0f} = 1.5% of {strip_area}), "
                 f"debug_file={debug_image_filename}",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return None
 
@@ -592,7 +593,7 @@ def detect_slot_color(
                 f"  [detect_slot_color] slot={slot_idx}: {best_color} rejected "
                 f"(only {slot_color_px}/{slot_px} px in slot content area), "
                 f"debug_file={debug_image_filename}",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return None
 
@@ -602,7 +603,7 @@ def detect_slot_color(
             f"(top_y={best_top_y}, strip_area={best_area}, slot_px={slot_color_px}, "
             f"pick={pick_by}), "
             f"debug_file={debug_image_filename}",
-            file=sys.stderr,
+            #file=sys.stderr,
         )
 
     return best_color
@@ -915,12 +916,14 @@ def classify_slot(
                     if DEBUG:
                         print(
                             f"  [OCR] color={best_color}, digit={best_digit}, conf={best_conf:.1f}, debug_file={debug_image_filename}",
-                            file=sys.stderr,
+                            #file=sys.stderr,
                         )
                     return best_digit
             except Exception as exc:
                 if DEBUG:
-                    print(f"  [OCR Error] {exc}", file=sys.stderr)
+                    print(f"  [OCR Error] {exc}", 
+                          #file=sys.stderr
+                    )
 
             return None
 
@@ -1030,7 +1033,7 @@ def size_by_top(
         if DEBUG:
             print(
                 f"  [size_by_top] slot={slot_idx} empty strip → size 1",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return 1
 
@@ -1058,7 +1061,7 @@ def size_by_top(
         if DEBUG:
             print(
                 f"  [size_by_top] slot={slot_idx} no blobs → size 1",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return 1
 
@@ -1086,7 +1089,7 @@ def size_by_top(
         if DEBUG:
             print(
                 f"  [size_by_top] slot={slot_idx} no blob anchored to slot bottom → size 1",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         return 1
 
@@ -1119,7 +1122,7 @@ def size_by_top(
                 f"height_ratio={height_ratio:.3f}, blob_frac={blob_frac:.3f} "
                 f"(blob-area for right-col slot), "
                 f"debug_file={debug_image_filename}",
-                file=sys.stderr,
+                #file=sys.stderr,
             )
         if slot_row == 0:
             # Top-right: tz slot.
@@ -1149,7 +1152,7 @@ def size_by_top(
             f"content_h={content_h}, ratio={height_ratio:.3f}, "
             f"row={slot_row}, col={slot_col}, "
             f"debug_file={debug_image_filename}",
-            file=sys.stderr,
+            #file=sys.stderr,
         )
 
     # Height-based thresholds for left-column slots.
@@ -1296,7 +1299,7 @@ def main() -> None:
     if len(sys.argv) < 2:
         print(
             "Usage: python parse_stage.py <image_path> [--debug]",
-            file=sys.stderr,
+            #file=sys.stderr,
         )
         sys.exit(1)
 
@@ -1316,14 +1319,17 @@ def main() -> None:
                 # ignore failures (e.g. permissions) to avoid disrupting debug run
                 pass
         print(
-            f"Debug images will be saved to: {DEBUG_DIR}", file=sys.stderr
+            f"Debug images will be saved to: {DEBUG_DIR}", 
+            #file=sys.stderr
         )
 
     try:
         result = parse_stage(image_path)
         print(json.dumps(result, indent=2))
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}), file=sys.stderr)
+        print(json.dumps({"error": str(exc)}), 
+              #file=sys.stderr
+        )
         sys.exit(1)
 
 
