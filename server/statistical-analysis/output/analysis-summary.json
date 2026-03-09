@@ -1,0 +1,53 @@
+{
+  "generatedAt": "pending",
+  "variableMapping": [
+    {
+      "requestedVariable": "Group",
+      "mappedField": "group",
+      "source": "participants",
+      "status": "available"
+    },
+    {
+      "requestedVariable": "Gender",
+      "mappedField": "gender",
+      "source": "participants",
+      "status": "available"
+    },
+    {
+      "requestedVariable": "Diagnosis category",
+      "mappedField": "diagnoses",
+      "source": "participants",
+      "status": "available"
+    },
+    {
+      "requestedVariable": "Socioeconomic status",
+      "mappedField": "ses",
+      "source": "participants",
+      "status": "available"
+    },
+    {
+      "requestedVariable": "EEG resting eyes-open/closed",
+      "mappedField": null,
+      "source": "statistics",
+      "status": "missing"
+    },
+    {
+      "requestedVariable": "Self-regulation",
+      "mappedField": null,
+      "source": "statistics",
+      "status": "missing"
+    },
+    {
+      "requestedVariable": "Written-instruction performance",
+      "mappedField": null,
+      "source": "statistics",
+      "status": "missing"
+    }
+  ],
+  "tests": [
+    { "name": "Chi-square balance tests", "status": "pending", "note": "run R pipeline" },
+    { "name": "Repeated-measures ANOVA", "status": "pending", "note": "run R pipeline" },
+    { "name": "Two-way ANCOVA", "status": "pending", "note": "run R pipeline" },
+    { "name": "Linear regression", "status": "pending", "note": "run R pipeline" }
+  ]
+}

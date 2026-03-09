@@ -1,0 +1,110 @@
+[{
+  "description": "Field explanations for participants.json used in statistical-analysis",
+  "fields": {
+    "_id": {
+      "description": "MongoDB internal id object",
+      "type": "object",
+      "example": { "$oid": "6974bca2f61431ae01adf5c6" }
+    },
+    "id": {
+      "description": "Local record id (string)",
+      "type": "string",
+      "example": "4"
+    },
+    "participantId": {
+      "description": "Study participant identifier (string), e.g. '45678'",
+      "type": "string",
+      "example": "45678"
+    },
+    "serialId": {
+      "description": "Numeric serial id within the dataset",
+      "type": "number",
+      "example": 4
+    },
+    "currentSession": {
+      "description": "Current session number (integer)",
+      "type": "number",
+      "example": 1
+    },
+    "currentStep": {
+      "description": "Current step within the session (integer)",
+      "type": "number",
+      "example": 1
+    },
+    "firstName": {
+      "description": "Participant first name",
+      "type": "string",
+      "example": "Dana"
+    },
+    "lastName": {
+      "description": "Participant last name",
+      "type": "string",
+      "example": "Levi"
+    },
+    "gender": {
+      "description": "Gender code (mapping depends on project; e.g. 1=male, 2=female)",
+      "type": "number",
+      "example": 2
+    },
+    "age": {
+      "description": "Age in years (can be fractional)",
+      "type": "number",
+      "example": 11
+    },
+    "dateOfBirth": {
+      "description": "Date of birth (ISO-like string YYYY-MM-DD)",
+      "type": "string",
+      "example": "2014-01-01"
+    },
+    "group": {
+      "description": "Experimental group number (integer)",
+      "type": "number",
+      "example": 0
+    },
+    "subgroup": {
+      "description": "Subgroup within the main group (integer)",
+      "type": "number",
+      "example": 0
+    },
+    "diagnoses": {
+      "description": "Array of diagnosis codes/strings (e.g. 'NONE', 'ADHD')",
+      "type": "array",
+      "example": ["NONE"]
+    },
+    "school": {
+      "description": "School name",
+      "type": "string",
+      "example": "Golda Meir"
+    },
+    "city": {
+      "description": "City of residence",
+      "type": "string",
+      "example": "Haifa"
+    },
+    "status": {
+      "description": "Record or participant status (e.g. 'Active' or 'Inactive')",
+      "type": "string",
+      "example": "Active"
+    },
+    "createdAt": {
+      "description": "Record creation date (string)",
+      "type": "string",
+      "example": "05-01-2025"
+    },
+    "updatedAt": {
+      "description": "Record last update date (string)",
+      "type": "string",
+      "example": "2026-03-06"
+    },
+    "medication": {
+      "description": "Medication flag or code (0/1 or boolean depending on project)",
+      "type": "number",
+      "example": 0
+    },
+    "avatar": {
+      "description": "Avatar id/index for the participant (string or number)",
+      "type": "string",
+      "example": "0"
+    }
+  }
+}]
