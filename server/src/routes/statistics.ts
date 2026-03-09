@@ -114,7 +114,7 @@ const buildContingencyRows = (
   return { rows, cols, matrix };
 };
 
-const logGamma = (z: number) => {
+const logGamma = (z: number): number => {
   const coeffs = [
     676.5203681218851,
     -1259.1392167224028,
@@ -327,7 +327,7 @@ router.get("/summary", async (_req, res) => {
       >,
     );
 
-    const groupSummaries = Object.values(byGroup).map((groupRow) => ({
+    const groupSummaries = (Object.values(byGroup) as { group: number | null; successRates: number[]; completionRates: number[] }[]).map((groupRow) => ({
       group: groupRow.group,
       meanSuccessRate: mean(groupRow.successRates),
       meanCompletionRate: mean(groupRow.completionRates),
