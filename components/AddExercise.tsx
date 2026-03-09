@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     Alert,
+  Platform,
     StyleSheet,
     Text,
     TextInput,
@@ -195,6 +196,24 @@ interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
   onGenerateWithAI: (session: number, step: number) => Promise<Exercise>;
+  onGenerateFromImage: (
+    file: Blob,
+    fileName: string,
+    session: number,
+    step: number,
+  ) => Promise<
+    | { exercise: Exercise; lowConfidence: boolean }
+    | {
+        parsed?: {
+          boards?: [BoardState, BoardState, BoardState];
+          targetBoard?: BoardState;
+        };
+        lowConfidence?: boolean;
+        uncertain?: boolean;
+        error?: string | null;
+        warnings?: string[];
+      }
+  >;
   onLoadSessionStepPairs: () => Promise<
     Array<{ session: number; step: number }>
   >;
@@ -253,6 +272,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   onSave,
   onCancel,
   onGenerateWithAI,
+  onGenerateFromImage,
   onLoadSessionStepPairs,
   onLoadExerciseBySessionStep,
 }) => {
@@ -274,6 +294,8 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   const [instructionsText, setInstructionsText] = useState("");
   const [loadError, setLoadError] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [imageGenerating, setImageGenerating] = useState(false);
+  const [imageDragActive, setImageDragActive] = useState(false);
   const [canEditBoards, setCanEditBoards] = useState(true);
 
   const [selectedTemplate, setSelectedTemplate] = useState<{
@@ -497,6 +519,189 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
   };
 
+  const processSelectedImageFile = async (file: File) => {
+    const fileName = String(file?.name || "").trim();
+    const lowerName = fileName.toLowerCase();
+    const fileType = String(file?.type || "").toLowerCase();
+    const isPng =
+      fileType === "image/png" ||
+      lowerName.endsWith(".png") ||
+      lowerName.endsWith(".apng");
+
+    if (!isPng) {
+      Alert.alert("קובץ לא נתמך", "יש לבחור קובץ PNG בלבד");
+      return;
+    }
+
+    if (imageGenerating) {
+      return;
+    }
+
+    setImageGenerating(true);
+    try {
+      const generated = await onGenerateFromImage(
+        file,
+        fileName || "stage.png",
+        activeSession,
+        activeStep,
+      );
+
+      const parsedPayload = "parsed" in generated ? generated.parsed : undefined;
+
+      const normalizedExercise: Exercise =
+        "exercise" in generated && generated.exercise
+          ? generated.exercise
+          : {
+              id: loadedExerciseId.trim() || `s${activeSession}-st${activeStep}`,
+              boards: (parsedPayload?.boards || [{}, {}, {}]) as [
+                BoardState,
+                BoardState,
+                BoardState,
+              ],
+              targetBoard: (parsedPayload?.targetBoard || {}) as BoardState,
+              rules: instructionsText,
+              session: activeSession,
+              step: activeStep,
+            };
+
+      const lowConfidence =
+        "lowConfidence" in generated
+          ? Boolean(generated.lowConfidence)
+          : Boolean(
+              ("uncertain" in generated && generated.uncertain) ||
+                ("error" in generated && generated.error) ||
+                ("warnings" in generated && generated.warnings?.length),
+            );
+
+      applyExerciseToBoards(normalizedExercise);
+      setCanEditBoards(true);
+
+      if (lowConfidence) {
+        Alert.alert(
+          "זיהוי בביטחון גבולי",
+          "זיהוי השלב בביטחון גבולי, בבקשה תוודה את נכונותו",
+        );
+      } else {
+        Alert.alert("נוצר בהצלחה", "התרגיל זוהה ונטען ללוחות");
+      }
+    } catch (error) {
+      console.warn("Image generation failed", error);
+      Alert.alert("יצירה מתמונה נכשלה", "לא ניתן היה לעבד את קובץ ה-PNG");
+    } finally {
+      setImageGenerating(false);
+    }
+  };
+
+  const processImageFileRef = useRef<(file: File) => Promise<void>>(
+    processSelectedImageFile,
+  );
+  useEffect(() => {
+    processImageFileRef.current = processSelectedImageFile;
+  });
+
+  const isWeb =
+    Platform.OS === "web" &&
+    typeof window !== "undefined" &&
+    typeof document !== "undefined";
+
+  const webDropZoneHandlers = isWeb
+    ? {
+        onDragOver: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(true);
+        },
+        onDragEnter: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(true);
+        },
+        onDragLeave: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(false);
+        },
+        onDrop: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(false);
+          const file = event?.dataTransfer?.files?.[0] as File | undefined;
+          if (!file) return;
+          void processImageFileRef.current(file);
+        },
+      }
+    : {};
+
+  // Native capture-phase listeners ensure the browser does not navigate to dropped files.
+  useEffect(() => {
+    if (!isWeb) return;
+
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setImageDragActive(true);
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const nextTarget = e.relatedTarget as Node | null;
+      if (nextTarget === null || !document.documentElement.contains(nextTarget)) {
+        setImageDragActive(false);
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setImageDragActive(false);
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      void processImageFileRef.current(file);
+    };
+
+    window.addEventListener("dragover", onDragOver, true);
+    window.addEventListener("dragleave", onDragLeave, true);
+    window.addEventListener("drop", onDrop, true);
+    document.addEventListener("dragover", onDragOver, true);
+    document.addEventListener("dragleave", onDragLeave, true);
+    document.addEventListener("drop", onDrop, true);
+
+    return () => {
+      window.removeEventListener("dragover", onDragOver, true);
+      window.removeEventListener("dragleave", onDragLeave, true);
+      window.removeEventListener("drop", onDrop, true);
+      document.removeEventListener("dragover", onDragOver, true);
+      document.removeEventListener("dragleave", onDragLeave, true);
+      document.removeEventListener("drop", onDrop, true);
+    };
+  }, [isWeb]);
+
+  const openImagePicker = () => {
+    if (!isWeb) {
+      Alert.alert("לא נתמך", "בחירת קובץ מהמערכת נתמכת כרגע רק באתר");
+      return;
+    }
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".png,image/png";
+    input.style.position = "fixed";
+    input.style.left = "-9999px";
+    input.style.top = "-9999px";
+    input.style.opacity = "0";
+    input.multiple = false;
+    document.body.appendChild(input);
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      document.body.removeChild(input);
+      if (!file) return;
+      void processSelectedImageFile(file);
+    });
+    input.click();
+  };
+
   const handleSolveExercise = () => {
     if (editorMode !== "new") {
       return;
@@ -624,7 +829,10 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   }, [availablePairs, selectedEditSession, selectedEditStep]);
 
   return (
-    <View style={styles.root}>
+    <View
+      style={[styles.root, imageDragActive ? styles.rootDragActive : null]}
+      {...webDropZoneHandlers}
+    >
       <View style={styles.topModeRow}>
         <TouchableOpacity
           style={[
@@ -764,12 +972,18 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
                   </Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.imageGenerateButton}
-                  onPress={() => {}}
+                  style={[
+                    styles.imageGenerateButton,
+                    imageDragActive ? styles.imageGenerateButtonDragActive : null,
+                  ]}
+                  onPress={openImagePicker}
+                  disabled={imageGenerating}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.aiGenerateButtonText}>
-                    צור בעזרת תמונה
+                    {imageGenerating
+                      ? "מעבד תמונה..."
+                      : "בחר תמונה (png)"}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -926,6 +1140,9 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#fff", padding: 12 },
+  rootDragActive: {
+    backgroundColor: "#f0f9ff",
+  },
   topModeRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -973,6 +1190,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#0284c7",
     backgroundColor: "#0284c7",
+  },
+  imageGenerateButtonDragActive: {
+    borderColor: "#0ea5e9",
+    backgroundColor: "#0369a1",
   },
   currentExerciseActions: {
     flexDirection: "row-reverse",

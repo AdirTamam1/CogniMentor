@@ -59,6 +59,11 @@ def test_parse_stage_boards_equal(image_name: str, expected_name: str):
     with expected_file.open("r", encoding="utf-8") as fh:
         expected = json.load(fh)
 
-    assert "boards" in actual, f"Missing 'boards' in parser output for {img}"
-    assert "boards" in expected, f"Missing 'boards' in expected JSON for {expected_file}"
-    assert actual["boards"] == expected["boards"]
+    actual_parsed = actual.get("parsed", actual)
+    expected_parsed = expected.get("parsed", expected)
+
+    assert "boards" in actual_parsed, f"Missing 'parsed.boards' in parser output for {img}"
+    assert "boards" in expected_parsed, (
+        f"Missing 'parsed.boards' in expected JSON for {expected_file}"
+    )
+    assert actual_parsed["boards"] == expected_parsed["boards"]

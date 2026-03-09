@@ -36,6 +36,7 @@ router.post("/", upload.single("image"), async (req, res) => {
     }
 
     const stageJson = await runPythonParser(tmpPath!);
+    const parsedStage = stageJson?.parsed ?? stageJson;
 
     // Optionally persist to DB
     if (req.query.save === "true") {
@@ -59,8 +60,8 @@ router.post("/", upload.single("image"), async (req, res) => {
         session,
         step,
         rules: typeof req.body?.rules === "string" ? req.body.rules : "",
-        boards: stageJson.boards ?? [],
-        targetBoard: stageJson.targetBoard ?? {},
+        boards: parsedStage?.boards ?? [],
+        targetBoard: parsedStage?.targetBoard ?? {},
       };
 
       const existing = await Exercise.findOne({ session, step });
@@ -105,16 +106,23 @@ function runPythonParser(imagePath: string): Promise<any> {
     });
 
     proc.on("close", (code) => {
-      if (code !== 0) {
-        return reject(
-          new Error(
-            `Python parser exited with code ${code}.\nstderr: ${stderr}`
-          )
-        );
-      }
-
       try {
-        const parsed = JSON.parse(stdout);
+        const parsed = parseParserPayload(stdout);
+        if (code !== 0) {
+          return resolve({
+            parsed: parsed?.parsed ?? parsed,
+            uncertain: true,
+            error:
+              parsed?.error ||
+              `Python parser exited with code ${code}.`,
+            warnings: [
+              ...(Array.isArray(parsed?.warnings) ? parsed.warnings : []),
+              ...(stderr
+                ? [stderr.trim()]
+                : []),
+            ].filter((item) => Boolean(item)),
+          });
+        }
         resolve(parsed);
       } catch {
         reject(
@@ -133,6 +141,45 @@ function runPythonParser(imagePath: string): Promise<any> {
       );
     });
   });
+}
+
+function parseParserPayload(stdout: string): any {
+  const trimmed = stdout.trim();
+  if (!trimmed) {
+    return {
+      parsed: {
+        boards: [{}, {}, {}],
+        targetBoard: {},
+      },
+      uncertain: true,
+      error: "Python parser returned empty output.",
+      warnings: [],
+    };
+  }
+
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // Fallback: keep only JSON-like lines and parse the last one.
+    const jsonLines = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("{") && line.endsWith("}"));
+
+    if (jsonLines.length > 0) {
+      return JSON.parse(jsonLines[jsonLines.length - 1]);
+    }
+
+    return {
+      parsed: {
+        boards: [{}, {}, {}],
+        targetBoard: {},
+      },
+      uncertain: true,
+      error: "Failed to parse parser output as JSON.",
+      warnings: [trimmed],
+    };
+  }
 }
 
 export default router;

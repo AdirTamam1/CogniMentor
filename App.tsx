@@ -62,6 +62,18 @@ type MediationWindowPayload = {
   mediationDurationMs?: number;
 };
 
+type ParsedStageUploadPayload = {
+  parsed?: {
+    boards?: any[];
+    targetBoard?: any;
+  };
+  uncertain?: boolean;
+  error?: string;
+  warnings?: string[];
+  boards?: any[];
+  targetBoard?: any;
+};
+
 const getErrorStatus = (error: unknown): number | undefined => {
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
@@ -806,6 +818,82 @@ export default function App() {
           return a.step - b.step;
         },
       );
+  };
+
+  const generateExerciseFromImage = async (
+    file: Blob,
+    fileName: string,
+    session: number,
+    step: number,
+  ) => {
+    const sendUploadRequest = async (baseUrl: string) => {
+      const formData = new FormData();
+      formData.append("image", file as any, fileName || "stage.png");
+
+      const response = await fetch(`${baseUrl}/exercises/upload-from-image`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const rawText = await response.text();
+      let payload: ParsedStageUploadPayload | null = null;
+      try {
+        payload = rawText ? (JSON.parse(rawText) as ParsedStageUploadPayload) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendUploadRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendUploadRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok || !result.payload) {
+      throw new Error(
+        result.payload?.error ||
+          `upload-from-image failed (${result.response.status})`,
+      );
+    }
+
+    const payload = result.payload;
+    const parsed = payload.parsed ?? {
+      boards: payload.boards,
+      targetBoard: payload.targetBoard,
+    };
+
+    const board1 = (parsed?.boards?.[0] || {}) as BoardState;
+    const board2 = (parsed?.boards?.[1] || {}) as BoardState;
+    const board3 = (parsed?.boards?.[2] || {}) as BoardState;
+    const board4 = (parsed?.targetBoard || {}) as BoardState;
+
+    const exercise: ExerciseType = {
+      id: `s${session}-st${step}`,
+      boards: [board1, board2, board3],
+      targetBoard: board4,
+      rules: "",
+      session,
+      step,
+    };
+
+    const lowConfidence = Boolean(
+      payload.uncertain ||
+        payload.error ||
+        (Array.isArray(payload.warnings) && payload.warnings.length > 0),
+    );
+
+    return {
+      exercise,
+      lowConfidence,
+    };
   };
 
   const requestExerciseAiHint = async (
@@ -2555,6 +2643,7 @@ export default function App() {
           onSave={(ex, action) => void addNewExercise(ex, action)}
           onCancel={() => setScreen(AppScreen.ResearcherDashboard)}
           onGenerateWithAI={generateExerciseWithAI}
+          onGenerateFromImage={generateExerciseFromImage}
           onLoadSessionStepPairs={fetchExerciseSessionStepPairs}
           onLoadExerciseBySessionStep={fetchExerciseBySessionStep}
         />
