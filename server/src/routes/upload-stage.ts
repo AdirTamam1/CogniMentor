@@ -19,6 +19,18 @@ const SCRIPT_PATH = path.join(SCRIPT_DIR, "parse_stage.py");
 const PYTHON_CMD =
   process.env.PYTHON_CMD || (process.platform === "win32" ? "python" : "python3");
 
+function isPngUpload(file: Express.Multer.File): boolean {
+  const mimeType = String(file.mimetype || "").toLowerCase();
+  const originalName = String(file.originalname || "").toLowerCase();
+
+  return (
+    mimeType === "image/png" ||
+    mimeType === "image/apng" ||
+    originalName.endsWith(".png") ||
+    originalName.endsWith(".apng")
+  );
+}
+
 /**
  * POST /
  * Accepts a multipart form upload with field name "image".
@@ -33,6 +45,14 @@ router.post("/", upload.single("image"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No image file uploaded. Use field name 'image'." });
+    }
+
+    if (!isPngUpload(req.file)) {
+      return res.status(400).json({
+        error: "Uploaded file must be a PNG image.",
+        uncertain: false,
+        warnings: [],
+      });
     }
 
     const stageJson = await runPythonParser(tmpPath!);

@@ -74,6 +74,36 @@ type ParsedStageUploadPayload = {
   targetBoard?: any;
 };
 
+type UploadImageInput = Blob | { uri: string; name: string; type: string };
+
+const normalizeBoardState = (raw: any): BoardState => {
+  if (!raw || typeof raw !== "object") {
+    return {};
+  }
+  return raw as BoardState;
+};
+
+const extractParsedBoards = (payload: ParsedStageUploadPayload) => {
+  const parsedContainer =
+    payload?.parsed && typeof payload.parsed === "object"
+      ? payload.parsed
+      : payload;
+
+  const rawBoards = Array.isArray(parsedContainer?.boards)
+    ? parsedContainer.boards
+    : [];
+
+  const board1 = normalizeBoardState(rawBoards[0]);
+  const board2 = normalizeBoardState(rawBoards[1]);
+  const board3 = normalizeBoardState(rawBoards[2]);
+  const board4 = normalizeBoardState(parsedContainer?.targetBoard);
+
+  return {
+    boards: [board1, board2, board3] as [BoardState, BoardState, BoardState],
+    targetBoard: board4,
+  };
+};
+
 const getErrorStatus = (error: unknown): number | undefined => {
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
@@ -821,14 +851,18 @@ export default function App() {
   };
 
   const generateExerciseFromImage = async (
-    file: Blob,
+    file: UploadImageInput,
     fileName: string,
     session: number,
     step: number,
   ) => {
     const sendUploadRequest = async (baseUrl: string) => {
       const formData = new FormData();
-      formData.append("image", file as any, fileName || "stage.png");
+      if (typeof file === "object" && file !== null && "uri" in file) {
+        formData.append("image", file as any);
+      } else {
+        formData.append("image", file as any, fileName || "stage.png");
+      }
 
       const response = await fetch(`${baseUrl}/exercises/upload-from-image`, {
         method: "POST",
@@ -865,20 +899,12 @@ export default function App() {
     }
 
     const payload = result.payload;
-    const parsed = payload.parsed ?? {
-      boards: payload.boards,
-      targetBoard: payload.targetBoard,
-    };
-
-    const board1 = (parsed?.boards?.[0] || {}) as BoardState;
-    const board2 = (parsed?.boards?.[1] || {}) as BoardState;
-    const board3 = (parsed?.boards?.[2] || {}) as BoardState;
-    const board4 = (parsed?.targetBoard || {}) as BoardState;
+    const normalizedBoards = extractParsedBoards(payload);
 
     const exercise: ExerciseType = {
       id: `s${session}-st${step}`,
-      boards: [board1, board2, board3],
-      targetBoard: board4,
+      boards: normalizedBoards.boards,
+      targetBoard: normalizedBoards.targetBoard,
       rules: "",
       session,
       step,
@@ -893,6 +919,9 @@ export default function App() {
     return {
       exercise,
       lowConfidence,
+      uncertain: Boolean(payload.uncertain),
+      error: payload.error ?? null,
+      warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
     };
   };
 

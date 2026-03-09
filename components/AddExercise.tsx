@@ -1,12 +1,13 @@
+import * as DocumentPicker from "expo-document-picker";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-    Alert,
+  Alert,
   Platform,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { BoardState, CubeColor, Exercise, SlotId } from "../types";
 import { Board } from "./Board";
@@ -192,28 +193,138 @@ const operationLabel = (operation: SolverOperation) =>
     ? `סיבוב בין תאים ב-${operation.steps}`
     : `סיבוב בתוך התא ב-${operation.steps}`;
 
+type ImageUploadResult = {
+  exercise: Exercise;
+  lowConfidence: boolean;
+  uncertain?: boolean;
+  error?: string | null;
+  warnings?: string[];
+};
+
+type ParserIssuePopup = {
+  rank: number;
+  title: string;
+  message: string;
+};
+
+const classifyParserMessage = (rawMessage: string): ParserIssuePopup => {
+  const message = rawMessage.trim();
+  const normalized = message.toLowerCase();
+
+  if (
+    normalized.includes("uploaded file must be a png image") ||
+    normalized.includes("cannot load image") ||
+    normalized.includes("no image file uploaded") ||
+    normalized.includes("not a png")
+  ) {
+    return {
+      rank: 6,
+      title: "קובץ לא תקין",
+      message: `הקובץ שנבחר אינו תמונת PNG תקינה לעיבוד.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("expected 4 boards") ||
+    normalized.includes("python parser returned empty output") ||
+    normalized.includes("failed to parse parser output") ||
+    normalized.includes("failed to spawn python process") ||
+    normalized.includes("python parser exited with code") ||
+    normalized.includes("unsupported size_recognition_strategy")
+  ) {
+    return {
+      rank: 5,
+      title: "תמונה לא זוהתה כשלב תקין",
+      message: `האלגוריתם לא הצליח לזהות מהתמונה מבנה תקין של שלב CogniMentor.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("uncertain cube detection") ||
+    normalized.includes("color mask has no component") ||
+    normalized.includes("component too small")
+  ) {
+    return {
+      rank: 4,
+      title: "שגיאת זיהוי קוביה",
+      message: `האלגוריתם לא הצליח לזהות בוודאות האם קיימת קוביה באחד התאים.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("weak color confidence") ||
+    normalized.includes("no color match") ||
+    normalized.includes("uncertain cube/color detection")
+  ) {
+    return {
+      rank: 3,
+      title: "שגיאת זיהוי צבע",
+      message: `האלגוריתם זיהה קוביה אך לא הצליח לזהות את הצבע שלה בוודאות.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("uncertain size detection") ||
+    normalized.includes("uncertain size ocr") ||
+    normalized.includes("digit found")
+  ) {
+    return {
+      rank: 2,
+      title: "שגיאת זיהוי גודל",
+      message: `האלגוריתם זיהה קוביה וצבע אך לא הצליח לזהות את הגודל בוודאות.\n\nפירוט: ${message}`,
+    };
+  }
+
+  return {
+    rank: 1,
+    title: "זיהוי בביטחון חלקי",
+    message: `השלב נטען, אבל רמת הביטחון של הזיהוי נמוכה ודורשת בדיקה ידנית.\n\nפירוט: ${message}`,
+  };
+};
+
+const getMostSevereParserIssue = (params: {
+  error?: string | null;
+  warnings?: string[];
+  uncertain?: boolean;
+  fallbackMessage?: string;
+}): ParserIssuePopup | null => {
+  const candidates: ParserIssuePopup[] = [];
+
+  if (params.error) {
+    candidates.push(classifyParserMessage(params.error));
+  }
+
+  (params.warnings || [])
+    .filter((warning) => Boolean(String(warning).trim()))
+    .forEach((warning) => {
+      candidates.push(classifyParserMessage(warning));
+    });
+
+  if (candidates.length === 0 && params.uncertain) {
+    candidates.push(
+      classifyParserMessage(
+        params.fallbackMessage || "Uncertain detection without explicit details.",
+      ),
+    );
+  }
+
+  if (!candidates.length) {
+    return null;
+  }
+
+  return candidates.sort((left, right) => right.rank - left.rank)[0];
+};
+
 interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
   onGenerateWithAI: (session: number, step: number) => Promise<Exercise>;
   onGenerateFromImage: (
-    file: Blob,
+    file: Blob | { uri: string; name: string; type: string },
     fileName: string,
     session: number,
     step: number,
-  ) => Promise<
-    | { exercise: Exercise; lowConfidence: boolean }
-    | {
-        parsed?: {
-          boards?: [BoardState, BoardState, BoardState];
-          targetBoard?: BoardState;
-        };
-        lowConfidence?: boolean;
-        uncertain?: boolean;
-        error?: string | null;
-        warnings?: string[];
-      }
-  >;
+  ) => Promise<ImageUploadResult>;
   onLoadSessionStepPairs: () => Promise<
     Array<{ session: number; step: number }>
   >;
@@ -306,6 +417,8 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     Record<number, Record<string, PiecePlacement>>
   >({});
   const idCounter = useRef(0);
+
+  type UploadImageInput = Blob | { uri: string; name: string; type: string };
 
   const resetBoards = () => {
     setPlacements({});
@@ -519,12 +632,22 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
   };
 
-  const processSelectedImageFile = async (file: File) => {
-    const fileName = String(file?.name || "").trim();
+  const processSelectedImageFile = async (file: UploadImageInput) => {
+    const maybeNativeFile =
+      typeof file === "object" && file !== null && "uri" in file
+        ? (file as { uri: string; name: string; type: string })
+        : null;
+
+    const fileName = String(
+      maybeNativeFile?.name || (file as { name?: string })?.name || "",
+    ).trim();
     const lowerName = fileName.toLowerCase();
-    const fileType = String(file?.type || "").toLowerCase();
+    const fileType = String(
+      maybeNativeFile?.type || (file as { type?: string })?.type || "",
+    ).toLowerCase();
     const isPng =
       fileType === "image/png" ||
+      fileType === "image/apng" ||
       lowerName.endsWith(".png") ||
       lowerName.endsWith(".apng");
 
@@ -546,53 +669,36 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
         activeStep,
       );
 
-      const parsedPayload = "parsed" in generated ? generated.parsed : undefined;
-
-      const normalizedExercise: Exercise =
-        "exercise" in generated && generated.exercise
-          ? generated.exercise
-          : {
-              id: loadedExerciseId.trim() || `s${activeSession}-st${activeStep}`,
-              boards: (parsedPayload?.boards || [{}, {}, {}]) as [
-                BoardState,
-                BoardState,
-                BoardState,
-              ],
-              targetBoard: (parsedPayload?.targetBoard || {}) as BoardState,
-              rules: instructionsText,
-              session: activeSession,
-              step: activeStep,
-            };
-
-      const lowConfidence =
-        "lowConfidence" in generated
-          ? Boolean(generated.lowConfidence)
-          : Boolean(
-              ("uncertain" in generated && generated.uncertain) ||
-                ("error" in generated && generated.error) ||
-                ("warnings" in generated && generated.warnings?.length),
-            );
-
-      applyExerciseToBoards(normalizedExercise);
+      applyExerciseToBoards(generated.exercise);
       setCanEditBoards(true);
 
-      if (lowConfidence) {
-        Alert.alert(
-          "זיהוי בביטחון גבולי",
-          "זיהוי השלב בביטחון גבולי, בבקשה תוודה את נכונותו",
-        );
+      const mostSevereIssue = getMostSevereParserIssue({
+        error: generated.error,
+        warnings: generated.warnings,
+        uncertain: generated.uncertain || generated.lowConfidence,
+        fallbackMessage: "Uncertain detection without explicit details.",
+      });
+
+      if (mostSevereIssue) {
+        Alert.alert(mostSevereIssue.title, mostSevereIssue.message);
       } else {
         Alert.alert("נוצר בהצלחה", "התרגיל זוהה ונטען ללוחות");
       }
     } catch (error) {
       console.warn("Image generation failed", error);
-      Alert.alert("יצירה מתמונה נכשלה", "לא ניתן היה לעבד את קובץ ה-PNG");
+      const fallbackIssue = getMostSevereParserIssue({
+        error: error instanceof Error ? error.message : "לא ניתן היה לעבד את קובץ ה-PNG",
+      });
+      Alert.alert(
+        fallbackIssue?.title || "יצירה מתמונה נכשלה",
+        fallbackIssue?.message || "לא ניתן היה לעבד את קובץ ה-PNG",
+      );
     } finally {
       setImageGenerating(false);
     }
   };
 
-  const processImageFileRef = useRef<(file: File) => Promise<void>>(
+  const processImageFileRef = useRef<(file: UploadImageInput) => Promise<void>>(
     processSelectedImageFile,
   );
   useEffect(() => {
@@ -679,27 +785,56 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   }, [isWeb]);
 
   const openImagePicker = () => {
-    if (!isWeb) {
-      Alert.alert("לא נתמך", "בחירת קובץ מהמערכת נתמכת כרגע רק באתר");
+    if (isWeb) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".png,.apng,image/png,image/apng";
+      input.style.position = "fixed";
+      input.style.left = "-9999px";
+      input.style.top = "-9999px";
+      input.style.opacity = "0";
+      input.multiple = false;
+      document.body.appendChild(input);
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        document.body.removeChild(input);
+        if (!file) return;
+        void processSelectedImageFile(file);
+      });
+      input.click();
       return;
     }
 
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".png,image/png";
-    input.style.position = "fixed";
-    input.style.left = "-9999px";
-    input.style.top = "-9999px";
-    input.style.opacity = "0";
-    input.multiple = false;
-    document.body.appendChild(input);
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      document.body.removeChild(input);
-      if (!file) return;
-      void processSelectedImageFile(file);
-    });
-    input.click();
+    void (async () => {
+      try {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: ["image/png", "image/apng"],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+
+        if (result.canceled) {
+          return;
+        }
+
+        const asset = result.assets?.[0];
+        if (!asset?.uri) {
+          Alert.alert("שגיאה", "לא נבחר קובץ תמונה תקין");
+          return;
+        }
+
+        const nativeFile = {
+          uri: asset.uri,
+          name: asset.name || "stage.png",
+          type: asset.mimeType || "image/png",
+        };
+
+        await processSelectedImageFile(nativeFile);
+      } catch (error) {
+        console.warn("Image picker failed", error);
+        Alert.alert("שגיאה", "בחירת קובץ נכשלה");
+      }
+    })();
   };
 
   const handleSolveExercise = () => {
@@ -714,11 +849,13 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
 
     if (cubesInBoard1 === 0 || cubesInBoard2 === 0 || cubesInBoard3 === 0) {
       setLoadError("יש למלא את לוחות 1-3 לפני פתרון");
+      Alert.alert("פתרון נכשל", "יש למלא את לוחות 1-3 לפני פתרון");
       return;
     }
 
     if (cubesInBoard4 > 0) {
       setLoadError("יש להשאיר את לוח 4 ריק לפני פתרון");
+      Alert.alert("פתרון נכשל", "יש להשאיר את לוח 4 ריק לפני פתרון");
       return;
     }
 
