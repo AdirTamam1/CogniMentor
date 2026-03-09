@@ -23,6 +23,7 @@ import ManageParticipants from "./components/ManageParticipants";
 import ManageSystemUsers from "./components/ManageSystemUsers";
 import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
+import { ResearcherStatisticsDashboard } from "./components/ResearcherStatisticsDashboard";
 import {
     AVATARS,
     getAvatarUri,
@@ -2187,6 +2188,8 @@ export default function App() {
         return "אימות משתתף";
       case AppScreen.ResearcherDashboard:
         return "דשבורד חוקר";
+      case AppScreen.ResearcherStatisticsDashboard:
+        return "דשבורד סטטיסטי";
       case AppScreen.FWIHeb:
         return "אתגר הצורות";
       case AppScreen.Dashboard:
@@ -2371,7 +2374,7 @@ export default function App() {
         <Researcher
           user={currentUser!}
           onLogout={handleLogout}
-          onShowStats={() => void loadAllParticipantMetricsAndShow()}
+          onShowStats={() => setScreen(AppScreen.ResearcherStatisticsDashboard)}
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
           onAddExercises={() => setScreen(AppScreen.AddExercise)}
           onManageParticipants={() =>
@@ -2514,6 +2517,19 @@ export default function App() {
             </View>
           </View>
         </Modal>
+      </SafeAreaView>
+    );
+  }
+
+  if (screen === AppScreen.ResearcherStatisticsDashboard) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <ResearcherStatisticsDashboard
+          user={currentUser!}
+          apiBaseUrl={API_BASE_URL}
+          onBack={() => setScreen(AppScreen.ResearcherDashboard)}
+        />
       </SafeAreaView>
     );
   }

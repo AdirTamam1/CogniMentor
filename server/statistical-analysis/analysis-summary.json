@@ -1,0 +1,64 @@
+{
+  "generatedFrom": "server\\statistical-analysis\\participants-collection.json",
+  "totals": {
+    "participants": 1
+  },
+  "preliminaryTests": {
+    "genderByGroup": {
+      "rows": [
+        "UNKNOWN"
+      ],
+      "columns": [
+        "UNKNOWN"
+      ],
+      "observed": [
+        [
+          1
+        ]
+      ]
+    },
+    "diagnosisByGroup": {
+      "rows": [
+        "OTHER"
+      ],
+      "columns": [
+        "UNKNOWN"
+      ],
+      "observed": [
+        [
+          1
+        ]
+      ]
+    },
+    "sesByGroup": {
+      "rows": [
+        "UNKNOWN"
+      ],
+      "columns": [
+        "UNKNOWN"
+      ],
+      "observed": [
+        [
+          1
+        ]
+      ]
+    }
+  },
+  "descriptives": {
+    "participantsPerGroup": {
+      "UNKNOWN": 1
+    },
+    "meanAgePerGroup": {
+      "UNKNOWN": null
+    },
+    "diagnosisProfileCounts": {
+      "OTHER": 1
+    }
+  },
+  "notAvailableInCurrentCollections": [
+    "EEG theta/alpha/beta/gamma amplitudes",
+    "Repeated-measures ANCOVA inputs for pre/post neurofunctional outcomes",
+    "FWI-Heb self-regulation, ADHD symptom, and emotion scale outcomes",
+    "Factor-analysis/Cronbach inputs for fidelity questionnaire items"
+  ]
+}

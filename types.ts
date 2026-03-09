@@ -94,6 +94,7 @@ export enum AppScreen {
   ExerciseMediated,
   EmotionGauge,
   ResearcherDashboard,
+  ResearcherStatisticsDashboard,
   ManageParticipants,
   ManageSystemUsers,
   AvatarSelection,
