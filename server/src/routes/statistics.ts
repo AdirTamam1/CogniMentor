@@ -1148,6 +1148,94 @@ const normalizePayload = (body: any) => {
   };
 };
 
+const normalizeEmotionRatings = (value: unknown) => {
+  if (!Array.isArray(value) || value.length !== 12) return null;
+
+  const normalized = value.map((item) => Number(item));
+  const isValid = normalized.every(
+    (rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5,
+  );
+
+  return isValid ? normalized : null;
+};
+
+// POST /statistics/emotion-gauge
+// Body: { participantId: string, ratings: number[12] }
+// Saves only when user confirms submission on client side.
+router.post("/emotion-gauge", async (req, res) => {
+  try {
+    const participantIdInput = String(req.body?.participantId ?? "").trim();
+    if (!participantIdInput) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    const ratings = normalizeEmotionRatings(req.body?.ratings);
+    if (!ratings) {
+      return res.status(400).json({
+        error: "ratings must be an array of 12 integer values between 1 and 5",
+      });
+    }
+
+    const participant = await Participant.findOne({
+      $or: [
+        { participantId: participantIdInput },
+        { id: participantIdInput },
+      ],
+    })
+      .select({ participantId: 1, currentSession: 1 })
+      .lean();
+
+    if (!participant) {
+      return res.status(404).json({ error: "participant not found" });
+    }
+
+    const session = Number(participant.currentSession);
+    if (!Number.isInteger(session) || session < 1) {
+      return res
+        .status(400)
+        .json({ error: "participant currentSession is invalid" });
+    }
+
+    const participantId = String(
+      participant.participantId ?? participantIdInput,
+    ).trim();
+    const now = getCurrentDateOnly();
+
+    const filter = {
+      participantId,
+      session,
+      step: 0,
+    };
+
+    const existing = await Statistic.collection.findOne(filter, {
+      projection: { createdAt: 1 },
+    });
+
+    const replacement = {
+      participantId,
+      session,
+      step: 0,
+      emotionGaugeRatings: ratings,
+      createdAt: String(existing?.createdAt ?? now),
+      updatedAt: now,
+    };
+
+    const result = await Statistic.collection.findOneAndReplace(
+      filter,
+      replacement,
+      {
+        upsert: true,
+        returnDocument: "after",
+      },
+    );
+
+    return res.status(201).json({ statistic: result.value ?? replacement });
+  } catch (err) {
+    console.error("emotion gauge statistics upsert error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
 // POST /statistics
 // No token required
 router.post("/", async (req, res) => {

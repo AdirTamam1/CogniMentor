@@ -132,7 +132,7 @@ export const ResearcherStatisticsDashboard: React.FC<
     () => [
       "גיוס משתתפים",
       "איסוף מבחני הערכה מקדימים",
-      "מספר שבוע ביישום המחקר",
+      "מספר שבוע (מפגש) ביישום המחקר",
       "איסוף מבחני הערכה מסכמים",
       "מפגשי מעקב",
       "איסוף הנתונים הושלם",
@@ -284,6 +284,14 @@ export const ResearcherStatisticsDashboard: React.FC<
     (card) => completedStageIndex >= card.unlockStage,
   );
 
+  const sesDependentNotes = [
+    "מבחן חי בריבוע χ2: מצב סוציו-אקונומי (התפלגות SES בין קבוצת הניסוי לקבוצת הביקורת).",
+    "Two-Ways ANCOVA למדדי EEG: מצב סוציו-אקונומי משמש משתנה פיקוח (covariate).",
+    "Two-Ways ANCOVA למדדי תפקוד והתנהגות: מצב סוציו-אקונומי משמש משתנה פיקוח (covariate).",
+    "רגרסיה ליניארית מסכמת: מצב סוציו-אקונומי נכלל כמשתנה פיקוח במודל הניבוי.",
+    "בתיבת חיפוש DB וייצוא: שדה SES מהווה שדה תלוי-ניתוח עבור פילוחים ובקרות סטטיסטיות.",
+  ];
+
   const lockedHints = [
     {
       unlockStage: 1,
@@ -401,6 +409,15 @@ export const ResearcherStatisticsDashboard: React.FC<
         <Text style={styles.sectionSubtitle}>
           מוצגים רק המבחנים עבורם שלב הניסוי הושלם
         </Text>
+      </View>
+
+      <View style={styles.sesNoteCard}>
+        <Text style={styles.sesNoteTitle}>הערה: תלות במצב סוציו-אקונומי (SES)</Text>
+        {sesDependentNotes.map((item, index) => (
+          <Text key={`ses-note-${index}`} style={styles.sesNoteLine}>
+            {index + 1}. {item}
+          </Text>
+        ))}
       </View>
 
       {visibleCards.map((card) => (
@@ -631,6 +648,28 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 13,
     color: "#475569",
+  },
+  sesNoteCard: {
+    borderWidth: 1,
+    borderColor: "#fcd34d",
+    borderRadius: 14,
+    backgroundColor: "#fffbeb",
+    padding: 12,
+    marginBottom: 10,
+  },
+  sesNoteTitle: {
+    textAlign: "right",
+    color: "#92400e",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  sesNoteLine: {
+    textAlign: "right",
+    color: "#78350f",
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 3,
   },
   analysisCard: {
     borderWidth: 1,

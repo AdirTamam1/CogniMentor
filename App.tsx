@@ -656,6 +656,63 @@ export default function App() {
     }
   };
 
+  const createEmotionGaugeStatistic = async (
+    participantId: string,
+    answers: Record<number, number>,
+  ) => {
+    const ratings = Array.from({ length: 12 }, (_, index) => {
+      const answer = Number(answers[index + 1]);
+      return Number.isInteger(answer) ? answer : 0;
+    });
+
+    if (ratings.some((rating) => rating < 1 || rating > 5)) {
+      throw new Error("emotion gauge answers must include 12 ratings (1-5)");
+    }
+
+    const payload = {
+      participantId,
+      ratings,
+    };
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/emotion-gauge`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `emotion gauge save failed (${result.response.status})`,
+      );
+    }
+  };
+
   const sendMediationRequestWithToken = async (
     token: string,
     path: string,
@@ -2631,7 +2688,20 @@ export default function App() {
         <EmotionGauge
           gender={currentUser.gender}
           user={currentUser}
-          onComplete={(_answers) => setScreen(AppScreen.Dashboard)}
+          onComplete={async (answers) => {
+            const participantId = String(currentUser.participantId ?? "").trim();
+            if (!participantId) {
+              console.warn("Missing participantId for emotion gauge save");
+              return;
+            }
+
+            try {
+              await createEmotionGaugeStatistic(participantId, answers);
+              setScreen(AppScreen.Dashboard);
+            } catch (error) {
+              console.warn("Emotion gauge save error", error);
+            }
+          }}
           onBack={() => setScreen(AppScreen.Dashboard)}
         />
         <StatsModal
