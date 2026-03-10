@@ -183,6 +183,34 @@ const getApiBaseUrl = () => {
 const API_BASE_URL = getApiBaseUrl();
 const researchAnalysisSummary = require("./server/statistical-analysis/output/analysis-summary.json");
 
+type ResearchDashboardPayload = {
+  generatedAt?: string;
+  cards?: Array<{
+    id: string;
+    title: string;
+    description: string;
+    phaseLabel: string;
+    unlockStage: number;
+    visualization: "splitBars" | "twoStateBars" | "radial" | "trend" | "matrix";
+    values: number[];
+  }>;
+  tests?: Array<{
+    id: string;
+    name: string;
+    requiredData: string[];
+    missingInDb: string[];
+    recommendedAggregations: string[];
+  }>;
+  analysisSummary?: {
+    generatedAt?: string;
+    tests?: Array<{
+      name?: string;
+      status?: string;
+      note?: string;
+    }>;
+  };
+};
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -210,6 +238,8 @@ export default function App() {
   >(null);
   const [selectedResearcherJsonVisible, setSelectedResearcherJsonVisible] =
     useState(false);
+  const [researchDashboardPayload, setResearchDashboardPayload] =
+    useState<ResearchDashboardPayload | null>(null);
   const [extraExercises, setExtraExercises] = useState<ExerciseType[]>([]);
   const [serverParticipants, setServerParticipants] = useState<User[]>([]);
   const [serverSystemUsers, setServerSystemUsers] = useState<User[]>([]);
@@ -749,6 +779,48 @@ export default function App() {
       `/mediations/participant/${encodeURIComponent(participantId)}?fromMs=${fromMs}&toMs=${toMs}`,
       "GET",
     )) as MediationWindowPayload;
+
+  const fetchResearcherDashboardWithToken = async (token: string) => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/researcher-dashboard`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `researcher dashboard fetch failed (${result.response.status})`,
+      );
+    }
+
+    return (result.payload || null) as ResearchDashboardPayload | null;
+  };
 
   const fetchExerciseSessionStepPairs = async () => {
     const sendFetchRequest = async (baseUrl: string) => {
@@ -2159,6 +2231,16 @@ export default function App() {
   const loadAllParticipantMetricsAndShow = async () => {
     const all = await loadAllParticipantMetrics();
     setResearcherMetrics(all);
+    try {
+      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      if (token) {
+        const payload = await fetchResearcherDashboardWithToken(token);
+        setResearchDashboardPayload(payload);
+      }
+    } catch (error) {
+      console.warn("Failed to fetch researcher dashboard pipeline", error);
+      setResearchDashboardPayload(null);
+    }
     console.log("Researcher metrics prepared, opening modal");
     setResearcherMetricsVisible(true);
   };
@@ -2367,6 +2449,63 @@ export default function App() {
     if (!currentUser) {
       setScreen(AppScreen.Login);
     }
+
+    if (researcherMetricsVisible) {
+      return (
+        <SafeAreaView style={styles.container}>
+          <StatusBar barStyle="dark-content" />
+          <View style={styles.statsFullScreenContainer}>
+            <ResearcherStatisticsDashboard
+              participants={participants}
+              metricsByParticipant={researcherMetrics}
+              analysisSummary={
+                researchDashboardPayload?.analysisSummary ??
+                researchAnalysisSummary
+              }
+              pipelineReport={researchDashboardPayload}
+              onBackToResearcherHome={() => setResearcherMetricsVisible(false)}
+              onViewParticipantJson={(participantId) => {
+                setSelectedResearcherId(participantId);
+                setSelectedResearcherJsonVisible(true);
+              }}
+            />
+          </View>
+          <Modal
+            visible={selectedResearcherJsonVisible}
+            transparent
+            animationType="fade"
+          >
+            <View style={styles.modalOverlay}>
+              <View style={[styles.statsCard, { maxHeight: 520 }]}>
+                <Text style={styles.modalTitle}>Participant JSON</Text>
+                <ScrollView style={{ maxHeight: 420 }}>
+                  <Text style={styles.modalLine}>
+                    {selectedResearcherId
+                      ? JSON.stringify(
+                          researcherMetrics[selectedResearcherId] || [],
+                          null,
+                          2,
+                        )
+                      : "No data"}
+                  </Text>
+                </ScrollView>
+                <TouchableOpacity
+                  onPress={() => setSelectedResearcherJsonVisible(false)}
+                  style={[
+                    styles.completeButton,
+                    styles.completeButtonRaised,
+                    { marginTop: 12 },
+                  ]}
+                >
+                  <Text style={styles.completeButtonText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
+        </SafeAreaView>
+      );
+    }
+
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
@@ -2385,68 +2524,6 @@ export default function App() {
             setScreen(AppScreen.ParticipantEntry);
           }}
         />
-        {/* researcher metrics modals available inside researcher screen */}
-        <Modal
-          visible={researcherMetricsVisible}
-          transparent
-          animationType="slide"
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.statsCard}>
-              <ResearcherStatisticsDashboard
-                participants={participants}
-                metricsByParticipant={researcherMetrics}
-                analysisSummary={researchAnalysisSummary}
-                onViewParticipantJson={(participantId) => {
-                  setSelectedResearcherId(participantId);
-                  setSelectedResearcherJsonVisible(true);
-                }}
-              />
-              <TouchableOpacity
-                onPress={() => setResearcherMetricsVisible(false)}
-                style={[
-                  styles.completeButton,
-                  styles.completeButtonRaised,
-                  { marginTop: 12 },
-                ]}
-              >
-                <Text style={styles.completeButtonText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-        <Modal
-          visible={selectedResearcherJsonVisible}
-          transparent
-          animationType="fade"
-        >
-          <View style={styles.modalOverlay}>
-            <View style={[styles.statsCard, { maxHeight: 520 }]}>
-              <Text style={styles.modalTitle}>Participant JSON</Text>
-              <ScrollView style={{ maxHeight: 420 }}>
-                <Text style={styles.modalLine}>
-                  {selectedResearcherId
-                    ? JSON.stringify(
-                        researcherMetrics[selectedResearcherId] || [],
-                        null,
-                        2,
-                      )
-                    : "No data"}
-                </Text>
-              </ScrollView>
-              <TouchableOpacity
-                onPress={() => setSelectedResearcherJsonVisible(false)}
-                style={[
-                  styles.completeButton,
-                  styles.completeButtonRaised,
-                  { marginTop: 12 },
-                ]}
-              >
-                <Text style={styles.completeButtonText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
       </SafeAreaView>
     );
   }
@@ -3390,6 +3467,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 12,
     elevation: 8,
+  },
+  statsFullScreenContainer: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: "#f8fafc",
   },
   statsList: {
     marginTop: 10,
