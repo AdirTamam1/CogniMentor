@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Groq from "groq-sdk";
 import { Exercise } from "../models/Exercise";
+import { FWIExercise } from "../models/FWIExercise";
 import { getExerciseFingerprint } from "../utils/exerciseFingerprint";
 import {
     applyOperations,
@@ -732,6 +733,29 @@ router.get("/session/:session/step/:step", async (req, res) => {
     return res.json({ exercise: toCanonicalExercise(exercise) });
   } catch (err) {
     console.error("exercise fetch error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
+// GET /exercises/fwi
+// Optional query: ?id=fwi-2
+// No token required
+router.get("/fwi", async (req, res) => {
+  try {
+    const idQuery = String(req.query?.id ?? "").trim();
+
+    if (idQuery) {
+      const exercise = await FWIExercise.findOne({ id: idQuery }).lean();
+      if (!exercise) {
+        return res.status(404).json({ error: "FWI exercise not found" });
+      }
+      return res.json({ exercise });
+    }
+
+    const exercises = await FWIExercise.find({}).sort({ id: 1 }).lean();
+    return res.json({ exercises, count: exercises.length });
+  } catch (err) {
+    console.error("fwi exercises fetch error", err);
     return res.status(500).json({ error: "server error" });
   }
 });

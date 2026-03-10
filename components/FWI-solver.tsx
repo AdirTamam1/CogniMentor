@@ -22,7 +22,7 @@ const getCorrectAnswersForQuestion = (questionId: string, grid: FWIGridCell[]): 
       const smallTriangles = grid.filter(c => c.shape === 'triangle' && c.size === 'small').map(c => c.id);
       return [...bigCircles, ...smallTriangles];
     case 'fwi-8': // Exactly 2 red triangles + small blue circles
-      const redTriangles = grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red).map(c => c.id).slice(0, 2);
+      const redTriangles = grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red).map(c => c.id);
       const smallBlueCircles = grid.filter(c => c.shape === 'circle' && c.color === CubeColor.Blue && c.size === 'small').map(c => c.id);
       return [...redTriangles, ...smallBlueCircles];
     case 'fwi-9': // Big red shapes then small yellow shapes (order matters)
@@ -34,6 +34,44 @@ const getCorrectAnswersForQuestion = (questionId: string, grid: FWIGridCell[]): 
     default:
       return [];
   }
+};
+
+const isExactOrderedMatch = (suggestedSolution: string[], correctAnswers: string[]) => {
+  if (suggestedSolution.length !== correctAnswers.length) return false;
+  return suggestedSolution.every((id, idx) => correctAnswers[idx] === id);
+};
+
+const isExactUnorderedMatch = (suggestedSolution: string[], correctAnswers: string[]) => {
+  if (suggestedSolution.length !== correctAnswers.length) return false;
+
+  const selectedIds = new Set(suggestedSolution);
+  const requiredIds = new Set(correctAnswers);
+
+  // Reject duplicates and enforce full set equality.
+  if (selectedIds.size !== suggestedSolution.length) return false;
+  if (requiredIds.size !== correctAnswers.length) return false;
+  if (selectedIds.size !== requiredIds.size) return false;
+
+  for (const id of selectedIds) {
+    if (!requiredIds.has(id)) return false;
+  }
+
+  return true;
+};
+
+export const isQuestionSolvable = (questionId: string, grid: FWIGridCell[]): boolean => {
+  if (questionId === 'fwi-8') {
+    const redTriangles = grid.filter(c => c.shape === 'triangle' && c.color === CubeColor.Red).length;
+    const smallBlueCircles = grid.filter(c => c.shape === 'circle' && c.color === CubeColor.Blue && c.size === 'small').length;
+    return redTriangles === 2 && smallBlueCircles >= 1;
+  }
+
+  if (questionId === 'fwi-10') {
+    const selectable = grid.filter(c => c.shape !== 'circle' && c.color !== CubeColor.Red).length;
+    return selectable > 0;
+  }
+
+  return getCorrectAnswersForQuestion(questionId, grid).length > 0;
 };
 
 /**
@@ -50,6 +88,10 @@ export const computeCorrectAnswers = (
   suggestedSolution: string[],
   requiresOrder: boolean = false
 ): number => {
+  if (!isQuestionSolvable(questionId, grid)) {
+    return -1;
+  }
+
   // First, compute the correct answers for this question
   const correctAnswers = getCorrectAnswersForQuestion(questionId, grid);
   
@@ -60,16 +102,11 @@ export const computeCorrectAnswers = (
   
   // Check if the suggested solution matches the correct answers
   if (requiresOrder) {
-    // For ordered questions, check exact sequence
-    if (suggestedSolution.length !== correctAnswers.length) return 0;
-    const isCorrect = suggestedSolution.every((id, idx) => correctAnswers[idx] === id);
-    return isCorrect ? 1 : 0;
+    // For ordered questions, require exact full sequence.
+    return isExactOrderedMatch(suggestedSolution, correctAnswers) ? 1 : 0;
   } else {
-    // For unordered questions, check set equality
-    if (suggestedSolution.length !== correctAnswers.length) return 0;
-    const isCorrect = suggestedSolution.every(id => correctAnswers.includes(id)) && 
-                      correctAnswers.every(id => suggestedSolution.includes(id));
-    return isCorrect ? 1 : 0;
+    // For unordered questions, require exact full set (no partials, no extras).
+    return isExactUnorderedMatch(suggestedSolution, correctAnswers) ? 1 : 0;
   }
 };
 

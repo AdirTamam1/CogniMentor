@@ -1,6 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { AuthRequest, requireAuth } from "../middleware/auth";
+import { FWIStatistic } from "../models/FWIStatistic";
 import { Participant } from "../models/Participant";
 import { Statistic } from "../models/Statistic";
 
@@ -1159,6 +1160,44 @@ const normalizeEmotionRatings = (value: unknown) => {
   return isValid ? normalized : null;
 };
 
+const normalizeFwiHebPayload = (body: any) => {
+  const participantId = String(body?.participantId ?? "").trim();
+  const currentSession = toNumber(body?.currentSession);
+  const fwiStep = toNumber(body?.["FWI-step"] ?? body?.fwiStep);
+  const responseTimeMs = toNumber(body?.responseTimeMs);
+  const exerciseDurationMs = toNumber(body?.exerciseDurationMs);
+  const score = toNumber(body?.score);
+  const succeededOnAttempt = toNumber(body?.succeededOnAttempt);
+
+  return {
+    participantId,
+    currentSession,
+    fwiStep,
+    responseTimeMs,
+    exerciseDurationMs,
+    score,
+    succeededOnAttempt,
+  };
+};
+
+const normalizeFwiHebSessionSummaryPayload = (body: any) => {
+  const participantId = String(body?.participantId ?? "").trim();
+  const currentSession = toNumber(body?.currentSession);
+  const totalScore = toNumber(body?.totalScore);
+  const questionCount = toNumber(body?.questionCount);
+  const personalAverageAccuracy = toNumber(body?.personalAverageAccuracy);
+  const averageStepDurationMs = toNumber(body?.averageStepDurationMs);
+
+  return {
+    participantId,
+    currentSession,
+    totalScore,
+    questionCount,
+    personalAverageAccuracy,
+    averageStepDurationMs,
+  };
+};
+
 // POST /statistics/emotion-gauge
 // Body: { participantId: string, ratings: number[12] }
 // Saves only when user confirms submission on client side.
@@ -1232,6 +1271,207 @@ router.post("/emotion-gauge", async (req, res) => {
     return res.status(201).json({ statistic: result.value ?? replacement });
   } catch (err) {
     console.error("emotion gauge statistics upsert error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
+// POST /statistics/fwiheb
+// Body: {
+//   participantId: string,
+//   currentSession: number,
+//   FWI-step: number,
+//   responseTimeMs: number,
+//   exerciseDurationMs: number,
+//   score: 0 | 1 | 2,
+//   succeededOnAttempt: 0 | 1 | 2
+// }
+router.post("/fwiheb", async (req, res) => {
+  try {
+    const payload = normalizeFwiHebPayload(req.body);
+
+    if (!payload.participantId) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    if (
+      !Number.isInteger(payload.currentSession) ||
+      Number(payload.currentSession) < 1
+    ) {
+      return res
+        .status(400)
+        .json({ error: "currentSession must be an integer >= 1" });
+    }
+
+    if (!Number.isInteger(payload.fwiStep) || Number(payload.fwiStep) < 1 || Number(payload.fwiStep) > 10) {
+      return res
+        .status(400)
+        .json({ error: "FWI-step must be an integer between 1 and 10" });
+    }
+
+    if (
+      !Number.isFinite(payload.responseTimeMs) ||
+      Number(payload.responseTimeMs) < 0
+    ) {
+      return res
+        .status(400)
+        .json({ error: "responseTimeMs must be a number >= 0" });
+    }
+
+    if (
+      !Number.isFinite(payload.exerciseDurationMs) ||
+      Number(payload.exerciseDurationMs) < 0
+    ) {
+      return res
+        .status(400)
+        .json({ error: "exerciseDurationMs must be a number >= 0" });
+    }
+
+    const allowedScores = new Set([0, 1, 2]);
+    if (!Number.isInteger(payload.score) || !allowedScores.has(Number(payload.score))) {
+      return res.status(400).json({ error: "score must be 0, 1, or 2" });
+    }
+
+    if (
+      !Number.isInteger(payload.succeededOnAttempt) ||
+      !allowedScores.has(Number(payload.succeededOnAttempt))
+    ) {
+      return res
+        .status(400)
+        .json({ error: "succeededOnAttempt must be 0, 1, or 2" });
+    }
+
+    const now = getCurrentDateOnly();
+
+    const statistic = await FWIStatistic.findOneAndUpdate(
+      {
+        participantId: payload.participantId,
+        currentSession: Number(payload.currentSession),
+        "FWI-step": Number(payload.fwiStep),
+      },
+      {
+        $set: {
+          participantId: payload.participantId,
+          currentSession: Number(payload.currentSession),
+          "FWI-step": Number(payload.fwiStep),
+          responseTimeMs: Number(payload.responseTimeMs),
+          exerciseDurationMs: Number(payload.exerciseDurationMs),
+          score: Number(payload.score),
+          succeededOnAttempt: Number(payload.succeededOnAttempt),
+          updatedAt: now,
+        },
+        $setOnInsert: {
+          createdAt: now,
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+      },
+    ).lean();
+
+    return res.status(201).json({ statistic });
+  } catch (err) {
+    console.error("fwiheb statistics upsert error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
+// POST /statistics/fwiheb/session-summary
+// Body: {
+//   participantId: string,
+//   currentSession: number,
+//   totalScore: number,
+//   questionCount: number,
+//   personalAverageAccuracy: number,
+//   averageStepDurationMs: number
+// }
+// Saved in FWI-statistics with FWI-step = 0 as session aggregate row.
+router.post("/fwiheb/session-summary", async (req, res) => {
+  try {
+    const payload = normalizeFwiHebSessionSummaryPayload(req.body);
+
+    if (!payload.participantId) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    if (
+      !Number.isInteger(payload.currentSession) ||
+      Number(payload.currentSession) < 1
+    ) {
+      return res
+        .status(400)
+        .json({ error: "currentSession must be an integer >= 1" });
+    }
+
+    if (!Number.isFinite(payload.totalScore) || Number(payload.totalScore) < 0) {
+      return res.status(400).json({ error: "totalScore must be a number >= 0" });
+    }
+
+    if (
+      !Number.isInteger(payload.questionCount) ||
+      Number(payload.questionCount) < 1 ||
+      Number(payload.questionCount) > 10
+    ) {
+      return res
+        .status(400)
+        .json({ error: "questionCount must be an integer between 1 and 10" });
+    }
+
+    if (
+      !Number.isFinite(payload.personalAverageAccuracy) ||
+      Number(payload.personalAverageAccuracy) < 0
+    ) {
+      return res
+        .status(400)
+        .json({ error: "personalAverageAccuracy must be a number >= 0" });
+    }
+
+    if (
+      !Number.isFinite(payload.averageStepDurationMs) ||
+      Number(payload.averageStepDurationMs) < 0
+    ) {
+      return res
+        .status(400)
+        .json({ error: "averageStepDurationMs must be a number >= 0" });
+    }
+
+    const now = getCurrentDateOnly();
+
+    const filter = {
+      participantId: payload.participantId,
+      currentSession: Number(payload.currentSession),
+      "FWI-step": 0,
+    };
+
+    const existing = await FWIStatistic.collection.findOne(filter, {
+      projection: { createdAt: 1 },
+    });
+
+    const replacement = {
+      participantId: payload.participantId,
+      currentSession: Number(payload.currentSession),
+      "FWI-step": 0,
+      summaryType: "session-aggregate",
+      totalScore: Number(payload.totalScore),
+      questionCount: Number(payload.questionCount),
+      personalAverageAccuracy: Number(payload.personalAverageAccuracy),
+      averageStepDurationMs: Number(payload.averageStepDurationMs),
+      createdAt: String(existing?.createdAt ?? now),
+      updatedAt: now,
+    };
+
+    const result = await FWIStatistic.collection.findOneAndReplace(
+      filter,
+      replacement,
+      {
+        upsert: true,
+        returnDocument: "after",
+      },
+    );
+
+    return res.status(201).json({ statistic: result.value ?? replacement });
+  } catch (err) {
+    console.error("fwiheb session summary upsert error", err);
     return res.status(500).json({ error: "server error" });
   }
 });

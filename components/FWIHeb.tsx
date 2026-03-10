@@ -1,9 +1,8 @@
 import { AVPlaybackStatus, ResizeMode, Video } from 'expo-av';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import FWI_QUESTIONS from '../serverMockData-FWI.json';
-import { CubeColor, Diagnosis, FWIGridCell, FWIPhase, FWIQuestion, FWIQuestionResult, FWIShapeType, FWISize, FWITestResult, Gender, User } from '../types';
-import { computeCorrectAnswers, getCorrectAnswers } from './FWI-solver';
+import { CubeColor, Diagnosis, FWIGridCell, FWIHebQuestionStatistic, FWIHebSessionStatistic, FWIPhase, FWIQuestion, FWIQuestionResult, FWIShapeType, FWISize, FWITestResult, Gender, User } from '../types';
+import { computeCorrectAnswers, getCorrectAnswers, isQuestionSolvable } from './FWI-solver';
 import { FWIGrid } from './FWIGrid';
 
 // Demo video
@@ -11,8 +10,11 @@ const demoVideo = require('../assets/videos/temp-FWI-demo.mp4');
 
 interface FWIHebProps {
   user: User;
+  questions: Array<Omit<FWIQuestion, 'grid' | 'correctAnswerIds'>>;
   onComplete: (result: FWITestResult) => void;
   onExit: () => void;
+  onQuestionMetric?: (metric: FWIHebQuestionStatistic) => void | Promise<void>;
+  onSessionSummary?: (summary: FWIHebSessionStatistic) => void | Promise<void>;
 }
 
 // Instruction duration matrix (seconds) based on diagnosis and word count
@@ -71,6 +73,74 @@ const generateRandomGrid = (questionId: string): FWIGridCell[] => {
       if (size !== undefined) grid[randomIdx].size = size;
     }
   };
+
+  const ensureShapeCount = (
+    targetCount: number,
+    shape: FWIShapeType,
+    color?: CubeColor,
+    size?: FWISize,
+  ) => {
+    const matches = () =>
+      grid.filter(
+        (c) =>
+          c.shape === shape &&
+          (color === undefined || c.color === color) &&
+          (size === undefined || c.size === size),
+      );
+
+    while (matches().length < targetCount) {
+      const candidates = grid.filter(
+        (c) =>
+          !(c.shape === shape &&
+            (color === undefined || c.color === color) &&
+            (size === undefined || c.size === size)),
+      );
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      if (!chosen) break;
+      chosen.shape = shape;
+      if (color !== undefined) chosen.color = color;
+      if (size !== undefined) chosen.size = size;
+    }
+  };
+
+  const ensureExactShapeCount = (
+    exactCount: number,
+    shape: FWIShapeType,
+    color?: CubeColor,
+    size?: FWISize,
+  ) => {
+    const isMatch = (c: FWIGridCell) =>
+      c.shape === shape &&
+      (color === undefined || c.color === color) &&
+      (size === undefined || c.size === size);
+
+    let matches = grid.filter(isMatch);
+
+    while (matches.length < exactCount) {
+      const candidates = grid.filter((c) => !isMatch(c));
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      if (!chosen) break;
+      chosen.shape = shape;
+      if (color !== undefined) chosen.color = color;
+      if (size !== undefined) chosen.size = size;
+      matches = grid.filter(isMatch);
+    }
+
+    while (matches.length > exactCount) {
+      const chosen = matches[Math.floor(Math.random() * matches.length)];
+      if (!chosen) break;
+
+      const nextShapeOptions = shapes.filter((s) => s !== shape);
+      const nextColorOptions = color === undefined ? colors : colors.filter((c) => c !== color);
+      const nextSizeOptions = size === undefined ? sizes : sizes.filter((s) => s !== size);
+
+      chosen.shape = nextShapeOptions[Math.floor(Math.random() * nextShapeOptions.length)] ?? 'square';
+      chosen.color = nextColorOptions[Math.floor(Math.random() * nextColorOptions.length)] ?? CubeColor.Blue;
+      chosen.size = nextSizeOptions[Math.floor(Math.random() * nextSizeOptions.length)] ?? 'big';
+
+      matches = grid.filter(isMatch);
+    }
+  };
   
   // Ensure required shapes exist based on question
   switch (questionId) {
@@ -101,17 +171,19 @@ const generateRandomGrid = (questionId: string): FWIGridCell[] => {
       ensureShapeExists('triangle', undefined, 'small');
       break;
     case 'fwi-8': // 2 red triangles + small blue circle
-      ensureShapeExists('triangle', CubeColor.Red);
-      ensureShapeExists('triangle', CubeColor.Red);
-      ensureShapeExists('circle', CubeColor.Blue, 'small');
+      ensureExactShapeCount(2, 'triangle', CubeColor.Red);
+      ensureShapeCount(1, 'circle', CubeColor.Blue, 'small');
       break;
     case 'fwi-9': // Big red + small yellow
       ensureShapeExists('triangle', CubeColor.Red, 'big');
       ensureShapeExists('circle', CubeColor.Yellow, 'small');
       break;
     case 'fwi-10': // Not circle and not red
-      ensureShapeExists('square', CubeColor.Blue);
-      ensureShapeExists('triangle', CubeColor.Yellow);
+      if (!grid.some((c) => c.shape !== 'circle' && c.color !== CubeColor.Red)) {
+        const randomIdx = Math.floor(Math.random() * grid.length);
+        grid[randomIdx].shape = 'square';
+        grid[randomIdx].color = CubeColor.Blue;
+      }
       break;
   }
   
@@ -171,7 +243,7 @@ const getSecondChanceMessage = (gender: Gender): string => {
   }
 };
 
-export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
+export const FWIHeb: React.FC<FWIHebProps> = ({ user, questions, onComplete, onExit, onQuestionMetric, onSessionSummary }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [phase, setPhase] = useState<FWIPhase>('opening');
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -184,7 +256,10 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   
   const testStartTime = useRef<number>(Date.now());
   const questionStartTime = useRef<number>(0);
+  const attemptStartTime = useRef<number>(0);
+  const accumulatedAttemptDurationMs = useRef<number>(0);
   const firstSelectionTime = useRef<number | null>(null);
+  const sessionSummarySent = useRef<boolean>(false);
   const totalTestTime = 8 * 60 * 1000; // 8 minutes in ms
   
   const videoRef = useRef<Video>(null);
@@ -199,25 +274,35 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   const demoVideoWidth = Math.min(demoVideoMaxWidth, (demoVideoMaxHeight * 16) / 9);
   const demoVideoHeight = demoVideoWidth / (16 / 9);
 
+  const questionBank = questions;
+
   // Get current question base data
-  const currentQuestionBase = FWI_QUESTIONS[questionIndex];
+  const currentQuestionBase = questionBank[questionIndex];
 
   // Initialize question with randomized grid
   const initializeQuestion = useCallback((index: number) => {
-    const baseQuestion = FWI_QUESTIONS[index];
+    const baseQuestion = questionBank[index];
+    if (!baseQuestion) {
+      return;
+    }
     const grid = generateRandomGrid(baseQuestion.id);
     const answers = getCorrectAnswers(baseQuestion.id, grid);
+    let solvable = isQuestionSolvable(baseQuestion.id, grid);
     
     // Ensure there's at least one correct answer; regenerate if needed
     let attempts = 0;
     let finalGrid = grid;
     let finalAnswers = answers;
     
-    while (finalAnswers.length === 0 && attempts < 10) {
+    while ((!solvable || finalAnswers.length === 0) && attempts < 20) {
       const newGrid = generateRandomGrid(baseQuestion.id);
-      finalAnswers = getCorrectAnswers(baseQuestion.id, newGrid);
-      if (finalAnswers.length > 0) {
+      const nextSolvable = isQuestionSolvable(baseQuestion.id, newGrid);
+      const nextAnswers = getCorrectAnswers(baseQuestion.id, newGrid);
+      if (nextSolvable && nextAnswers.length > 0) {
         finalGrid = newGrid;
+        finalAnswers = nextAnswers;
+        solvable = true;
+        break;
       }
       attempts++;
     }
@@ -228,8 +313,11 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
     setSelectedCells([]);
     setShowInstruction(true);
     firstSelectionTime.current = null;
-    questionStartTime.current = Date.now();
-  }, []);
+    accumulatedAttemptDurationMs.current = 0;
+    const now = Date.now();
+    questionStartTime.current = now;
+    attemptStartTime.current = now;
+  }, [questionBank]);
 
   // Opening screen timer (15 seconds)
   useEffect(() => {
@@ -240,6 +328,35 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   }, [phase]);
 
   // Completion screen timer (10 seconds)
+  useEffect(() => {
+    if (phase !== 'completion') {
+      return;
+    }
+
+    if (sessionSummarySent.current) {
+      return;
+    }
+
+    sessionSummarySent.current = true;
+
+    const questionCount = questionResults.length;
+    const totalScore = questionResults.reduce((sum, r) => sum + r.score, 0);
+    const totalDurationMs = questionResults.reduce((sum, r) => sum + Math.max(0, Number(r.taskDurationMs || 0)), 0);
+    const personalAverageAccuracy = questionCount > 0 ? totalScore / questionCount : 0;
+    const averageStepDurationMs = questionCount > 0 ? totalDurationMs / questionCount : 0;
+
+    const summary: FWIHebSessionStatistic = {
+      totalScore,
+      questionCount,
+      personalAverageAccuracy,
+      averageStepDurationMs,
+    };
+
+    if (onSessionSummary) {
+      void onSessionSummary(summary);
+    }
+  }, [phase, questionResults, onSessionSummary]);
+
   useEffect(() => {
     if (phase === 'completion') {
       const timer = setTimeout(() => {
@@ -265,6 +382,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   // Fixation screen timer (1 second)
   useEffect(() => {
     if (phase === 'fixation') {
+      sessionSummarySent.current = false;
       const timer = setTimeout(() => {
         initializeQuestion(questionIndex);
         setPhase('question');
@@ -306,15 +424,11 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
 
   const checkAnswer = (): boolean => {
     if (!currentQuestionBase || correctAnswers.length === 0) return false;
-    
-    // Reorder the grid based on the order shapes were selected
-    const reorderedGrid = selectedCells
-      .map(id => currentGrid.find(cell => cell.id === id))
-      .filter(Boolean) as FWIGridCell[];
-    
+
+    // Validate against the full question grid; partial subsets must not pass.
     const result = computeCorrectAnswers(
       currentQuestionBase.id,
-      reorderedGrid,
+      currentGrid,
       selectedCells,
       currentQuestionBase.requiresOrder
     );
@@ -328,25 +442,46 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
     
     const isCorrect = checkAnswer();
     const now = Date.now();
+    const attemptDurationMs = Math.max(0, now - attemptStartTime.current);
     
     if (!isCorrect && !isSecondAttempt) {
       // First attempt failed - give second chance
+      accumulatedAttemptDurationMs.current += attemptDurationMs;
       setIsSecondAttempt(true);
       setPhase('secondChance');
       return;
     }
+
+    const totalExerciseDurationMs = accumulatedAttemptDurationMs.current + attemptDurationMs;
+    const responseTimeMs = firstSelectionTime.current
+      ? Math.max(0, firstSelectionTime.current - questionStartTime.current)
+      : 0;
+    const score: 0 | 1 | 2 = isCorrect ? (isSecondAttempt ? 1 : 2) : 0;
+    const succeededOnAttempt: 0 | 1 | 2 = isCorrect ? (isSecondAttempt ? 2 : 1) : 0;
     
     // Record result
     const result: FWIQuestionResult = {
       questionId: currentQuestionBase.id,
-      responseTimeMs: firstSelectionTime.current ? firstSelectionTime.current - questionStartTime.current : 0,
-      taskDurationMs: now - questionStartTime.current,
+      responseTimeMs,
+      taskDurationMs: totalExerciseDurationMs,
       selectedIds: [...selectedCells],
       correctIds: correctAnswers,
-      score: isCorrect ? (isSecondAttempt ? 1 : 2) : 0,
+      score,
       usedSecondChance: isSecondAttempt,
       timestamp: now,
     };
+
+    const metric: FWIHebQuestionStatistic = {
+      fwiStep: questionIndex + 1,
+      responseTimeMs,
+      exerciseDurationMs: totalExerciseDurationMs,
+      score,
+      succeededOnAttempt,
+    };
+
+    if (onQuestionMetric) {
+      void onQuestionMetric(metric);
+    }
     
     setQuestionResults(prev => [...prev, result]);
     setIsSecondAttempt(false);
@@ -354,7 +489,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
     // Check if timed out or last question
     const timedOut = now - testStartTime.current >= totalTestTime;
     
-    if (questionIndex >= FWI_QUESTIONS.length - 1 || timedOut) {
+    if (questionIndex >= questionBank.length - 1 || timedOut) {
       setPhase('completion');
     } else {
       setQuestionIndex(prev => prev + 1);
@@ -365,6 +500,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   const handleSecondChanceRetry = () => {
     setSelectedCells([]);
     setShowInstruction(true);
+    attemptStartTime.current = Date.now();
     setPhase('question');
   };
 

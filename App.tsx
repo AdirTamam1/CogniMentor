@@ -38,6 +38,8 @@ import {
     CubeColor,
     ExerciseMetrics,
     Exercise as ExerciseType,
+    FWIHebQuestionStatistic,
+    FWIHebSessionStatistic,
     FWITestResult,
     Group,
     LoginRequest,
@@ -211,6 +213,15 @@ type ResearchDashboardPayload = {
   };
 };
 
+type FWIExerciseApiRecord = {
+  id: string;
+  instruction: string;
+  instructionMale: string;
+  instructionFemale: string;
+  instructionOther: string;
+  requiresOrder?: boolean;
+};
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -246,7 +257,66 @@ export default function App() {
   const [serverAvatars, setServerAvatars] =
     useState<Array<{ id: string; src: string }>>(AVATARS);
   const [apiExercise, setApiExercise] = useState<ExerciseType | null>(null);
+  const [fwiExercises, setFwiExercises] = useState<FWIExerciseApiRecord[]>([]);
   const [mediationLockActive, setMediationLockActive] = useState(false);
+
+  const normalizeFwiExerciseFromApi = (raw: any): FWIExerciseApiRecord => ({
+    id: String(raw?.id ?? "").trim(),
+    instruction: String(raw?.instruction ?? "").trim(),
+    instructionMale: String(raw?.instructionMale ?? raw?.instruction ?? "").trim(),
+    instructionFemale: String(raw?.instructionFemale ?? raw?.instruction ?? "").trim(),
+    instructionOther: String(raw?.instructionOther ?? raw?.instruction ?? "").trim(),
+    requiresOrder: Boolean(raw?.requiresOrder),
+  });
+
+  const fetchFwiExercises = async () => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/exercises/fwi`, {
+        method: "GET",
+      });
+
+      const rawText = await response.text();
+      let payload: any = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      return { response, payload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.payload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.payload?.error ||
+          `fwi exercises fetch failed (${result.response.status})`,
+      );
+    }
+
+    const list: any[] = Array.isArray(result.payload?.exercises)
+      ? result.payload.exercises
+      : [];
+
+    const normalized = list
+      .map(normalizeFwiExerciseFromApi)
+      .filter((item: FWIExerciseApiRecord) => item.id.length > 0 && item.instruction.length > 0)
+      .sort((a: FWIExerciseApiRecord, b: FWIExerciseApiRecord) =>
+        a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: "base" }),
+      );
+
+    return normalized;
+  };
 
   const getAvatarImageUri = (avatar: { id: string; src: string }) => {
     const source = String(avatar?.src ?? "").trim();
@@ -709,6 +779,113 @@ export default function App() {
       throw new Error(
         result.responsePayload?.error ||
           `emotion gauge save failed (${result.response.status})`,
+      );
+    }
+  };
+
+  const createFwiHebStatistic = async (
+    participantId: string,
+    currentSession: number,
+    metric: FWIHebQuestionStatistic,
+  ) => {
+    const payload = {
+      participantId,
+      currentSession,
+      "FWI-step": metric.fwiStep,
+      responseTimeMs: metric.responseTimeMs,
+      exerciseDurationMs: metric.exerciseDurationMs,
+      score: metric.score,
+      succeededOnAttempt: metric.succeededOnAttempt,
+    };
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/fwiheb`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `fwiheb statistics save failed (${result.response.status})`,
+      );
+    }
+  };
+
+  const createFwiHebSessionSummary = async (
+    participantId: string,
+    currentSession: number,
+    summary: FWIHebSessionStatistic,
+  ) => {
+    const payload = {
+      participantId,
+      currentSession,
+      totalScore: summary.totalScore,
+      questionCount: summary.questionCount,
+      personalAverageAccuracy: summary.personalAverageAccuracy,
+      averageStepDurationMs: summary.averageStepDurationMs,
+    };
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/fwiheb/session-summary`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `fwiheb session summary save failed (${result.response.status})`,
       );
     }
   };
@@ -2658,10 +2835,49 @@ export default function App() {
         />
         <FWIHeb
           user={currentUser}
+          questions={fwiExercises}
+          onQuestionMetric={async (metric: FWIHebQuestionStatistic) => {
+            const participantId = String(currentUser.participantId ?? "").trim();
+            if (!participantId) {
+              console.warn("Missing participantId for FWIHeb statistic save");
+              return;
+            }
+
+            const currentSession = Number(currentUser.currentSession ?? 1);
+            if (!Number.isInteger(currentSession) || currentSession < 1) {
+              console.warn("Invalid currentSession for FWIHeb statistic save");
+              return;
+            }
+
+            try {
+              await createFwiHebStatistic(participantId, currentSession, metric);
+            } catch (error) {
+              console.warn("FWIHeb statistic save error", error);
+            }
+          }}
           onComplete={(result: FWITestResult) => {
             console.log("FWI-Heb Result:", JSON.stringify(result, null, 2));
             // TODO: Persist FWI result to storage
             setScreen(AppScreen.Dashboard);
+          }}
+          onSessionSummary={async (summary: FWIHebSessionStatistic) => {
+            const participantId = String(currentUser.participantId ?? "").trim();
+            if (!participantId) {
+              console.warn("Missing participantId for FWIHeb summary save");
+              return;
+            }
+
+            const currentSession = Number(currentUser.currentSession ?? 1);
+            if (!Number.isInteger(currentSession) || currentSession < 1) {
+              console.warn("Invalid currentSession for FWIHeb summary save");
+              return;
+            }
+
+            try {
+              await createFwiHebSessionSummary(participantId, currentSession, summary);
+            } catch (error) {
+              console.warn("FWIHeb summary save error", error);
+            }
           }}
           onExit={() => setScreen(AppScreen.Dashboard)}
         />
@@ -2996,6 +3212,21 @@ export default function App() {
         console.warn("Failed to load exercise from API", error);
         return;
       }
+    }
+
+    if (target === AppScreen.FWIHeb) {
+      try {
+        const items = await fetchFwiExercises();
+        if (!items.length) {
+          console.warn("No FWI exercises returned from API");
+          return;
+        }
+        setFwiExercises(items);
+        setScreen(target);
+      } catch (error) {
+        console.warn("Failed to load FWI exercises from API", error);
+      }
+      return;
     }
 
     if (
