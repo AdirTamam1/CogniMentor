@@ -256,6 +256,8 @@ export default function App() {
   const [serverAvatars, setServerAvatars] =
     useState<Array<{ id: string; src: string }>>(AVATARS);
   const [apiExercise, setApiExercise] = useState<ExerciseType | null>(null);
+  const [avatarDraftId, setAvatarDraftId] = useState<string | null>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const [mediationLockActive, setMediationLockActive] = useState(false);
 
   const getAvatarImageUri = (avatar: { id: string; src: string }) => {
@@ -522,6 +524,53 @@ export default function App() {
     }
 
     return payload.exercise as ExerciseType;
+  };
+
+  const updateParticipantAvatar = async (
+    participantId: string,
+    avatarId: string,
+  ) => {
+    const payload = { participantId, avatarId };
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/participants/avatar`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `participant avatar update failed (${result.response.status})`,
+      );
+    }
+
+    return result.responsePayload?.participant;
   };
 
   const createExercise = async (exercise: ExerciseType) => {
@@ -2019,7 +2068,15 @@ export default function App() {
       ),
     );
 
+    try {
+      const fetchedAvatars = await fetchAvatars();
+      setServerAvatars(fetchedAvatars);
+    } catch (error) {
+      console.warn("Failed to preload avatars on participant verification", error);
+    }
+
     setCurrentUser(activeParticipant);
+    setAvatarDraftId(null);
     setScreen(AppScreen.Dashboard);
     setStatsVisible(false);
   };
@@ -2371,6 +2428,14 @@ export default function App() {
           </View>
         );
       case AppScreen.AvatarSelection:
+        const selectedAvatarId = String(
+          avatarDraftId ?? currentUser.avatarId ?? "",
+        ).trim();
+        const currentAvatarId = String(currentUser.avatarId ?? "").trim();
+        const isAvatarDirty =
+          selectedAvatarId.length > 0 && selectedAvatarId !== currentAvatarId;
+        const canSaveAvatar = isAvatarDirty && !avatarSaving;
+
         return (
           <ScrollView contentContainerStyle={styles.avatarContainer}>
             <Text style={styles.avatarTitle}>בחירת אווטר</Text>
@@ -2379,12 +2444,11 @@ export default function App() {
                 <TouchableOpacity
                   key={av.id}
                   onPress={() => {
-                    setCurrentUser({ ...currentUser, avatarId: av.id });
-                    setScreen(AppScreen.Dashboard);
+                    setAvatarDraftId(av.id);
                   }}
                   style={[
                     styles.avatarItem,
-                    currentUser.avatarId === av.id && styles.avatarItemActive,
+                    selectedAvatarId === av.id && styles.avatarItemActive,
                   ]}
                 >
                   <Image
@@ -2396,16 +2460,64 @@ export default function App() {
             </View>
             <View style={styles.avatarButtonsRow}>
               <TouchableOpacity
-                onPress={() => setScreen(AppScreen.Dashboard)}
+                onPress={() => {
+                  setAvatarDraftId(null);
+                  setScreen(AppScreen.Dashboard);
+                }}
                 style={[styles.avatarButton, styles.avatarButtonPrimary]}
               >
                 <Text style={styles.avatarButtonTextPrimary}>ביטול</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setScreen(AppScreen.Dashboard)}
-                style={[styles.avatarButton, styles.avatarButtonSecondary]}
+                onPress={async () => {
+                  if (!canSaveAvatar) return;
+
+                  const participantId = String(currentUser?.participantId ?? "").trim();
+                  const avatarId = selectedAvatarId;
+
+                  if (!participantId || !avatarId) {
+                    console.warn("Missing participantId or avatarId for avatar save");
+                    return;
+                  }
+
+                  try {
+                    setAvatarSaving(true);
+                    await updateParticipantAvatar(participantId, avatarId);
+                    setServerParticipants((prev) =>
+                      prev.map((participant) =>
+                        String(participant.participantId ?? "") === participantId
+                          ? { ...participant, avatarId }
+                          : participant,
+                      ),
+                    );
+                    setCurrentUser((prev) =>
+                      prev ? { ...prev, avatarId } : prev,
+                    );
+                    setAvatarDraftId(null);
+                    setScreen(AppScreen.Dashboard);
+                  } catch (error) {
+                    console.warn("Failed to save avatar", error);
+                  } finally {
+                    setAvatarSaving(false);
+                  }
+                }}
+                disabled={!canSaveAvatar}
+                style={[
+                  styles.avatarButton,
+                  canSaveAvatar
+                    ? styles.avatarButtonSecondaryEnabled
+                    : styles.avatarButtonSecondary,
+                ]}
               >
-                <Text style={styles.avatarButtonTextSecondary}>שמירה</Text>
+                <Text
+                  style={
+                    canSaveAvatar
+                      ? styles.avatarButtonTextSecondaryEnabled
+                      : styles.avatarButtonTextSecondary
+                  }
+                >
+                  {avatarSaving ? "שומר..." : "שמירה"}
+                </Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -3487,12 +3599,19 @@ const styles = StyleSheet.create({
   avatarButtonSecondary: {
     backgroundColor: "#e5e7eb",
   },
+  avatarButtonSecondaryEnabled: {
+    backgroundColor: "#22c55e",
+  },
   avatarButtonTextPrimary: {
     color: "#fff",
     fontWeight: "700",
   },
   avatarButtonTextSecondary: {
     color: "#4b5563",
+    fontWeight: "700",
+  },
+  avatarButtonTextSecondaryEnabled: {
+    color: "#fff",
     fontWeight: "700",
   },
   modalOverlay: {

@@ -295,6 +295,48 @@ router.put("/:participantId", requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
+// PATCH /participants/avatar
+// Body: { participantId: string, avatarId: string }
+// No token required (participant-facing update)
+router.patch("/avatar", async (req, res) => {
+  try {
+    const participantId = String(req.body?.participantId ?? "").trim();
+    const avatarId = String(req.body?.avatarId ?? "").trim();
+
+    if (!participantId) {
+      return res.status(400).json({ error: "participantId is required" });
+    }
+
+    if (!avatarId) {
+      return res.status(400).json({ error: "avatarId is required" });
+    }
+
+    const participant = await Participant.findOne({ participantId });
+    if (!participant) {
+      return res.status(404).json({ error: "participant not found" });
+    }
+
+    participant.avatar = avatarId;
+    (participant as any).avatarId = avatarId;
+    participant.updatedAt = getCurrentDateOnly();
+
+    await participant.save();
+
+    return res.json({
+      participant: {
+        id: participant.id,
+        participantId: participant.participantId,
+        avatar: participant.avatar,
+        avatarId,
+        updatedAt: participant.updatedAt,
+      },
+    });
+  } catch (err) {
+    console.error("participant avatar update error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
 // POST /participants/:participantId/advance
 // Requires: Authorization: Bearer <token>
 router.post("/:participantId/advance", requireAuth, async (req, res) => {
