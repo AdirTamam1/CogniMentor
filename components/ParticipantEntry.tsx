@@ -181,6 +181,14 @@ export const ParticipantEntry: React.FC<Props> = ({
                   style={styles.input}
                   keyboardType="number-pad"
                   maxLength={5}
+                  returnKeyType="go"
+                  onSubmitEditing={() => {
+                    if (verifiedUser) {
+                      handleEnter();
+                    } else {
+                      void handleVerify();
+                    }
+                  }}
                 />
               </View>
               <Text style={styles.helperText}>(חמש ספרות אחרונות של ת.ז)</Text>

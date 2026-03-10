@@ -23,6 +23,7 @@ import ManageParticipants from "./components/ManageParticipants";
 import ManageSystemUsers from "./components/ManageSystemUsers";
 import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
+import { ResearcherStatisticsDashboard } from "./components/ResearcherStatisticsDashboard";
 import {
     AVATARS,
     getAvatarUri,
@@ -180,6 +181,7 @@ const getApiBaseUrl = () => {
 };
 
 const API_BASE_URL = getApiBaseUrl();
+const researchAnalysisSummary = require("./server/statistical-analysis/output/analysis-summary.json");
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
@@ -2391,84 +2393,15 @@ export default function App() {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.statsCard}>
-              <Text style={styles.modalTitle}>Metrics per participant</Text>
-              <ScrollView style={{ maxHeight: 360 }}>
-                {participants.map((p) => {
-                  const arr = researcherMetrics[p.id] || [];
-                  return (
-                    <View key={p.id} style={styles.statsRow}>
-                      <Text style={styles.statsRowTitle}>
-                        {p.firstName} {p.lastName} ({p.id})
-                      </Text>
-                      <Text style={styles.statsRowText}>
-                        Records: {arr.length}
-                      </Text>
-                      <View
-                        style={{ flexDirection: "row", gap: 8, marginTop: 6 }}
-                      >
-                        <TouchableOpacity
-                          onPress={() => {
-                            setSelectedResearcherId(p.id);
-                            setSelectedResearcherJsonVisible(true);
-                          }}
-                          style={[
-                            styles.completeButton,
-                            styles.completeButtonRaised,
-                          ]}
-                        >
-                          <Text style={styles.completeButtonText}>
-                            View JSON
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={async () => {
-                            try {
-                              const raw = await AsyncStorage.getItem(
-                                METRICS_KEY(p.id),
-                              );
-                              const arr = raw
-                                ? (JSON.parse(raw) as ExerciseMetrics[])
-                                : [];
-                              setResearcherMetrics((prev) => ({
-                                ...prev,
-                                [p.id]: arr,
-                              }));
-                            } catch (e) {
-                              console.warn(
-                                "Failed to reload metrics for",
-                                p.id,
-                                e,
-                              );
-                            }
-                          }}
-                          style={[
-                            styles.completeButton,
-                            styles.completeButtonOutlined,
-                            { marginLeft: 8 },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.completeButtonText,
-                              { color: "#1f2937" },
-                            ]}
-                          >
-                            Refresh
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-              {Object.values(researcherMetrics).every(
-                (arr) => (arr || []).length === 0,
-              ) && (
-                <Text style={[styles.modalLine, { marginTop: 8 }]}>
-                  אין נתונים שמורים עדיין. יש להשלים שלבים כתלמיד ואז לחזור
-                  לכאן.
-                </Text>
-              )}
+              <ResearcherStatisticsDashboard
+                participants={participants}
+                metricsByParticipant={researcherMetrics}
+                analysisSummary={researchAnalysisSummary}
+                onViewParticipantJson={(participantId) => {
+                  setSelectedResearcherId(participantId);
+                  setSelectedResearcherJsonVisible(true);
+                }}
+              />
               <TouchableOpacity
                 onPress={() => setResearcherMetricsVisible(false)}
                 style={[

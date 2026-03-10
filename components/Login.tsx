@@ -37,7 +37,16 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
         </View>
         <View style={styles.formRow}>
           <Text style={styles.label}>סיסמה</Text>
-          <TextInput value={password} onChangeText={setPassword} style={[styles.input, { textAlign: 'right' }]} placeholder="הקלידו סיסמה" placeholderTextColor="#94a3b8" secureTextEntry />
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            style={[styles.input, { textAlign: 'right' }]}
+            placeholder="הקלידו סיסמה"
+            placeholderTextColor="#94a3b8"
+            secureTextEntry
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
+          />
         </View>
 
         {!!errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
@@ -45,6 +54,8 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
         <TouchableOpacity onPress={handleLogin} style={styles.loginButton}>
           <Text style={styles.loginLabel}>כניסה</Text>
         </TouchableOpacity>
+
+        <Text style={styles.betaNote}>מחקר בשלב סגור.  לקבלת משתמש יש לפנות למנהלי הניסוי.</Text>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
           {/* <View style={{ padding: 10, backgroundColor: '#f1f5f9', borderRadius: 8 }}>
@@ -123,4 +134,5 @@ const styles = StyleSheet.create({
   linksRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 12 },
   link: { color: '#0284c7', fontWeight: '600' },
   error: { color: '#dc2626', marginBottom: 8, textAlign: 'right' },
+  betaNote: { fontSize: 12, color: '#6b7280', textAlign: 'center', marginBottom: 12 },
 });
