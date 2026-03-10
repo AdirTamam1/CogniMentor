@@ -136,6 +136,21 @@ export interface FWIQuestionResult {
   timestamp: number;
 }
 
+export interface FWIHebQuestionStatistic {
+  fwiStep: number;
+  responseTimeMs: number;
+  exerciseDurationMs: number;
+  score: 0 | 1 | 2;
+  succeededOnAttempt: 0 | 1 | 2;
+}
+
+export interface FWIHebSessionStatistic {
+  totalScore: number;
+  questionCount: number;
+  personalAverageAccuracy: number;
+  averageStepDurationMs: number;
+}
+
 // FWI-Heb complete test result
 export interface FWITestResult {
   testId: string;
