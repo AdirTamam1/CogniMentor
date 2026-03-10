@@ -62,7 +62,6 @@ export const Researcher: React.FC<ResearcherProps> = ({
         roleIcon={stepsIcon}
         backgroundColor="#2563EB"
         onHome={onHome}
-        onStats={onShowStats}
       />
 
       <View style={styles.body}>

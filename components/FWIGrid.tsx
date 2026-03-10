@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { CubeColor, FWIGridCell, FWIShapeType, FWISize } from '../types';
 
 interface FWIGridProps {
@@ -41,20 +41,34 @@ const getShapeImage = (shape: FWIShapeType, color: CubeColor, size: FWISize) => 
 };
 
 export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPress, disabled = false }) => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
   const rows = [1, 2, 3];
-  // Calculate responsive cell size: (container width - padding - margins) / 6 columns
-  // Assuming container is 100% width - 24px padding = ~350px on most phones
-  // With 6 columns and margins: (350 - 24 - 60) / 6 = ~44px per cell
-  // But we want it as large as possible, so use a percentage-based approach
-  const cellSize = 80; // Base size, will be scaled based on screen
+  const gridPadding = 8;
+  const cellGap = 4;
+  const maxGridWidth = Platform.OS === 'web' ? 980 : 760;
+  const maxGridHeight = Platform.OS === 'web' ? Math.max(220, windowHeight - 260) : Math.max(220, windowHeight - 300);
+
+  const widthBound = Math.min(Math.max(300, windowWidth - 40), maxGridWidth);
+  const heightBound = maxGridHeight;
+
+  // Keep the board ratio at 6:3 (2:1) so cells remain square.
+  let gridWidth = widthBound;
+  let gridHeight = gridWidth / 2;
+  if (gridHeight > heightBound) {
+    gridHeight = heightBound;
+    gridWidth = gridHeight * 2;
+  }
+
+  const usableWidth = gridWidth - gridPadding * 2 - cellGap * (cols.length - 1);
+  const cellSize = Math.floor(usableWidth / cols.length);
 
   const getCellByPosition = (col: string, row: number): FWIGridCell | undefined => {
     return cells.find(c => c.id === `${col}${row}`);
   };
 
   return (
-    <View style={[styles.gridContainer, { flex: 1 }]}>
+    <View style={[styles.gridContainer, { width: gridWidth, height: gridHeight, padding: gridPadding }]}> 
       {/* Grid rows */}
       {rows.map(row => (
         <View key={row} style={styles.gridRow}>
@@ -69,7 +83,11 @@ export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPres
             return (
               <TouchableOpacity
                 key={cell.id}
-                style={[styles.cell, isSelected && styles.cellSelected]}
+                style={[
+                  styles.cell,
+                  { width: cellSize, height: cellSize, margin: cellGap / 2 },
+                  isSelected && styles.cellSelected,
+                ]}
                 onPress={() => !disabled && onCellPress(cell.id)}
                 activeOpacity={0.7}
                 disabled={disabled}
@@ -87,10 +105,8 @@ export const FWIGrid: React.FC<FWIGridProps> = ({ cells, selectedIds, onCellPres
 
 const styles = StyleSheet.create({
   gridContainer: {
-    flex: 1,
     backgroundColor: '#f8f9fa',
     borderRadius: 16,
-    padding: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -106,18 +122,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cell: {
-    flex: 1,
-    aspectRatio: 1,
     backgroundColor: '#fff',
     borderRadius: 8,
-    margin: 1,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
     borderColor: '#e5e7eb',
     position: 'relative',
-    maxHeight: '100%',
-    maxWidth: '100%',
   },
   cellSelected: {
     borderColor: '#FFEB3B',
@@ -125,17 +136,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDE7',
   },
   emptyCell: {
-    flex: 1,
-    aspectRatio: 1,
-    margin: 1,
+    width: 1,
+    height: 1,
   },
   shapeImage: {
-      width: '75%',
-    height: '75%',
+    width: '84%',
+    height: '84%',
   },
   smallShapeImage: {
-    width: '35%',
-    height: '35%',
+    width: '58%',
+    height: '58%',
   },
   cellLabel: {
     position: 'absolute',

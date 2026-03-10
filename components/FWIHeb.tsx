@@ -1,6 +1,6 @@
 import { AVPlaybackStatus, ResizeMode, Video } from 'expo-av';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import FWI_QUESTIONS from '../serverMockData-FWI.json';
 import { CubeColor, Diagnosis, FWIGridCell, FWIPhase, FWIQuestion, FWIQuestionResult, FWIShapeType, FWISize, FWITestResult, Gender, User } from '../types';
 import { computeCorrectAnswers, getCorrectAnswers } from './FWI-solver';
@@ -18,18 +18,18 @@ interface FWIHebProps {
 // Instruction duration matrix (seconds) based on diagnosis and word count
 const INSTRUCTION_DURATION: Record<number, Record<Diagnosis, number>> = {
   // Questions 1-3 (1-6 words)
-  1: { [Diagnosis.None]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10, [Diagnosis.Comorbid]: 12 },
-  2: { [Diagnosis.None]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10, [Diagnosis.Comorbid]: 12 },
-  3: { [Diagnosis.None]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10, [Diagnosis.Comorbid]: 12 },
+  1: { [Diagnosis.NONE]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10 },
+  2: { [Diagnosis.NONE]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10 },
+  3: { [Diagnosis.NONE]: 1.5, [Diagnosis.ADHD]: 5, [Diagnosis.SLD_RD]: 7, [Diagnosis.SLD_WD]: 7, [Diagnosis.DCD]: 7, [Diagnosis.ASD]: 2, [Diagnosis.IDD]: 10 },
   // Questions 4-6 (7-9 words)
-  4: { [Diagnosis.None]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15, [Diagnosis.Comorbid]: 14 },
-  5: { [Diagnosis.None]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15, [Diagnosis.Comorbid]: 14 },
-  6: { [Diagnosis.None]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15, [Diagnosis.Comorbid]: 14 },
+  4: { [Diagnosis.NONE]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15 },
+  5: { [Diagnosis.NONE]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15 },
+  6: { [Diagnosis.NONE]: 3, [Diagnosis.ADHD]: 8, [Diagnosis.SLD_RD]: 16, [Diagnosis.SLD_WD]: 16, [Diagnosis.DCD]: 16, [Diagnosis.ASD]: 4, [Diagnosis.IDD]: 15 },
   // Questions 7-10 (10-11 words)
-  7: { [Diagnosis.None]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20, [Diagnosis.Comorbid]: 30 },
-  8: { [Diagnosis.None]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20, [Diagnosis.Comorbid]: 30 },
-  9: { [Diagnosis.None]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20, [Diagnosis.Comorbid]: 30 },
-  10: { [Diagnosis.None]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20, [Diagnosis.Comorbid]: 30 },
+  7: { [Diagnosis.NONE]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20 },
+  8: { [Diagnosis.NONE]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20 },
+  9: { [Diagnosis.NONE]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20 },
+  10: { [Diagnosis.NONE]: 4, [Diagnosis.ADHD]: 10, [Diagnosis.SLD_RD]: 20, [Diagnosis.SLD_WD]: 20, [Diagnosis.DCD]: 20, [Diagnosis.ASD]: 5, [Diagnosis.IDD]: 20 },
 };
 
 // Generate randomized grid for a question - ensures required shapes exist
@@ -172,6 +172,7 @@ const getSecondChanceMessage = (gender: Gender): string => {
 };
 
 export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [phase, setPhase] = useState<FWIPhase>('opening');
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
@@ -187,6 +188,16 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   const totalTestTime = 8 * 60 * 1000; // 8 minutes in ms
   
   const videoRef = useRef<Video>(null);
+  const demoVideoUri =
+    Platform.OS === 'web'
+      ? typeof demoVideo === 'string'
+        ? demoVideo
+        : (demoVideo as any)?.uri ?? (demoVideo as any)?.default ?? ''
+      : '';
+  const demoVideoMaxWidth = Math.min(Math.max(windowWidth - 48, 260), 1100);
+  const demoVideoMaxHeight = Math.min(Math.max(windowHeight - 260, 180), 620);
+  const demoVideoWidth = Math.min(demoVideoMaxWidth, (demoVideoMaxHeight * 16) / 9);
+  const demoVideoHeight = demoVideoWidth / (16 / 9);
 
   // Get current question base data
   const currentQuestionBase = FWI_QUESTIONS[questionIndex];
@@ -265,7 +276,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
   // Instruction visibility timer
   useEffect(() => {
     if (phase === 'question' && showInstruction && currentQuestionBase) {
-      const diagnosis = user.diagnosis ?? Diagnosis.None;
+      const diagnosis = user.diagnoses?.[0] ?? Diagnosis.NONE;
       const questionNum = questionIndex + 1;
       let duration = (INSTRUCTION_DURATION[questionNum]?.[diagnosis] ?? 5) * 1000;
       
@@ -277,7 +288,7 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
       const timer = setTimeout(() => setShowInstruction(false), duration);
       return () => clearTimeout(timer);
     }
-  }, [phase, showInstruction, currentQuestionBase, questionIndex, user.diagnosis, isSecondAttempt]);
+  }, [phase, showInstruction, currentQuestionBase, questionIndex, user.diagnoses, isSecondAttempt]);
 
   const handleCellToggle = (cellId: string) => {
     if (firstSelectionTime.current === null) {
@@ -412,19 +423,41 @@ export const FWIHeb: React.FC<FWIHebProps> = ({ user, onComplete, onExit }) => {
           <View style={styles.centeredContainer}>
             <Text style={styles.titleText}>צפו בהדגמה</Text>
             <View style={styles.videoContainer}>
-              <Video
-                ref={videoRef}
-                source={demoVideo}
-                style={styles.video}
-                resizeMode={ResizeMode.CONTAIN}
-                shouldPlay
-                isLooping={false}
-                onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
-                  if (status.isLoaded && status.didJustFinish) {
-                    setPhase('transition');
-                  }
-                }}
-              />
+              {Platform.OS === 'web'
+                ? React.createElement('video', {
+                    src: demoVideoUri,
+                    autoPlay: true,
+                    playsInline: true,
+                    controls: false,
+                    onEnded: () => setPhase('transition'),
+                    style: {
+                      width: demoVideoWidth,
+                      height: demoVideoHeight,
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      display: 'block',
+                      objectFit: 'contain',
+                      backgroundColor: '#000',
+                    },
+                  })
+                : (
+                  <Video
+                    ref={videoRef}
+                    source={demoVideo}
+                    style={[
+                      styles.video,
+                      { width: demoVideoWidth, height: demoVideoHeight },
+                    ]}
+                    resizeMode={ResizeMode.CONTAIN}
+                    shouldPlay
+                    isLooping={false}
+                    onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                      if (status.isLoaded && status.didJustFinish) {
+                        setPhase('transition');
+                      }
+                    }}
+                  />
+                )}
             </View>
             <TouchableOpacity style={styles.skipButton} onPress={() => setPhase('transition')}>
               <Text style={styles.skipButtonText}>דלג</Text>
@@ -572,16 +605,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   videoContainer: {
-    width: '80%',
-    aspectRatio: 16 / 9,
+    width: '100%',
     backgroundColor: '#000',
     borderRadius: 12,
     overflow: 'hidden',
     marginBottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   video: {
-    width: '100%',
-    height: '100%',
+    maxWidth: '100%',
+    maxHeight: '100%',
   },
   skipButton: {
     paddingHorizontal: 24,

@@ -26,7 +26,6 @@ interface DashboardLayoutProps {
   title: string;
   onNavigate: (screen: AppScreen) => void;
   onLogout: () => void;
-  onShowStats?: () => void;
   children: React.ReactNode;
 }
 
@@ -40,7 +39,6 @@ interface AppHeaderProps {
   backgroundColor?: string;
   onExit?: () => void;
   onHome?: () => void;
-  onStats?: () => void;
   textColor?: string;
 }
 
@@ -54,7 +52,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   backgroundColor,
   onExit,
   onHome,
-  onStats,
   textColor,
 }) => {
   const avatarSrc = avatars?.find(
@@ -81,18 +78,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <TouchableOpacity
             onPress={onHome}
             style={styles.homeButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             activeOpacity={0.85}
           >
             <Text style={styles.homeIcon}>🏠</Text>
-          </TouchableOpacity>
-        )}
-        {onStats && (
-          <TouchableOpacity
-            onPress={onStats}
-            style={styles.statsButton}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.statsIcon}>📊</Text>
           </TouchableOpacity>
         )}
         {onExit && (
@@ -120,12 +109,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         )}
       </View>
 
-      <Text
-        pointerEvents="none"
-        style={[styles.headerTitle, textColor ? { color: textColor } : null]}
-      >
-        {title}
-      </Text>
+      <View pointerEvents="none" style={styles.headerTitleWrap}>
+        <Text style={[styles.headerTitle, textColor ? { color: textColor } : null]}>
+          {title}
+        </Text>
+      </View>
 
       <View style={styles.headerRight}>
         <Text
@@ -182,7 +170,6 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
   title,
   onNavigate,
   onLogout,
-  onShowStats,
   children,
 }) => {
   const NavItem = ({
@@ -236,7 +223,6 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
         avatars={avatars}
         roleLabel="תלמיד"
         onHome={() => onNavigate(AppScreen.Dashboard)}
-        onStats={onShowStats}
         textColor={currentScreen === AppScreen.Dashboard ? "#000" : undefined}
       />
 
@@ -341,6 +327,7 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
+    zIndex: 2,
   },
   brandLogoWrap: {
     width: 46,
@@ -367,29 +354,25 @@ const styles = StyleSheet.create({
   },
   homeButton: {
     marginLeft: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: "#E0F2F1",
     borderRadius: 10,
+    zIndex: 3,
+    elevation: 3,
   },
-  statsButton: {
-    marginLeft: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    backgroundColor: "#E3F2FD",
-    borderRadius: 10,
+  headerTitleWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
   },
   homeIcon: {
     fontSize: 18,
   },
-  statsIcon: {
-    fontSize: 18,
-  },
   headerTitle: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
     color: "#ffffff",

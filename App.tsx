@@ -2683,7 +2683,6 @@ export default function App() {
             setStatsVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
-          onStats={() => setStatsVisible(true)}
         />
         <EmotionGauge
           gender={currentUser.gender}
@@ -2853,7 +2852,6 @@ export default function App() {
             setStatsVisible(false);
             setScreen(AppScreen.Dashboard);
           }}
-          onStats={() => setStatsVisible(true)}
         />
         <View style={styles.exerciseContainer}>
           <Exercise
@@ -3045,7 +3043,6 @@ export default function App() {
         title={getScreenTitle(screen)}
         onNavigate={handleNavigate}
         onLogout={handleLogout}
-        onShowStats={() => setStatsVisible(true)}
       >
         <View style={styles.content}>{renderDashboardContent()}</View>
       </DashboardShell>
