@@ -1,0 +1,31 @@
+
+participantId — מזהה המשתתף (למשל "45678").
+exerciseId — מזהה התרגיל (למשל "SQ14-L").
+session — מספר מפגש (מספר שלם: 1,2,3...).
+step — מספר שלב בתוך המפגש (מספר שלם: 1,2,3...).
+mode — סוג האימון: training או mediated (או demo אם דמו).
+timestamp — זמן יצירת המדד (epoch ms).
+
+taskDurationMs — זמן כולל מהצגת התרגיל עד סיימתי (במילישניות).
+responseTimeMs — זמן מהצגת התרגיל עד פעולה ראשונה בלוח (במילישניות, או null אם לא הייתה פעולה).
+
+moveStats.placed — כמה הנחות בוצעו.
+moveStats.removed — כמה הסרות בוצעו.
+moveStats.total — סה״כ פעולות (placed + removed).
+moveCount — סה״כ פעולות (כמו moveStats.total).
+
+absoluteScore — 1 אם פתרון מלא נכון, אחרת 0.
+scoringAccuracy — [isCorrect, "x/y"]:
+isCorrect = 0/1
+"x/y" = כמה יחידות הונחו נכון מתוך כמה צריך.
+matchedPlaced — x (כמות התאמות נכונות).
+targetTotal — y (כמות נדרשת בפתרון).
+
+errorTypes — [sizeErrors, colorErrors] לפי הלוח הסופי.
+dimensionScores — ציוני מימדים (color/size/number/location, כל אחד 0/1).
+errorFlags — אותם מימדים כבוליאני (true/false).
+successRate — כרגע תואם להצלחה מלאה (1 או 0).
+
+userBoard — הלוח שהמשתתף הגיש בפועל.
+targetBoard — לוח היעד הנכון.
+createdAt / updatedAt — תאריך יצירה/עדכון הרשומה במסד.
