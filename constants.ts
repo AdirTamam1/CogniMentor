@@ -96,3 +96,8 @@ export const mockCubeFaces: CubeFace[] = [
   { id: "f3", label: "צד ירוק", emoji: "🟩" },
   { id: "f4", label: "צד צהוב", emoji: "🟨" },
 ];
+
+export const RESEARCH_PROGRESS_TARGETS = {
+  recruitmentParticipants: 30,
+  interventionSessionMax: 10,
+} as const;

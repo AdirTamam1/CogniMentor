@@ -1,53 +1,111 @@
 {
-  "generatedAt": "pending",
+  "generatedAt": "2026-03-11T02:35:46Z",
   "variableMapping": [
-    {
-      "requestedVariable": "Group",
-      "mappedField": "group",
-      "source": "participants",
-      "status": "available"
-    },
-    {
-      "requestedVariable": "Gender",
-      "mappedField": "gender",
-      "source": "participants",
-      "status": "available"
-    },
-    {
-      "requestedVariable": "Diagnosis category",
-      "mappedField": "diagnoses",
-      "source": "participants",
-      "status": "available"
-    },
-    {
-      "requestedVariable": "Socioeconomic status",
-      "mappedField": "ses",
-      "source": "participants",
-      "status": "available"
-    },
-    {
-      "requestedVariable": "EEG resting eyes-open/closed",
-      "mappedField": null,
-      "source": "statistics",
-      "status": "missing"
-    },
-    {
-      "requestedVariable": "Self-regulation",
-      "mappedField": null,
-      "source": "statistics",
-      "status": "missing"
-    },
-    {
-      "requestedVariable": "Written-instruction performance",
-      "mappedField": null,
-      "source": "statistics",
-      "status": "missing"
-    }
+    [
+      {
+        "requestedVariable": "Group",
+        "mappedField": "group",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Gender",
+        "mappedField": "gender",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Diagnosis category",
+        "mappedField": "diagnosis_category",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Socioeconomic status",
+        "mappedField": "ses",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Age",
+        "mappedField": "age",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Medication",
+        "mappedField": "medication",
+        "source": "participants",
+        "status": "available"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "EEG eyes-open/eyes-closed",
+        "source": "statistics",
+        "status": "missing"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Self-regulation",
+        "source": "statistics",
+        "status": "missing"
+      }
+    ],
+    [
+      {
+        "requestedVariable": "Written-instruction ability",
+        "source": "statistics",
+        "status": "missing"
+      }
+    ]
   ],
   "tests": [
-    { "name": "Chi-square balance tests", "status": "pending", "note": "run R pipeline" },
-    { "name": "Repeated-measures ANOVA", "status": "pending", "note": "run R pipeline" },
-    { "name": "Two-way ANCOVA", "status": "pending", "note": "run R pipeline" },
-    { "name": "Linear regression", "status": "pending", "note": "run R pipeline" }
+    {
+      "name": "Chi-square: gender by group",
+      "status": "ok",
+      "note": null
+    },
+    {
+      "name": "Chi-square: diagnosis by group",
+      "status": "ok",
+      "note": null
+    },
+    {
+      "name": "Chi-square: SES by group",
+      "status": "ok",
+      "note": null
+    },
+    {
+      "name": "Repeated-measures ANOVA",
+      "status": "skipped",
+      "note": "missing repeated-measure outcomes"
+    },
+    {
+      "name": "Two-way ANCOVA (EEG)",
+      "status": "skipped",
+      "note": "missing EEG variables"
+    },
+    {
+      "name": "Two-way ANCOVA (behavioral)",
+      "status": "skipped",
+      "note": "missing behavioral outcomes"
+    },
+    {
+      "name": "Linear regression",
+      "status": "skipped",
+      "note": "missing predictors/outcome"
+    }
   ]
 }

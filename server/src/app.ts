@@ -9,10 +9,14 @@ import statisticsRoutes from "./routes/statistics";
 import systemUsersRoutes from "./routes/systemUsers";
 import uploadStageRoutes from "./routes/upload-stage";
 
+import path from "path";
+
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "20mb" }));
+
+app.use("/plots", express.static(path.join(__dirname, "../statistical-analysis/output/plots")));
 
 app.use("/auth", authRoutes);
 app.use("/exercises/upload-from-image", uploadStageRoutes);

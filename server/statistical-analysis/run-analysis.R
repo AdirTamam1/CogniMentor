@@ -1,6 +1,7 @@
 suppressWarnings({
   has_jsonlite <- requireNamespace("jsonlite", quietly = TRUE)
   has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+  has_dplyr <- requireNamespace("dplyr", quietly = TRUE)
 })
 
 stop_if_missing <- function(pkg, has_pkg) {
@@ -8,8 +9,17 @@ stop_if_missing <- function(pkg, has_pkg) {
 }
 
 stop_if_missing("jsonlite", has_jsonlite)
+stop_if_missing("ggplot2", has_ggplot2)
+stop_if_missing("dplyr", has_dplyr)
 
 library(jsonlite)
+library(ggplot2)
+library(dplyr)
+
+CHI_SQUARE_ALPHA <- suppressWarnings(as.numeric(Sys.getenv("CHI_SQUARE_ALPHA", "0.05")))
+if (is.na(CHI_SQUARE_ALPHA) || CHI_SQUARE_ALPHA <= 0 || CHI_SQUARE_ALPHA >= 1) {
+  CHI_SQUARE_ALPHA <- 0.05
+}
 
 base_dir <- normalizePath(getwd(), winslash = "/", mustWork = FALSE)
 analysis_dir <- file.path(base_dir, "server", "statistical-analysis")
@@ -34,9 +44,18 @@ safe_read_json <- function(path) {
 
 extract_participants <- function(raw) {
   if (is.null(raw)) return(data.frame())
-  if (is.data.frame(raw)) return(raw)
-  if (is.list(raw) && length(raw) > 0 && is.data.frame(raw[[1]])) return(raw[[1]])
-  if (is.list(raw) && length(raw) > 0 && !is.null(raw[[1]]$fields)) return(data.frame())
+  
+  if (is.data.frame(raw)) {
+    if ("fields" %in% names(raw) && "description" %in% names(raw)) {
+      return(data.frame())
+    }
+    return(raw)
+  }
+  
+  if (is.list(raw) && length(raw) > 0) {
+    if (is.data.frame(raw[[1]])) return(raw[[1]])
+    if (!is.null(raw[[1]]$fields)) return(data.frame())
+  }
   data.frame()
 }
 
@@ -55,12 +74,16 @@ if (nrow(participants) == 0) {
   )
 }
 
-participants$diagnosis_category <- vapply(participants$diagnoses, function(d) {
-  values <- unlist(d)
-  if (length(values) == 0) return("UNKNOWN")
-  if (any(values %in% c("ADHD", "ADHD+SLD"))) return("ADHD_OR_COMORBID")
-  "OTHER"
-}, character(1))
+if ("diagnoses" %in% names(participants)) {
+  participants$diagnosis_category <- vapply(participants$diagnoses, function(d) {
+    values <- unlist(d)
+    if (length(values) == 0) return("UNKNOWN")
+    if (any(values %in% c("ADHD", "ADHD+SLD"))) return("ADHD_OR_COMORBID")
+    "OTHER"
+  }, character(1))
+} else {
+  participants$diagnosis_category <- rep("UNKNOWN", nrow(participants))
+}
 
 mapping <- data.frame(
   requestedVariable = c(
@@ -82,36 +105,126 @@ mapping <- data.frame(
 
 write.csv(mapping, mapping_csv_path, row.names = FALSE)
 
-run_chisq <- function(df, left, right) {
-  if (!(left %in% names(df)) || !(right %in% names(df))) return(list(status = "skipped", note = "missing variables"))
+run_chisq <- function(df, left, right, alpha = CHI_SQUARE_ALPHA) {
+  if (!(left %in% names(df)) || !(right %in% names(df))) {
+    if (left == "ses" || right == "ses") {
+      return(list(status = "error", note = "לא נמצא מידע מסוג זה במערכת", alpha = alpha))
+    }
+    return(list(status = "skipped", note = "missing variables", alpha = alpha))
+  }
   tab <- table(df[[left]], df[[right]])
-  if (nrow(tab) < 2 || ncol(tab) < 2) return(list(status = "skipped", note = "insufficient levels"))
+  if (nrow(tab) < 2 || ncol(tab) < 2) return(list(status = "skipped", note = "insufficient levels", alpha = alpha))
   test <- suppressWarnings(chisq.test(tab))
-  list(status = "ok", statistic = as.numeric(test$statistic), pValue = as.numeric(test$p.value))
+  list(
+    status = "ok",
+    statistic = as.numeric(test$statistic),
+    pValue = as.numeric(test$p.value),
+    df = as.integer(test$parameter),
+    criticalValue = as.numeric(qchisq(1 - alpha, as.integer(test$parameter))),
+    alpha = alpha
+  )
+}
+
+build_chisq_pdf_plot <- function(test_name, hypothesis, result, output_file) {
+  if (is.null(result$status) || result$status != "ok") return(NULL)
+
+  df_value <- as.numeric(result$df)
+  stat_value <- as.numeric(result$statistic)
+  critical_value <- as.numeric(result$criticalValue)
+  alpha_value <- as.numeric(result$alpha)
+
+  max_x <- max(20, stat_value, critical_value) * 1.25
+  x_seq <- seq(0, max_x, length.out = 600)
+
+  pdf_df <- data.frame(x = x_seq) %>%
+    mutate(density = dchisq(.data[["x"]], df = df_value))
+
+  p <- ggplot(pdf_df, aes(x = .data[["x"]], y = .data[["density"]])) +
+    geom_line(color = "#55a630", linewidth = 1.1) +
+    geom_vline(
+      xintercept = critical_value,
+      color = "#ff0000",
+      linetype = "dashed",
+      linewidth = 0.9
+    ) +
+    geom_vline(
+      xintercept = stat_value,
+      color = "#4b5563",
+      linetype = "dashed",
+      linewidth = 0.9
+    ) +
+    labs(
+      title = test_name,
+      subtitle = sprintf("%s | alpha = %.2f", hypothesis, alpha_value),
+      x = "Chi-square Value",
+      y = "Probability Density"
+    ) +
+    annotate(
+      "label",
+      x = max_x * 0.98,
+      y = max(pdf_df$density, na.rm = TRUE) * 0.94,
+      hjust = 1,
+      vjust = 1,
+      size = 3.2,
+      fill = "#f8fafc",
+      label = paste(
+        sprintf("Chi-square with %d DF", as.integer(df_value)),
+        sprintf("Chi-square statistic = %.3f", stat_value),
+        sprintf("Critical value = %.3f", critical_value),
+        sep = "\n"
+      )
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(face = "bold")
+    )
+
+  ggsave(filename = output_file, plot = p, width = 10, height = 7, dpi = 140)
+  output_file
 }
 
 tests <- list(
-  list(name = "Chi-square: gender by group", result = run_chisq(participants, "gender", "group")),
-  list(name = "Chi-square: diagnosis by group", result = run_chisq(participants, "diagnosis_category", "group")),
-  list(name = "Chi-square: SES by group", result = run_chisq(participants, "ses", "group")),
+  list(name = "Chi-square: gender by group", result = run_chisq(participants, "gender", "group", CHI_SQUARE_ALPHA)),
+  list(name = "Chi-square: diagnosis by group", result = run_chisq(participants, "diagnosis_category", "group", CHI_SQUARE_ALPHA)),
+  list(name = "Chi-square: SES by group", result = run_chisq(participants, "ses", "group", CHI_SQUARE_ALPHA)),
   list(name = "Repeated-measures ANOVA", result = list(status = "skipped", note = "missing repeated-measure outcomes")),
   list(name = "Two-way ANCOVA (EEG)", result = list(status = "skipped", note = "missing EEG variables")),
   list(name = "Two-way ANCOVA (behavioral)", result = list(status = "skipped", note = "missing behavioral outcomes")),
   list(name = "Linear regression", result = list(status = "skipped", note = "missing predictors/outcome"))
 )
 
-if (has_ggplot2) {
-  library(ggplot2)
-  gender_plot <- ggplot(participants, aes(x = factor(group), fill = factor(gender))) +
-    geom_bar(position = "dodge") +
-    labs(
-      title = "Gender distribution by group",
-      x = "Group",
-      y = "Count",
-      fill = "Gender"
-    ) +
-    theme_minimal()
-  ggsave(filename = file.path(plots_dir, "gender_by_group.png"), plot = gender_plot, width = 7, height = 4)
+chi_tests_meta <- list(
+  list(
+    name = "Chi-square: gender by group",
+    hypothesis = "H0: Similar gender distribution between experiment and control groups",
+    file = file.path(plots_dir, "chi_square_gender_pdf.png")
+  ),
+  list(
+    name = "Chi-square: diagnosis by group",
+    hypothesis = "H0: Similar diagnosis-category distribution between experiment and control groups",
+    file = file.path(plots_dir, "chi_square_diagnosis_pdf.png")
+  ),
+  list(
+    name = "Chi-square: SES by group",
+    hypothesis = "H0: Similar SES distribution between experiment and control groups",
+    file = file.path(plots_dir, "chi_square_ses_pdf.png")
+  )
+)
+
+for (meta in chi_tests_meta) {
+  idx <- which(vapply(tests, function(t) identical(t$name, meta$name), logical(1)))
+  if (length(idx) == 0) next
+
+  plot_file <- build_chisq_pdf_plot(
+    test_name = meta$name,
+    hypothesis = meta$hypothesis,
+    result = tests[[idx[1]]]$result,
+    output_file = meta$file
+  )
+
+  tests[[idx[1]]]$result$hypothesis <- meta$hypothesis
+  tests[[idx[1]]]$result$plotPath <- if (is.null(plot_file)) NULL else normalizePath(plot_file, winslash = "/", mustWork = FALSE)
 }
 
 results <- list(

@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
+  Animated,
+  Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,7 +11,37 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Constants from "expo-constants";
+import { RESEARCH_PROGRESS_TARGETS } from "../constants";
 import { ExerciseMetrics, User } from "../types";
+
+const getApiBaseUrl = () => {
+  const envBase = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (envBase) return envBase;
+  const hostUri = Constants.expoConfig?.hostUri;
+  const host = hostUri?.split(":")[0];
+  if (host) return `http://${host}:4000`;
+  return Platform.OS === "android"
+    ? "http://10.0.2.2:4000"
+    : "http://localhost:4000";
+};
+
+const API_BASE_URL = getApiBaseUrl();
+
+const MONGO_UPLOAD_COLLECTIONS = [
+  "FWI-exercises",
+  "FWI-statistics",
+  "avatars",
+  "exercises",
+  "experiment-progress",
+  "mediationSessions",
+  "participantMediationLinks",
+  "participants",
+  "sessions",
+  "statistics",
+  "systemUsers",
+  "users",
+] as const;
 
 type AnalysisSummary = {
   generatedAt?: string;
@@ -34,13 +68,73 @@ type PipelineTestCoverage = {
 
 type PipelineReport = {
   generatedAt?: string;
+  counts?: {
+    participantsTotal?: number;
+    statisticsDocuments?: number;
+    participantsWithStatistics?: number;
+  };
+  stageProgress?: {
+    recruitmentParticipants?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+      mediatorsCount?: number;
+    };
+    preFwiCollection?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    interventionSessionProgress?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    postFwiCollection?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    analysisCollected?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+  };
   cards?: StatisticalCard[];
   tests?: PipelineTestCoverage[];
+  chiSquareConfig?: {
+    alpha?: number;
+  };
+  chiSquareTests?: {
+    id: string;
+    title: string;
+    hypothesis: string;
+    alpha: number;
+    status: "ok" | "error";
+    errorMessage?: string | null;
+    statistic?: number | null;
+    criticalValue?: number | null;
+    df?: number | null;
+    pValue?: number | null;
+  }[];
 };
 
 interface ResearcherStatisticsDashboardProps {
   participants: User[];
   metricsByParticipant: Record<string, ExerciseMetrics[]>;
+  onExecuteSqlQuery: (
+    sql: string,
+  ) => Promise<{ rowCount?: number; rows?: Array<Record<string, unknown>> }>;
+  onUploadJsonToCollection: (
+    collectionName: string,
+    payload: Record<string, unknown> | Record<string, unknown>[],
+  ) => Promise<{ insertedCount?: number }>;
   analysisSummary?: AnalysisSummary;
   pipelineReport?: PipelineReport | null;
   onViewParticipantJson: (participantId: string) => void;
@@ -57,6 +151,73 @@ type StatisticalCard = {
   unlockStage: number;
   visualization: VisualizationKind;
   values: number[];
+};
+
+const clampPct = (value: number) => {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+};
+
+const formatProgressHint = (
+  parameterName: string,
+  current: number,
+  target: number,
+  isComplete: boolean,
+) => {
+  const cta = isComplete ? "לחץ להמשך" : "לחץ לדילוג";
+  return `${parameterName}: ${current}/${target} (${cta})`;
+};
+
+type ChiSquareTestResult = {
+  id: string;
+  title: string;
+  hypothesis: string;
+  alpha: number;
+  status: "ok" | "error";
+  errorMessage?: string | null;
+  statistic?: number | null;
+  criticalValue?: number | null;
+  df?: number | null;
+  pValue?: number | null;
+  plotUrl?: string | null;
+};
+
+const ChiSquarePlotCard: React.FC<{ test: ChiSquareTestResult }> = ({ test }) => {
+
+  if (test.status !== "ok") {
+    return (
+      <View style={styles.chiCard}>
+        <Text style={styles.chiTitle}>{test.title}</Text>
+        <Text style={styles.chiHypothesis}>{test.hypothesis}</Text>
+        <Text style={styles.chiErrorText}>{test.errorMessage ?? "אין מספיק נתונים להרצת המבחן"}</Text>
+      </View>
+    );
+  }
+
+  const statistic = Number(test.statistic ?? 0);
+  const criticalValue = Number(test.criticalValue ?? 0);
+  const df = Number(test.df ?? 1);
+
+  return (
+    <View style={styles.chiCard}>
+      <Text style={styles.chiTitle}>{test.title}</Text>
+      <Text style={styles.chiHypothesis}>{test.hypothesis}</Text>
+      <Text style={styles.chiMetaText}>
+        α={Number(test.alpha).toFixed(2)} | χ²={statistic.toFixed(3)} | critical={criticalValue.toFixed(3)} | df={df}
+      </Text>
+      {test.plotUrl ? (
+        <Image
+          source={{ uri: `${API_BASE_URL}${test.plotUrl}` }}
+          style={{ width: "100%", height: 300 }}
+          resizeMode="contain"
+        />
+      ) : (
+        <View style={styles.chiPlotWrap}>
+          <Text style={{ textAlign: "center", color: "#64748b", marginTop: 40 }}>הגרף אינו זמין כעת</Text>
+        </View>
+      )}
+    </View>
+  );
 };
 
 const StatisticalMiniViz: React.FC<{ card: StatisticalCard }> = ({ card }) => {
@@ -127,15 +288,22 @@ const StatisticalMiniViz: React.FC<{ card: StatisticalCard }> = ({ card }) => {
 
 export const ResearcherStatisticsDashboard: React.FC<
   ResearcherStatisticsDashboardProps
-> = ({ analysisSummary, pipelineReport, onBackToResearcherHome }) => {
+> = ({
+  participants,
+  onExecuteSqlQuery,
+  onUploadJsonToCollection,
+  analysisSummary,
+  pipelineReport,
+  onBackToResearcherHome,
+}) => {
   const researchStages = useMemo(
     () => [
       "גיוס משתתפים",
-      "איסוף מבחני הערכה מקדימים",
+      "איסוף מבחני FWI מקדימים",
       "מספר שבוע (מפגש) ביישום המחקר",
-      "איסוף מבחני הערכה מסכמים",
-      "מפגשי מעקב",
-      "איסוף הנתונים הושלם",
+      "איסוף מבחני FWI מסכמים",
+      // "מפגשי מעקב", TODO
+      "ניתוח הנתונים שנאספו",
     ],
     [],
   );
@@ -145,8 +313,190 @@ export const ResearcherStatisticsDashboard: React.FC<
   const [queryInput, setQueryInput] = useState("");
   const [queryOutput, setQueryOutput] = useState("");
   const [queryMode, setQueryMode] = useState<"sql" | "natural" | null>(null);
+  const [hasQueryInteraction, setHasQueryInteraction] = useState(false);
+  const [isCollectionsOpen, setIsCollectionsOpen] = useState(false);
+  const [isUploadingJson, setIsUploadingJson] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState("");
+  const [naturalButtonShake] = useState(new Animated.Value(0));
 
   const completedStageIndex = Math.max(currentStageIndex - 1, -1);
+
+  const stageProgressMeta = useMemo(() => {
+    const recruitmentCurrent = Number(
+      pipelineReport?.stageProgress?.recruitmentParticipants?.current ??
+        pipelineReport?.counts?.participantsTotal ??
+        participants.length,
+    );
+    const recruitmentTarget = Number(
+      pipelineReport?.stageProgress?.recruitmentParticipants?.target ??
+        RESEARCH_PROGRESS_TARGETS.recruitmentParticipants,
+    );
+    const recruitmentPctFromServer = Number(
+      pipelineReport?.stageProgress?.recruitmentParticipants?.progressPct,
+    );
+    const recruitmentPct = Number.isFinite(recruitmentPctFromServer)
+      ? clampPct(recruitmentPctFromServer)
+      : clampPct((recruitmentCurrent / Math.max(recruitmentTarget, 1)) * 100);
+    const recruitmentIssue = Boolean(
+      pipelineReport?.stageProgress?.recruitmentParticipants?.hasIssue,
+    );
+    const preFwiCurrent = Number(
+      pipelineReport?.stageProgress?.preFwiCollection?.current ?? 0,
+    );
+    const preFwiTarget = Number(
+      pipelineReport?.stageProgress?.preFwiCollection?.target ?? recruitmentCurrent,
+    );
+    const preFwiPct = clampPct(
+      Number.isFinite(Number(pipelineReport?.stageProgress?.preFwiCollection?.progressPct))
+        ? Number(pipelineReport?.stageProgress?.preFwiCollection?.progressPct)
+        : (preFwiCurrent / Math.max(preFwiTarget, 1)) * 100,
+    );
+    const preFwiIssue = Boolean(
+      pipelineReport?.stageProgress?.preFwiCollection?.hasIssue,
+    );
+
+    const sessionCurrent = Number(
+      pipelineReport?.stageProgress?.interventionSessionProgress?.current ?? 0,
+    );
+    const sessionTarget = Number(
+      pipelineReport?.stageProgress?.interventionSessionProgress?.target ??
+        RESEARCH_PROGRESS_TARGETS.interventionSessionMax,
+    );
+    const sessionPct = clampPct(
+      Number.isFinite(
+        Number(pipelineReport?.stageProgress?.interventionSessionProgress?.progressPct),
+      )
+        ? Number(pipelineReport?.stageProgress?.interventionSessionProgress?.progressPct)
+        : (sessionCurrent / Math.max(sessionTarget, 1)) * 100,
+    );
+    const sessionIssue = Boolean(
+      pipelineReport?.stageProgress?.interventionSessionProgress?.hasIssue,
+    );
+
+    const postFwiCurrent = Number(
+      pipelineReport?.stageProgress?.postFwiCollection?.current ?? 0,
+    );
+    const postFwiTarget = Number(
+      pipelineReport?.stageProgress?.postFwiCollection?.target ?? recruitmentCurrent,
+    );
+    const postFwiPct = clampPct(
+      Number.isFinite(Number(pipelineReport?.stageProgress?.postFwiCollection?.progressPct))
+        ? Number(pipelineReport?.stageProgress?.postFwiCollection?.progressPct)
+        : (postFwiCurrent / Math.max(postFwiTarget, 1)) * 100,
+    );
+    const postFwiIssue = Boolean(
+      pipelineReport?.stageProgress?.postFwiCollection?.hasIssue,
+    );
+
+    if (currentStageIndex === 0) {
+      return {
+        usesDynamicProgress: true,
+        isFinalStage: false,
+        progressPct: recruitmentPct,
+        hasIssue: recruitmentIssue,
+        hintText: formatProgressHint(
+          "מספר משתתפים",
+          recruitmentCurrent,
+          recruitmentTarget,
+          recruitmentPct >= 100,
+        ),
+      };
+    }
+
+    if (currentStageIndex === 1) {
+      return {
+        usesDynamicProgress: true,
+        isFinalStage: false,
+        progressPct: preFwiPct,
+        hasIssue: preFwiIssue,
+        hintText: formatProgressHint(
+          "מבחני FWI מקדימים",
+          preFwiCurrent,
+          preFwiTarget,
+          preFwiPct >= 100,
+        ),
+      };
+    }
+
+    if (currentStageIndex === 2) {
+      return {
+        usesDynamicProgress: true,
+        isFinalStage: false,
+        progressPct: sessionPct,
+        hasIssue: sessionIssue,
+        hintText: formatProgressHint(
+          "מספר מפגש מקסימלי",
+          sessionCurrent,
+          sessionTarget,
+          sessionPct >= 100,
+        ),
+      };
+    }
+
+    if (currentStageIndex === 3) {
+      return {
+        usesDynamicProgress: true,
+        isFinalStage: false,
+        progressPct: postFwiPct,
+        hasIssue: postFwiIssue,
+        hintText: formatProgressHint(
+          "מבחני FWI מסכמים",
+          postFwiCurrent,
+          postFwiTarget,
+          postFwiPct >= 100,
+        ),
+      };
+    }
+
+    if (currentStageIndex === researchStages.length - 1) {
+      return {
+        usesDynamicProgress: true,
+        isFinalStage: true,
+        progressPct: 100,
+        hasIssue: false,
+        hintText: "כל הדרישות הושלמו",
+      };
+    }
+
+    return {
+      usesDynamicProgress: false,
+      isFinalStage: false,
+      progressPct: stageProgressPct,
+      hasIssue: false,
+      hintText: formatProgressHint(
+        "התקדמות שלב",
+        clampPct(stageProgressPct),
+        100,
+        stageProgressPct >= 100,
+      ),
+    };
+  }, [
+    currentStageIndex,
+    researchStages.length,
+    participants.length,
+    pipelineReport?.counts?.participantsTotal,
+    pipelineReport?.stageProgress?.analysisCollected?.current,
+    pipelineReport?.stageProgress?.analysisCollected?.hasIssue,
+    pipelineReport?.stageProgress?.analysisCollected?.progressPct,
+    pipelineReport?.stageProgress?.analysisCollected?.target,
+    pipelineReport?.stageProgress?.interventionSessionProgress?.current,
+    pipelineReport?.stageProgress?.interventionSessionProgress?.hasIssue,
+    pipelineReport?.stageProgress?.interventionSessionProgress?.progressPct,
+    pipelineReport?.stageProgress?.interventionSessionProgress?.target,
+    pipelineReport?.stageProgress?.postFwiCollection?.current,
+    pipelineReport?.stageProgress?.postFwiCollection?.hasIssue,
+    pipelineReport?.stageProgress?.postFwiCollection?.progressPct,
+    pipelineReport?.stageProgress?.postFwiCollection?.target,
+    pipelineReport?.stageProgress?.preFwiCollection?.current,
+    pipelineReport?.stageProgress?.preFwiCollection?.hasIssue,
+    pipelineReport?.stageProgress?.preFwiCollection?.progressPct,
+    pipelineReport?.stageProgress?.preFwiCollection?.target,
+    pipelineReport?.stageProgress?.recruitmentParticipants?.current,
+    pipelineReport?.stageProgress?.recruitmentParticipants?.hasIssue,
+    pipelineReport?.stageProgress?.recruitmentParticipants?.progressPct,
+    pipelineReport?.stageProgress?.recruitmentParticipants?.target,
+    stageProgressPct,
+  ]);
 
   const fallbackStatisticalCards = useMemo<StatisticalCard[]>(
     () => [
@@ -280,9 +630,17 @@ export const ResearcherStatisticsDashboard: React.FC<
     });
   }, [fallbackStatisticalCards, pipelineReport?.cards]);
 
-  const visibleCards = statisticalCards.filter(
-    (card) => completedStageIndex >= card.unlockStage,
+  const visibleCards = statisticalCards
+    .filter((card) => completedStageIndex >= card.unlockStage)
+    .sort((a, b) => a.unlockStage - b.unlockStage);
+  const visibleCardsWithoutChi = visibleCards.filter(
+    (card) => card.id !== "chi-gender" && card.id !== "chi-neuro" && card.id !== "chi-ses",
   );
+
+  const chiSquareAlpha = Number(pipelineReport?.chiSquareConfig?.alpha ?? 0.05);
+  const chiSquareTests = Array.isArray(pipelineReport?.chiSquareTests)
+    ? pipelineReport.chiSquareTests
+    : [];
 
   const sesDependentNotes = [
     "מבחן חי בריבוע χ2: מצב סוציו-אקונומי (התפלגות SES בין קבוצת הניסוי לקבוצת הביקורת).",
@@ -313,7 +671,9 @@ export const ResearcherStatisticsDashboard: React.FC<
       label: "רגרסיה ליניארית מסכמת",
       hint: "ייפתח לאחר השלמת שלב איסוף הנתונים הושלם",
     },
-  ].filter((item) => completedStageIndex < item.unlockStage);
+  ]
+    .filter((item) => completedStageIndex < item.unlockStage)
+    .sort((a, b) => a.unlockStage - b.unlockStage);
 
   const handleAdvanceStage = () => {
     if (currentStageIndex >= researchStages.length - 1) {
@@ -328,20 +688,161 @@ export const ResearcherStatisticsDashboard: React.FC<
     }, 250);
   };
 
-  const submitSqlQuery = () => {
+  const showPopupError = (message: string) => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      window.alert(message);
+      return;
+    }
+    Alert.alert("שגיאה", message);
+  };
+
+  const shakeNaturalButton = () => {
+    Animated.sequence([
+      Animated.timing(naturalButtonShake, {
+        toValue: 1,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+      Animated.timing(naturalButtonShake, {
+        toValue: -1,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+      Animated.timing(naturalButtonShake, {
+        toValue: 1,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+      Animated.timing(naturalButtonShake, {
+        toValue: -1,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+      Animated.timing(naturalButtonShake, {
+        toValue: 0,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const validateSingleSqlQuery = (sql: string) => {
+    const trimmed = sql.trim();
+    if (!trimmed) {
+      return "יש להזין שאילתת SQL";
+    }
+
+    const semicolonCount = (trimmed.match(/;/g) || []).length;
+    if (semicolonCount > 1 || (semicolonCount === 1 && !trimmed.endsWith(";"))) {
+      return "מותרת שאילתת SQL אחת בלבד";
+    }
+
+    const normalized = trimmed.endsWith(";")
+      ? trimmed.slice(0, -1).trim()
+      : trimmed;
+    const sqlRegex =
+      /^select\s+.+\s+from\s+[a-zA-Z0-9_.-]+(?:\s+where\s+.+)?(?:\s+limit\s+\d+)?$/i;
+
+    if (!sqlRegex.test(normalized)) {
+      return "תחביר SQL לא תקין. יש להשתמש בפורמט SELECT ... FROM ...";
+    }
+
+    return null;
+  };
+
+  const submitSqlQuery = async () => {
     const userText = queryInput.trim() || "SELECT * FROM participants LIMIT 25";
+    const validationError = validateSingleSqlQuery(userText);
+    if (validationError) {
+      showPopupError(validationError);
+      shakeNaturalButton();
+      return;
+    }
+
     setQueryMode("sql");
-    setQueryOutput(
-      `פלט דמה (SQL)\n-------------------------\nשאילתה: ${userText}\nסטטוס: התקבל בהצלחה\nזמן עיבוד: 0.41s\nשורות שהוחזרו: 25\nעמודות: participant_id, group, gender, ses, adhd_profile`,
-    );
+    setHasQueryInteraction(true);
+    setQueryOutput("מריץ שאילתה...");
+
+    try {
+      const startedAt = Date.now();
+      const result = await onExecuteSqlQuery(userText);
+      const elapsed = ((Date.now() - startedAt) / 1000).toFixed(2);
+      const rows = Array.isArray(result?.rows) ? result.rows : [];
+      const firstRow = rows[0] && typeof rows[0] === "object" ? rows[0] : null;
+      const columns = firstRow ? Object.keys(firstRow).join(", ") : "-";
+
+      setQueryOutput(
+        `פלט SQL\n-------------------------\nשאילתה: ${userText}\nסטטוס: התקבל בהצלחה\nזמן עיבוד: ${elapsed}s\nשורות שהוחזרו: ${Number(result?.rowCount ?? rows.length)}\nעמודות: ${columns}`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "הרצת SQL נכשלה";
+      setQueryOutput(`שגיאה בהרצת SQL: ${message}`);
+      showPopupError(message);
+    }
   };
 
   const submitNaturalLanguageRequest = () => {
     const userText = queryInput.trim() || "הצג סיכום משתתפים לפי קבוצת מחקר";
     setQueryMode("natural");
+    setHasQueryInteraction(true);
     setQueryOutput(
       `פלט דמה (שפה טבעית)\n-------------------------\nבקשה: ${userText}\nהבנה: זוהתה בקשת סיכום DB\nפירוש SQL פנימי: SELECT group_name, COUNT(*) ...\nתוצאה: סיכום נתונים מוכן להצגה\nהערה: כעת זהו מוד עיצוב בלבד`,
     );
+  };
+
+  const openCollectionMenu = () => {
+    if (isCollectionsOpen) {
+      setIsCollectionsOpen(false);
+      return;
+    }
+    setUploadStatusText("");
+    setIsCollectionsOpen(true);
+  };
+
+  const chooseJsonAndUpload = (collectionName: string) => {
+    if (Platform.OS !== "web" || typeof document === "undefined") {
+      setUploadStatusText("העלאת קובץ נתמכת כרגע רק ב-Web");
+      return;
+    }
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith(".json")) {
+        setUploadStatusText("ניתן להעלות רק קובץ JSON");
+        return;
+      }
+
+      setIsUploadingJson(true);
+      setUploadStatusText(`מעלה ל-${collectionName}...`);
+      setIsCollectionsOpen(false);
+
+      try {
+        const rawText = await file.text();
+        const parsed = JSON.parse(rawText) as
+          | Record<string, unknown>
+          | Record<string, unknown>[];
+
+        const uploadResult = await onUploadJsonToCollection(collectionName, parsed);
+        const insertedCount = Number(uploadResult?.insertedCount ?? 0);
+        setUploadStatusText(
+          `העלאה הושלמה: ${insertedCount} מסמכים נוספו ל-${collectionName}`,
+        );
+      } catch (error) {
+        setUploadStatusText(
+          `העלאה נכשלה: ${error instanceof Error ? error.message : "תקלה לא ידועה"}`,
+        );
+      } finally {
+        setIsUploadingJson(false);
+      }
+    };
+
+    input.click();
   };
 
   return (
@@ -396,14 +897,67 @@ export const ResearcherStatisticsDashboard: React.FC<
 
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={handleAdvanceStage}
-          style={styles.progressTrack}
+          onPress={stageProgressMeta.isFinalStage ? undefined : handleAdvanceStage}
+          disabled={stageProgressMeta.isFinalStage}
+          style={[
+            styles.progressTrack,
+            stageProgressMeta.usesDynamicProgress && styles.progressTrackDynamic,
+            stageProgressMeta.isFinalStage && styles.progressTrackFinal,
+            stageProgressMeta.hasIssue && styles.progressTrackIssue,
+          ]}
         >
-          <View style={[styles.progressFill, { width: `${stageProgressPct}%` }]} />
-          <Text style={styles.progressHint}>לחץ על המד כדי לקדם שלב</Text>
+          {stageProgressMeta.usesDynamicProgress &&
+          !stageProgressMeta.hasIssue &&
+          !stageProgressMeta.isFinalStage ? (
+            <View
+              style={[
+                styles.progressFillDynamic,
+                { width: `${stageProgressMeta.progressPct}%` },
+              ]}
+            />
+          ) : (
+            <View style={[styles.progressFill, { width: `${stageProgressMeta.progressPct}%` }]} />
+          )}
+          <Text
+            style={[
+              styles.progressHint,
+              stageProgressMeta.hasIssue && styles.progressHintIssue,
+            ]}
+          >
+            {stageProgressMeta.hasIssue
+              ? "זוהתה תקלה בהתקדמות השלב"
+              : stageProgressMeta.hintText}
+          </Text>
         </TouchableOpacity>
+
+        {/* {currentStageIndex === 0 ? ( 
+          <Text style={styles.mediatorsCountText}>
+            מספר המתווכים: {Number(pipelineReport?.stageProgress?.recruitmentParticipants?.mediatorsCount ?? 0)}
+          </Text>
+        ) : null} */}
       </View>
 
+      {currentStageIndex !== 0 ? (
+      currentStageIndex === 1 ? (
+      <>
+      <View style={styles.sectionHeaderWrap}>
+        <Text style={styles.sectionTitle}>מבחני χ² לאיזון מאפייני בסיס</Text>
+        <Text style={styles.sectionSubtitle}>
+          שלב איסוף מבחני FWI מקדימים | רמת מובהקות α={chiSquareAlpha.toFixed(2)}
+        </Text>
+      </View>
+
+      {chiSquareTests.length ? (
+        chiSquareTests.map((test) => <ChiSquarePlotCard key={test.id} test={test} />)
+      ) : (
+        <View style={styles.emptyWrap}>
+          <Text style={styles.emptyTitle}>אין תוצאות זמינות למבחני χ²</Text>
+          <Text style={styles.emptySubtitle}>נדרש להריץ את צינור הניתוח לפני הצגה</Text>
+        </View>
+      )}
+      </>
+      ) : (
+      <>
       <View style={styles.sectionHeaderWrap}>
         <Text style={styles.sectionTitle}>כרטיסי ניתוח סטטיסטי</Text>
         <Text style={styles.sectionSubtitle}>
@@ -411,16 +965,16 @@ export const ResearcherStatisticsDashboard: React.FC<
         </Text>
       </View>
 
-      <View style={styles.sesNoteCard}>
+      {/* <View style={styles.sesNoteCard}>
         <Text style={styles.sesNoteTitle}>הערה: תלות במצב סוציו-אקונומי (SES)</Text>
         {sesDependentNotes.map((item, index) => (
           <Text key={`ses-note-${index}`} style={styles.sesNoteLine}>
             {index + 1}. {item}
           </Text>
         ))}
-      </View>
+      </View> */}
 
-      {visibleCards.map((card) => (
+      {visibleCardsWithoutChi.map((card) => (
         <View key={card.id} style={styles.analysisCard}>
           <View style={styles.analysisCardHeader}>
             <Text style={styles.analysisChip}>{card.phaseLabel}</Text>
@@ -438,7 +992,7 @@ export const ResearcherStatisticsDashboard: React.FC<
         </View>
       ))}
 
-      {!visibleCards.length ? (
+      {!visibleCardsWithoutChi.length ? (
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyTitle}>עדיין אין כרטיסים פתוחים להצגה</Text>
           <Text style={styles.emptySubtitle}>
@@ -465,9 +1019,12 @@ export const ResearcherStatisticsDashboard: React.FC<
           ))}
         </View>
       ) : null}
+      </>
+      )
+      ) : null}
 
       <View style={styles.querySectionCard}>
-        <Text style={styles.querySectionTitle}>חיפוש מידע מה-DB</Text>
+        <Text style={styles.querySectionTitle}>חיפוש מידע בבסיס הנתונים</Text>
 
         <View style={styles.queryTopRow}>
           <TextInput
@@ -487,13 +1044,26 @@ export const ResearcherStatisticsDashboard: React.FC<
             <Text style={styles.queryActionButtonText}>שליחת שאילתת SQL</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.queryActionButtonNatural}
-            onPress={submitNaturalLanguageRequest}
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  translateX: naturalButtonShake.interpolate({
+                    inputRange: [-1, 1],
+                    outputRange: [-8, 8],
+                  }),
+                },
+              ],
+            }}
           >
-            <Text style={styles.queryActionButtonText}>שליחת בקשה מידע בשפה טבעית</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              style={styles.queryActionButtonNatural}
+              onPress={submitNaturalLanguageRequest}
+            >
+              <Text style={styles.queryActionButtonText}>ניסוח בקשת מידע בשפה טבעית</Text>
+            </TouchableOpacity>
+          </Animated.View>
         </View>
 
         {queryOutput ? (
@@ -516,8 +1086,49 @@ export const ResearcherStatisticsDashboard: React.FC<
             <Text style={styles.exportSecondaryButtonText}>ייצא כל הנתונים</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.mongoUploadWrap}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={openCollectionMenu}
+            style={styles.mongoUploadButton}
+            disabled={isUploadingJson}
+          >
+            <Text style={styles.mongoUploadButtonText}>
+              {isUploadingJson
+                ? "מעלה JSON..."
+                : "העלאת מידע לבסיס הנתונים (בפורמט JSON)"}
+            </Text>
+          </TouchableOpacity>
+
+          {isCollectionsOpen ? (
+            <View style={styles.mongoCollectionsPanel}>
+              {MONGO_UPLOAD_COLLECTIONS.length ? (
+                MONGO_UPLOAD_COLLECTIONS.map((collectionName) => (
+                  <TouchableOpacity
+                    key={collectionName}
+                    activeOpacity={0.85}
+                    onPress={() => chooseJsonAndUpload(collectionName)}
+                    style={styles.mongoCollectionItem}
+                  >
+                    <Text style={styles.mongoCollectionItemText}>{collectionName}</Text>
+                  </TouchableOpacity>
+                ))
+              ) : (
+                <Text style={styles.mongoEmptyCollectionsText}>
+                  לא נמצאו collections במסד הנתונים
+                </Text>
+              )}
+            </View>
+          ) : null}
+
+          {uploadStatusText ? (
+            <Text style={styles.mongoUploadStatusText}>{uploadStatusText}</Text>
+          ) : null}
+        </View>
       </View>
 
+      {hasQueryInteraction ? (
       <View style={styles.footerCard}>
         <Text style={styles.footerTitle}>סטטוס צינור נתונים</Text>
         <Text style={styles.footerLine}>
@@ -526,6 +1137,7 @@ export const ResearcherStatisticsDashboard: React.FC<
             : "הערכים בכרטיסים זמניים להמחשה בלבד עד סיום חיבור מלא לשרת."}
         </Text>
       </View>
+      ) : null}
 
       </ScrollView>
       <TouchableOpacity
@@ -621,6 +1233,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
+  progressTrackDynamic: {
+    backgroundColor: "#eaf7ec",
+  },
+  progressTrackIssue: {
+    backgroundColor: "#ef4444",
+  },
+  progressTrackFinal: {
+    backgroundColor: "#d1d5db",
+  },
   progressFill: {
     position: "absolute",
     top: 0,
@@ -628,11 +1249,112 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: "#2563eb",
   },
+  progressFillDynamic: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#16a34a",
+  },
   progressHint: {
     textAlign: "center",
+    writingDirection: "rtl",
     color: "#0f172a",
     fontWeight: "700",
     fontSize: 12,
+  },
+  progressHintIssue: {
+    color: "#ffffff",
+  },
+  chiCard: {
+    borderWidth: 1,
+    borderColor: "#dbeafe",
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: "#ffffff",
+  },
+  chiTitle: {
+    textAlign: "right",
+    color: "#0f172a",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  chiHypothesis: {
+    textAlign: "right",
+    color: "#334155",
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 6,
+  },
+  chiMetaText: {
+    textAlign: "right",
+    color: "#1e3a8a",
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 8,
+  },
+  chiPlotWrap: {
+    height: 160,
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    borderRadius: 10,
+    backgroundColor: "#f8fafc",
+    paddingHorizontal: 6,
+    paddingTop: 6,
+    paddingBottom: 2,
+    position: "relative",
+    overflow: "hidden",
+  },
+  chiBarsRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+  },
+  chiBar: {
+    flex: 1,
+    marginHorizontal: 0,
+    backgroundColor: "rgba(105, 179, 162, 0.8)",
+    borderTopWidth: 1.5,
+    borderTopColor: "#e9ecef",
+  },
+  chiRefLine: {
+    position: "absolute",
+    top: 6,
+    bottom: 2,
+    borderLeftWidth: 2,
+  },
+  chiCriticalLine: {
+    borderLeftColor: "#ef4444",
+    borderStyle: "dashed",
+  },
+  chiStatisticLine: {
+    borderLeftColor: "#64748b",
+    borderStyle: "dashed",
+  },
+  chiLegendRow: {
+    marginTop: 8,
+    gap: 2,
+  },
+  chiLegendItem: {
+    textAlign: "right",
+    color: "#475569",
+    fontSize: 11,
+  },
+  chiErrorText: {
+    textAlign: "right",
+    color: "#b91c1c",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  mediatorsCountText: {
+    marginTop: 8,
+    textAlign: "right",
+    writingDirection: "rtl",
+    color: "#1f2937",
+    fontSize: 13,
+    fontWeight: "700",
   },
   sectionHeaderWrap: {
     marginTop: 2,
@@ -912,6 +1634,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   queryInput: {
+    writingDirection: "rtl",
     flex: 1,
     minHeight: 44,
     borderWidth: 1,
@@ -926,12 +1649,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 10,
     justifyContent: "center",
+    alignItems: "center",
+    minHeight: 40,
     backgroundColor: "#2563eb",
   },
   queryActionButtonNatural: {
     borderRadius: 12,
     paddingHorizontal: 10,
     justifyContent: "center",
+    alignItems: "center",
+    minHeight: 45,
     backgroundColor: "#0f766e",
   },
   queryActionButtonText: {
@@ -980,6 +1707,57 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: "row-reverse",
     gap: 8,
+  },
+  mongoUploadWrap: {
+    marginTop: 10,
+  },
+  mongoUploadButton: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#0f766e",
+    backgroundColor: "#ecfeff",
+    minHeight: 42,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 12,
+  },
+  mongoUploadButtonText: {
+    color: "#0f766e",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  mongoCollectionsPanel: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#bae6fd",
+    borderRadius: 12,
+    backgroundColor: "#ffffff",
+    overflow: "hidden",
+  },
+  mongoCollectionItem: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e0f2fe",
+  },
+  mongoCollectionItemText: {
+    textAlign: "right",
+    color: "#0f172a",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  mongoEmptyCollectionsText: {
+    textAlign: "center",
+    color: "#64748b",
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+  },
+  mongoUploadStatusText: {
+    marginTop: 8,
+    textAlign: "right",
+    color: "#334155",
+    fontSize: 12,
+    lineHeight: 18,
   },
   exportPrimaryButton: {
     flex: 1,

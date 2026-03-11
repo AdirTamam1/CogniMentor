@@ -4,8 +4,25 @@ import { AuthRequest, requireAuth } from "../middleware/auth";
 import { FWIStatistic } from "../models/FWIStatistic";
 import { Participant } from "../models/Participant";
 import { Statistic } from "../models/Statistic";
+import { SystemUser } from "../models/SystemUser";
 
 const router = Router();
+
+const RESEARCH_STAGE1_PARTICIPANTS_TARGET = Number(
+  process.env.RESEARCH_STAGE1_PARTICIPANTS_TARGET ?? 30,
+);
+const RESEARCH_STAGE3_MAX_SESSION_TARGET = Number(
+  process.env.RESEARCH_STAGE3_MAX_SESSION_TARGET ?? 10,
+);
+const RESEARCH_CHI_SQUARE_ALPHA_RAW = Number(
+  process.env.RESEARCH_CHI_SQUARE_ALPHA ?? 0.05,
+);
+const RESEARCH_CHI_SQUARE_ALPHA =
+  Number.isFinite(RESEARCH_CHI_SQUARE_ALPHA_RAW) &&
+  RESEARCH_CHI_SQUARE_ALPHA_RAW > 0 &&
+  RESEARCH_CHI_SQUARE_ALPHA_RAW < 1
+    ? RESEARCH_CHI_SQUARE_ALPHA_RAW
+    : 0.05;
 
 const hasResearchReadAccess = (user: any) => {
   const role = String(user?.role ?? "").toLowerCase();
@@ -16,6 +33,129 @@ const hasResearchReadAccess = (user: any) => {
 const toPct = (num: number, den: number) => {
   if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return 0;
   return Math.round((num / den) * 100);
+};
+
+const normalCdf = (z: number) => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI);
+  const poly =
+    0.31938153 * t -
+    0.356563782 * t ** 2 +
+    1.781477937 * t ** 3 -
+    1.821255978 * t ** 4 +
+    1.330274429 * t ** 5;
+  const approx = 1 - d * poly;
+  return z >= 0 ? approx : 1 - approx;
+};
+
+const inverseNormalCdf = (p: number) => {
+  const a = [
+    -3.969683028665376e1,
+    2.209460984245205e2,
+    -2.759285104469687e2,
+    1.38357751867269e2,
+    -3.066479806614716e1,
+    2.506628277459239,
+  ];
+  const b = [
+    -5.447609879822406e1,
+    1.615858368580409e2,
+    -1.556989798598866e2,
+    6.680131188771972e1,
+    -1.328068155288572e1,
+  ];
+  const c = [
+    -7.784894002430293e-3,
+    -3.223964580411365e-1,
+    -2.400758277161838,
+    -2.549732539343734,
+    4.374664141464968,
+    2.938163982698783,
+  ];
+  const d = [
+    7.784695709041462e-3,
+    3.224671290700398e-1,
+    2.445134137142996,
+    3.754408661907416,
+  ];
+
+  const plow = 0.02425;
+  const phigh = 1 - plow;
+  if (p <= 0 || p >= 1) return Number.NaN;
+
+  if (p < plow) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (
+      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    );
+  }
+
+  if (p > phigh) {
+    const q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(
+      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    );
+  }
+
+  const q = p - 0.5;
+  const r = q * q;
+  return (
+    (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+  );
+};
+
+const chiSquareCriticalValue = (alpha: number, df: number) => {
+  if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1 || df <= 0) {
+    return Number.NaN;
+  }
+  const z = inverseNormalCdf(1 - alpha);
+  if (!Number.isFinite(z)) return Number.NaN;
+  const k = df;
+  const value = k * (1 - 2 / (9 * k) + z * Math.sqrt(2 / (9 * k))) ** 3;
+  return Number.isFinite(value) ? Math.max(0, value) : Number.NaN;
+};
+
+const computeChiSquareFromTable = (table: number[][]) => {
+  const rowCount = table.length;
+  const colCount = rowCount > 0 ? table[0].length : 0;
+  if (rowCount < 2 || colCount < 2) return null;
+
+  const rowSums = table.map((row) => row.reduce((sum, value) => sum + value, 0));
+  const colSums = Array.from({ length: colCount }, (_, colIndex) =>
+    table.reduce((sum, row) => sum + Number(row[colIndex] ?? 0), 0),
+  );
+  const total = rowSums.reduce((sum, value) => sum + value, 0);
+  if (total <= 0) return null;
+  if (rowSums.some((value) => value <= 0) || colSums.some((value) => value <= 0)) {
+    return null;
+  }
+
+  let statistic = 0;
+  for (let r = 0; r < rowCount; r += 1) {
+    for (let c = 0; c < colCount; c += 1) {
+      const observed = Number(table[r][c] ?? 0);
+      const expected = (rowSums[r] * colSums[c]) / total;
+      if (expected <= 0) return null;
+      statistic += ((observed - expected) ** 2) / expected;
+    }
+  }
+
+  const df = (rowCount - 1) * (colCount - 1);
+  if (df <= 0) return null;
+
+  const z =
+    ((statistic / df) ** (1 / 3) - (1 - 2 / (9 * df))) / Math.sqrt(2 / (9 * df));
+  const pValueApprox = Math.max(0, Math.min(1, 1 - normalCdf(z)));
+
+  return {
+    statistic,
+    df,
+    pValueApprox,
+    criticalValue: chiSquareCriticalValue(RESEARCH_CHI_SQUARE_ALPHA, df),
+  };
 };
 
 const flattenGroupCategory = (
@@ -49,6 +189,128 @@ const toPrePostFlagExpr = {
   },
 };
 
+type SqlParsedQuery = {
+  fields: string[] | null;
+  collectionName: string;
+  whereClause?: string;
+  limit?: number;
+};
+
+const parseSqlLiteral = (raw: string): unknown => {
+  const value = raw.trim();
+  if (/^'.*'$/.test(value) || /^".*"$/.test(value)) {
+    return value.slice(1, -1);
+  }
+  if (/^(true|false)$/i.test(value)) {
+    return value.toLowerCase() === "true";
+  }
+  if (/^null$/i.test(value)) {
+    return null;
+  }
+  if (/^-?\d+(\.\d+)?$/.test(value)) {
+    return Number(value);
+  }
+  throw new Error(`Unsupported literal: ${value}`);
+};
+
+const parseSingleSqlSelect = (sql: string): SqlParsedQuery => {
+  const trimmed = String(sql ?? "").trim();
+  if (!trimmed) {
+    throw new Error("SQL query is required");
+  }
+
+  const semicolonCount = (trimmed.match(/;/g) || []).length;
+  if (semicolonCount > 1 || (semicolonCount === 1 && !trimmed.endsWith(";"))) {
+    throw new Error("Only one SQL statement is allowed");
+  }
+
+  const normalized = trimmed.endsWith(";")
+    ? trimmed.slice(0, -1).trim()
+    : trimmed;
+
+  const match = normalized.match(
+    /^select\s+(.+?)\s+from\s+([a-zA-Z0-9_.-]+)(?:\s+where\s+(.+?))?(?:\s+limit\s+(\d+))?$/i,
+  );
+  if (!match) {
+    throw new Error("Invalid SQL syntax. Expected SELECT ... FROM ...");
+  }
+
+  const fieldsRaw = String(match[1] ?? "").trim();
+  const collectionName = String(match[2] ?? "").trim();
+  const whereClause = match[3] ? String(match[3]).trim() : undefined;
+  const limitRaw = match[4] ? Number(match[4]) : undefined;
+
+  if (!collectionName) {
+    throw new Error("Collection name is required in FROM clause");
+  }
+
+  const fields =
+    fieldsRaw === "*"
+      ? null
+      : fieldsRaw
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+
+  if (fields && fields.length === 0) {
+    throw new Error("Invalid SELECT field list");
+  }
+
+  if (limitRaw !== undefined && (!Number.isInteger(limitRaw) || limitRaw < 1)) {
+    throw new Error("LIMIT must be a positive integer");
+  }
+
+  return {
+    fields,
+    collectionName,
+    whereClause,
+    limit: limitRaw,
+  };
+};
+
+const buildMongoFilterFromWhere = (whereClause?: string) => {
+  if (!whereClause) return {};
+
+  const conditions = whereClause
+    .split(/\s+and\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const mongoConditions = conditions.map((condition) => {
+    const m = condition.match(/^([a-zA-Z0-9_.-]+)\s*(=|!=|>=|<=|>|<)\s*(.+)$/);
+    if (!m) {
+      throw new Error(`Invalid WHERE condition: ${condition}`);
+    }
+
+    const field = String(m[1]).trim();
+    const op = String(m[2]).trim();
+    const literal = parseSqlLiteral(String(m[3]));
+
+    switch (op) {
+      case "=":
+        return { [field]: literal };
+      case "!=":
+        return { [field]: { $ne: literal } };
+      case ">":
+        return { [field]: { $gt: literal } };
+      case ">=":
+        return { [field]: { $gte: literal } };
+      case "<":
+        return { [field]: { $lt: literal } };
+      case "<=":
+        return { [field]: { $lte: literal } };
+      default:
+        throw new Error(`Unsupported operator: ${op}`);
+    }
+  });
+
+  if (mongoConditions.length === 1) {
+    return mongoConditions[0];
+  }
+
+  return { $and: mongoConditions };
+};
+
 // GET /statistics/researcher-dashboard
 // Access: Admin or Researcher
 router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) => {
@@ -61,6 +323,10 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
       participantTotal,
       statisticsTotal,
       participantIdsWithStats,
+      preFwiParticipantIds,
+      postFwiParticipantIds,
+      maxCurrentSessionRows,
+      teacherMediatorsCount,
       genderByGroup,
       neuroByGroup,
       sesByGroup,
@@ -70,6 +336,23 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
       Participant.countDocuments({}),
       Statistic.countDocuments({}),
       Statistic.distinct("participantId"),
+      FWIStatistic.distinct("participantId", { "FWI-step": 0 }),
+      FWIStatistic.distinct("participantId", { "FWI-step": { $ne: 0 } }),
+      Participant.aggregate([
+        {
+          $group: {
+            _id: null,
+            maxCurrentSession: {
+              $max: {
+                $ifNull: ["$currentSession", 0],
+              },
+            },
+          },
+        },
+      ]),
+      SystemUser.countDocuments({
+        role: { $regex: /^\s*teacher\s*$/i },
+      }),
       Participant.aggregate([
         {
           $project: {
@@ -361,6 +644,22 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
       .map(([, count]) => toPct(Number(count), sesTotals))
       .slice(0, 6);
 
+    const genderTable = [
+      [g0Male, g0Female],
+      [g1Male, g1Female],
+    ];
+    const neuroTable = [
+      [g0AdhdOnly, g0AdhdSld],
+      [g1AdhdOnly, g1AdhdSld],
+    ];
+    const sesCategories = Array.from(
+      new Set([...Object.keys(sesMap["0"] ?? {}), ...Object.keys(sesMap["1"] ?? {})]),
+    ).filter((key) => key !== "MISSING");
+    const sesTable = [
+      sesCategories.map((category) => Number(sesMap["0"]?.[category] ?? 0)),
+      sesCategories.map((category) => Number(sesMap["1"]?.[category] ?? 0)),
+    ];
+
     const participantMissingRow =
       Array.isArray(participantMissing) && participantMissing[0]
         ? participantMissing[0]
@@ -369,6 +668,62 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
       Array.isArray(statisticsMissing) && statisticsMissing[0]
         ? statisticsMissing[0]
         : {};
+
+    const genderChi = computeChiSquareFromTable(genderTable);
+    const diagnosesChi = computeChiSquareFromTable(neuroTable);
+    const sesMissingInDb = Number(participantMissingRow.missingSes ?? 0) > 0;
+    const sesChi = sesMissingInDb
+      ? null
+      : computeChiSquareFromTable(sesTable);
+
+    const chiSquareTests = [
+      {
+        id: "chi-gender",
+        title: "מבחן χ²: מגדר לפי קבוצת מחקר",
+        hypothesis:
+          "H0: התפלגות המגדר דומה בין קבוצת הניסוי לקבוצת הביקורת",
+        alpha: RESEARCH_CHI_SQUARE_ALPHA,
+        status: genderChi ? "ok" : "error",
+        errorMessage: genderChi ? null : "אין מספיק נתונים להרצת מבחן זה",
+        statistic: genderChi ? Number(genderChi.statistic.toFixed(4)) : null,
+        criticalValue: genderChi ? Number(genderChi.criticalValue.toFixed(4)) : null,
+        df: genderChi?.df ?? null,
+        pValue: genderChi ? Number(genderChi.pValueApprox.toFixed(6)) : null,
+        plotUrl: genderChi ? "/plots/chi_square_gender_pdf.png" : null,
+      },
+      {
+        id: "chi-diagnoses",
+        title: "מבחן χ²: אבחנות נוירו-התפתחותיות לפי קבוצת מחקר",
+        hypothesis:
+          "H0: התפלגות ADHD בלבד לעומת ADHD+SLD דומה בין קבוצת הניסוי לקבוצת הביקורת",
+        alpha: RESEARCH_CHI_SQUARE_ALPHA,
+        status: diagnosesChi ? "ok" : "error",
+        errorMessage: diagnosesChi ? null : "אין מספיק נתונים להרצת מבחן זה",
+        statistic: diagnosesChi ? Number(diagnosesChi.statistic.toFixed(4)) : null,
+        criticalValue: diagnosesChi
+          ? Number(diagnosesChi.criticalValue.toFixed(4))
+          : null,
+        df: diagnosesChi?.df ?? null,
+        pValue: diagnosesChi ? Number(diagnosesChi.pValueApprox.toFixed(6)) : null,
+        plotUrl: diagnosesChi ? "/plots/chi_square_diagnosis_pdf.png" : null,
+      },
+      {
+        id: "chi-ses",
+        title: "מבחן χ²: מצב סוציו-אקונומי לפי קבוצת מחקר",
+        hypothesis:
+          "H0: התפלגות SES דומה בין קבוצת הניסוי לקבוצת הביקורת",
+        alpha: RESEARCH_CHI_SQUARE_ALPHA,
+        status: sesChi ? "ok" : "error",
+        errorMessage: sesChi
+          ? null
+          : "לא נמצא מידע מסוג זה במערכת",
+        statistic: sesChi ? Number(sesChi.statistic.toFixed(4)) : null,
+        criticalValue: sesChi ? Number(sesChi.criticalValue.toFixed(4)) : null,
+        df: sesChi?.df ?? null,
+        pValue: sesChi ? Number(sesChi.pValueApprox.toFixed(6)) : null,
+        plotUrl: sesChi ? "/plots/chi_square_ses_pdf.png" : null,
+      },
+    ];
 
     const db = mongoose.connection.db;
     if (!db) {
@@ -873,6 +1228,25 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
         .toArray(),
     ]);
 
+    const stage1Target =
+      Number.isFinite(RESEARCH_STAGE1_PARTICIPANTS_TARGET) &&
+      RESEARCH_STAGE1_PARTICIPANTS_TARGET > 0
+        ? RESEARCH_STAGE1_PARTICIPANTS_TARGET
+        : 30;
+    const stage3Target =
+      Number.isFinite(RESEARCH_STAGE3_MAX_SESSION_TARGET) &&
+      RESEARCH_STAGE3_MAX_SESSION_TARGET > 0
+        ? RESEARCH_STAGE3_MAX_SESSION_TARGET
+        : 10;
+    const stage1Current = Number(participantTotal ?? 0);
+    const stage2Current = Array.isArray(preFwiParticipantIds)
+      ? preFwiParticipantIds.length
+      : 0;
+    const stage4Current = Array.isArray(postFwiParticipantIds)
+      ? postFwiParticipantIds.length
+      : 0;
+    const stage3Current = Number(maxCurrentSessionRows?.[0]?.maxCurrentSession ?? 0);
+
     const tests = [
       {
         id: "chi-gender",
@@ -1046,6 +1420,39 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
         statisticsDocuments: statisticsTotal,
         participantsWithStatistics: participantIdsWithStats.length,
       },
+      stageProgress: {
+        recruitmentParticipants: {
+          current: stage1Current,
+          target: stage1Target,
+          progressPct: toPct(stage1Current, stage1Target),
+          hasIssue: false,
+          mediatorsCount: teacherMediatorsCount,
+        },
+        preFwiCollection: {
+          current: stage2Current,
+          target: stage1Current,
+          progressPct: toPct(stage2Current, Math.max(stage1Current, 1)),
+          hasIssue: false,
+        },
+        interventionSessionProgress: {
+          current: stage3Current,
+          target: stage3Target,
+          progressPct: toPct(stage3Current, stage3Target),
+          hasIssue: false,
+        },
+        postFwiCollection: {
+          current: stage4Current,
+          target: stage1Current,
+          progressPct: toPct(stage4Current, Math.max(stage1Current, 1)),
+          hasIssue: false,
+        },
+        analysisCollected: {
+          current: 1,
+          target: 1,
+          progressPct: 100,
+          hasIssue: false,
+        },
+      },
       cards,
       pretests: {
         genderByGroup,
@@ -1073,6 +1480,10 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
         },
       },
       tests,
+      chiSquareConfig: {
+        alpha: RESEARCH_CHI_SQUARE_ALPHA,
+      },
+      chiSquareTests,
       analysisSummary: {
         generatedAt: new Date().toISOString(),
         tests: tests.map((test) => ({
@@ -1086,6 +1497,146 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
     });
   } catch (err) {
     console.error("researcher dashboard aggregation error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
+// GET /statistics/mongo/collections
+// Returns all available collections in the current Mongo database.
+router.get("/mongo/collections", async (_req, res) => {
+  try {
+    const db = mongoose.connection.db;
+    if (!db) {
+      return res.status(500).json({ error: "database connection unavailable" });
+    }
+
+    const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+    const names = collections
+      .map((item) => String(item.name ?? "").trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+
+    return res.json({ collections: names });
+  } catch (err) {
+    console.error("mongo collections listing error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
+// POST /statistics/mongo/sql
+// Body: { sql: string }
+// Executes a single validated SQL SELECT statement directly against MongoDB.
+router.post("/mongo/sql", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    if (!hasResearchReadAccess(req.user)) {
+      return res.status(403).json({ error: "forbidden" });
+    }
+
+    const sql = String(req.body?.sql ?? "");
+    const parsed = parseSingleSqlSelect(sql);
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      return res.status(500).json({ error: "database connection unavailable" });
+    }
+
+    const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+    const existingNames = new Set(
+      collections
+        .map((item) => String(item.name ?? "").trim())
+        .filter(Boolean),
+    );
+
+    if (!existingNames.has(parsed.collectionName)) {
+      return res.status(400).json({ error: "collection does not exist" });
+    }
+
+    const filter = buildMongoFilterFromWhere(parsed.whereClause);
+    const projection = parsed.fields
+      ? parsed.fields.reduce<Record<string, 0 | 1>>((acc, field) => {
+          acc[field] = 1;
+          return acc;
+        }, {})
+      : undefined;
+
+    const limit = Number.isInteger(parsed.limit) ? Math.min(parsed.limit!, 500) : 100;
+    const rows = await db
+      .collection(parsed.collectionName)
+      .find(filter, projection ? { projection } : undefined)
+      .limit(limit)
+      .toArray();
+
+    return res.json({
+      sql,
+      collectionName: parsed.collectionName,
+      limit,
+      rowCount: rows.length,
+      rows,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "server error";
+    return res.status(400).json({ error: message });
+  }
+});
+
+// POST /statistics/mongo/upload-json
+// Body: { collectionName: string, payload: object | object[] }
+// Inserts the provided JSON document(s) into a selected collection.
+router.post("/mongo/upload-json", async (req, res) => {
+  try {
+    const collectionName = String(req.body?.collectionName ?? "").trim();
+    const payload = req.body?.payload;
+
+    if (!collectionName) {
+      return res.status(400).json({ error: "collectionName is required" });
+    }
+
+    if (payload === undefined || payload === null) {
+      return res.status(400).json({ error: "payload is required" });
+    }
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      return res.status(500).json({ error: "database connection unavailable" });
+    }
+
+    const availableCollections = await db
+      .listCollections({}, { nameOnly: true })
+      .toArray();
+    const availableNames = new Set(
+      availableCollections
+        .map((item) => String(item.name ?? "").trim())
+        .filter(Boolean),
+    );
+
+    if (!availableNames.has(collectionName)) {
+      return res.status(400).json({ error: "collection does not exist" });
+    }
+
+    const docs = Array.isArray(payload) ? payload : [payload];
+    if (!docs.length) {
+      return res.status(400).json({ error: "payload array cannot be empty" });
+    }
+
+    const hasInvalidDoc = docs.some(
+      (doc) => !doc || typeof doc !== "object" || Array.isArray(doc),
+    );
+    if (hasInvalidDoc) {
+      return res.status(400).json({
+        error: "payload must be a JSON object or array of JSON objects",
+      });
+    }
+
+    const result = await db
+      .collection(collectionName)
+      .insertMany(docs as Record<string, unknown>[], { ordered: false });
+
+    return res.status(201).json({
+      collectionName,
+      insertedCount: Number(result.insertedCount ?? 0),
+    });
+  } catch (err) {
+    console.error("mongo json upload error", err);
     return res.status(500).json({ error: "server error" });
   }
 });

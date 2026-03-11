@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-03-11T02:35:46Z",
+  "input": {
+    "participantsPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/participants-collection.json",
+    "participantCount": 5
+  },
+  "tests": [
+    {
+      "name": "Chi-square: gender by group",
+      "result": {
+        "status": "ok",
+        "statistic": 1.7014,
+        "pValue": 0.1921,
+        "df": 1,
+        "criticalValue": 3.8415,
+        "alpha": 0.05,
+        "hypothesis": "H0: Similar gender distribution between experiment and control groups",
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
+      }
+    },
+    {
+      "name": "Chi-square: diagnosis by group",
+      "result": {
+        "status": "ok",
+        "statistic": 5.1358e-32,
+        "pValue": 1,
+        "df": 1,
+        "criticalValue": 3.8415,
+        "alpha": 0.05,
+        "hypothesis": "H0: Similar diagnosis-category distribution between experiment and control groups",
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
+      }
+    },
+    {
+      "name": "Chi-square: SES by group",
+      "result": {
+        "status": "ok",
+        "statistic": 2.2222,
+        "pValue": 0.3292,
+        "df": 2,
+        "criticalValue": 5.9915,
+        "alpha": 0.05,
+        "hypothesis": "H0: Similar SES distribution between experiment and control groups",
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
+      }
+    },
+    {
+      "name": "Repeated-measures ANOVA",
+      "result": {
+        "status": "skipped",
+        "note": "missing repeated-measure outcomes"
+      }
+    },
+    {
+      "name": "Two-way ANCOVA (EEG)",
+      "result": {
+        "status": "skipped",
+        "note": "missing EEG variables"
+      }
+    },
+    {
+      "name": "Two-way ANCOVA (behavioral)",
+      "result": {
+        "status": "skipped",
+        "note": "missing behavioral outcomes"
+      }
+    },
+    {
+      "name": "Linear regression",
+      "result": {
+        "status": "skipped",
+        "note": "missing predictors/outcome"
+      }
+    }
+  ]
+}

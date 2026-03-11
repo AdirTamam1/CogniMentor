@@ -187,6 +187,44 @@ const researchAnalysisSummary = require("./server/statistical-analysis/output/an
 
 type ResearchDashboardPayload = {
   generatedAt?: string;
+  counts?: {
+    participantsTotal?: number;
+    statisticsDocuments?: number;
+    participantsWithStatistics?: number;
+  };
+  stageProgress?: {
+    recruitmentParticipants?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+      mediatorsCount?: number;
+    };
+    preFwiCollection?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    interventionSessionProgress?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    postFwiCollection?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+    analysisCollected?: {
+      current?: number;
+      target?: number;
+      progressPct?: number;
+      hasIssue?: boolean;
+    };
+  };
   cards?: Array<{
     id: string;
     title: string;
@@ -203,6 +241,21 @@ type ResearchDashboardPayload = {
     missingInDb: string[];
     recommendedAggregations: string[];
   }>;
+  chiSquareConfig?: {
+    alpha?: number;
+  };
+  chiSquareTests?: Array<{
+    id: string;
+    title: string;
+    hypothesis: string;
+    alpha: number;
+    status: "ok" | "error";
+    errorMessage?: string | null;
+    statistic?: number | null;
+    criticalValue?: number | null;
+    df?: number | null;
+    pValue?: number | null;
+  }>;
   analysisSummary?: {
     generatedAt?: string;
     tests?: Array<{
@@ -211,6 +264,16 @@ type ResearchDashboardPayload = {
       note?: string;
     }>;
   };
+};
+
+type MongoUploadResult = {
+  collectionName: string;
+  insertedCount: number;
+};
+
+type MongoSqlResult = {
+  rowCount?: number;
+  rows?: Array<Record<string, unknown>>;
 };
 
 type FWIExerciseApiRecord = {
@@ -1054,6 +1117,86 @@ export default function App() {
     }
 
     return (result.payload || null) as ResearchDashboardPayload | null;
+  };
+
+  const uploadJsonToMongoCollectionWithToken = async (
+    token: string,
+    collectionName: string,
+    payload: Record<string, unknown> | Record<string, unknown>[],
+  ) => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/mongo/upload-json`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ collectionName, payload }),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+    const shouldRetryOnLocalhost = result.response.status === 404;
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `json upload failed (${result.response.status})`,
+      );
+    }
+
+    return result.responsePayload as MongoUploadResult;
+  };
+
+  const executeMongoSqlWithToken = async (token: string, sql: string) => {
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/mongo/sql`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sql }),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `sql execution failed (${result.response.status})`,
+      );
+    }
+
+    return result.responsePayload as MongoSqlResult;
   };
 
   const fetchExerciseSessionStepPairs = async () => {
@@ -2692,6 +2835,21 @@ export default function App() {
             <ResearcherStatisticsDashboard
               participants={participants}
               metricsByParticipant={researcherMetrics}
+              onExecuteSqlQuery={async (sql) => {
+                const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+                if (!token) throw new Error("Authentication token missing");
+                const result = await executeMongoSqlWithToken(token, sql);
+                return result;
+              }}
+              onUploadJsonToCollection={async (collectionName, payload) => {
+                const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+                if (!token) throw new Error("Authentication token missing");
+                return uploadJsonToMongoCollectionWithToken(
+                  token,
+                  collectionName,
+                  payload,
+                );
+              }}
               analysisSummary={
                 researchDashboardPayload?.analysisSummary ??
                 researchAnalysisSummary
