@@ -1366,6 +1366,15 @@ export const ResearcherStatisticsDashboard: React.FC<
         ) : null} */}
       </View>
 
+      {currentStageIndex === 0 ? (
+          <View style={styles.mediatorsInfoCard}>
+            <Text style={styles.sectionSubtitle}>
+            - מספר המתווכים במערכת: {Number(activePipelineReport?.stageProgress?.recruitmentParticipants?.mediatorsCount ?? 0)}
+          </Text>
+            <Text style={styles.sectionSubtitle}>- טרם נאספו נתונים לנתח</Text>
+        </View>
+      ) : null}
+
       {currentStageIndex !== 0 ? (
       currentStageIndex === 1 ? (
       <>
@@ -1919,6 +1928,16 @@ const styles = StyleSheet.create({
     textAlign: "right",
     color: "#7f1d1d",
     fontSize: 12,
+  },
+  mediatorsInfoCard: {
+    marginTop: 0,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "#bfdbfe",
+    borderRadius: 14,
+    backgroundColor: "#f8fbff",
+    paddingVertical: 14,
+    paddingHorizontal: 12,
   },
   sessionStageMessageCard: {
     borderWidth: 1,
