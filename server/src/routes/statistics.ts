@@ -2932,62 +2932,53 @@ router.post(
         return res.status(400).json({ error: "authenticated user id is missing" });
       }
 
-      const lastSubgroup = Number(req.user?.lastSubgroup);
-      if (!Number.isInteger(lastSubgroup)) {
+      const trackedParticipantIds: string[] = Array.isArray(req.user?.lastSubgroup)
+        ? req.user.lastSubgroup
+            .map((value: unknown) => String(value ?? "").trim())
+            .filter((value: string) => Boolean(value))
+        : [];
+
+      if (trackedParticipantIds.length === 0) {
         return res.status(400).json({ error: "lastSubgroup is missing for current user" });
       }
 
-      const subgroupSessions = await Participant.aggregate([
-        {
-          $match: {
-            subgroup: lastSubgroup,
-          },
-        },
-        {
-          $project: {
-            currentSession: {
-              $cond: [
-                {
-                  $and: [
-                    { $ne: ["$currentSession", null] },
-                    { $ne: [{ $type: "$currentSession" }, "missing"] },
-                  ],
-                },
-                "$currentSession",
-                0,
-              ],
-            },
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            maxSession: { $max: "$currentSession" },
-          },
-        },
-      ]);
+      const uniqueTrackedParticipantIds: string[] = Array.from(
+        new Set<string>(trackedParticipantIds),
+      );
 
-      const maxSessionInSubgroup = Number(subgroupSessions?.[0]?.maxSession ?? 0);
+      const trackedParticipants = await Participant.find({
+        participantId: { $in: uniqueTrackedParticipantIds },
+      })
+        .select({ participantId: 1, currentSession: 1 })
+        .lean();
+
+      const sessionByParticipantId = new Map(
+        trackedParticipants.map((participant) => [
+          String(participant.participantId ?? "").trim(),
+          Number(participant.currentSession ?? 0),
+        ]),
+      );
+
       const nowIso = new Date().toISOString();
 
-      const document = {
+      const documents = uniqueTrackedParticipantIds.map((participantId) => ({
         statisticType: "fidelity-intervention",
+        participantId,
         fidelityInterventionAnswers: answers,
         mediatorId,
-        subgroup: lastSubgroup,
         filledAt: nowIso,
-        session: maxSessionInSubgroup,
+        session: Number(sessionByParticipantId.get(participantId) ?? 0),
         createdAt: nowIso,
         updatedAt: nowIso,
-      };
+      }));
 
-      const insertResult = await Statistic.collection.insertOne(document);
+      const insertResult = await Statistic.collection.insertMany(documents);
 
       return res.status(201).json({
-        statistic: {
-          id: String(insertResult.insertedId),
+        statistics: documents.map((document, index) => ({
+          id: String(insertResult.insertedIds[index]),
           ...document,
-        },
+        })),
       });
     } catch (err) {
       console.error("fidelity intervention statistics create error", err);

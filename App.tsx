@@ -126,6 +126,20 @@ const normalizeGender = (gender: unknown) => {
   return 1;
 };
 
+const normalizeLastSubgroupParticipantIds = (
+  rawLastSubgroup: unknown,
+): string[] | undefined => {
+  if (!Array.isArray(rawLastSubgroup)) {
+    return undefined;
+  }
+
+  const participantIds = rawLastSubgroup
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+
+  return participantIds.length > 0 ? participantIds : [];
+};
+
 const isMediationEligibleParticipant = (user: User | null) =>
   Boolean(
     user &&
@@ -161,8 +175,7 @@ const normalizeUserFromApi = (raw: any): User => ({
   participantId: raw?.participantId,
   age: raw?.age,
   subgroup: raw?.subgroup,
-  lastSubgroup:
-    typeof raw?.lastSubgroup === "number" ? raw.lastSubgroup : undefined,
+  lastSubgroup: normalizeLastSubgroupParticipantIds(raw?.lastSubgroup),
   schoolId: raw?.schoolId,
   cityId: raw?.cityId,
   medication: raw?.medication,
@@ -603,7 +616,7 @@ export default function App() {
 
   const updateLastSubgroupWithToken = async (
     token: string,
-    lastSubgroup: number,
+    participantId: string,
   ) => {
     const response = await fetch(`${API_BASE_URL}/auth/last-subgroup`, {
       method: "PATCH",
@@ -611,7 +624,7 @@ export default function App() {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ lastSubgroup }),
+      body: JSON.stringify({ participantId }),
     });
 
     const rawText = await response.text();
@@ -623,7 +636,7 @@ export default function App() {
     }
 
     if (!response.ok) {
-      throw new Error(payload?.error || "last subgroup update failed");
+      throw new Error(payload?.error || "last subgroup participant list update failed");
     }
 
     if (!payload?.user) {
@@ -640,7 +653,7 @@ export default function App() {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ lastSubgroup: null }),
+      body: JSON.stringify({ lastSubgroup: [] }),
     });
 
     const rawText = await response.text();
@@ -652,11 +665,11 @@ export default function App() {
     }
 
     if (!response.ok) {
-      throw new Error(payload?.error || "last subgroup clear failed");
+      throw new Error(payload?.error || "last subgroup reset failed");
     }
 
     if (!payload?.user) {
-      throw new Error("invalid user payload after last subgroup clear");
+      throw new Error("invalid user payload after last subgroup reset");
     }
 
     return normalizeUserFromApi(payload.user);
@@ -2643,21 +2656,14 @@ export default function App() {
       }
     }
 
-    const participantSubgroup = Number(participant.subgroup);
-    const hasParticipantSubgroup = Number.isInteger(participantSubgroup);
-    const currentLastSubgroup = Number(currentUser?.lastSubgroup);
-    const hasCurrentLastSubgroup = Number.isInteger(currentLastSubgroup);
-
-    if (
-      hasParticipantSubgroup &&
-      (!hasCurrentLastSubgroup || currentLastSubgroup !== participantSubgroup)
-    ) {
+    const participantId = String(participant.participantId ?? "").trim();
+    if (participant.group === Group.Mediated && participantId) {
       try {
         const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
         if (token) {
           const updatedOperator = await updateLastSubgroupWithToken(
             token,
-            participantSubgroup,
+            participantId,
           );
           setCurrentUser((prev) => {
             if (!prev || prev.type !== updatedOperator.type) return prev;

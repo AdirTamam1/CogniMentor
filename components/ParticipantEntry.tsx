@@ -64,6 +64,16 @@ export const ParticipantEntry: React.FC<Props> = ({
   const getActiveInlineError = () =>
     verifyError || entryValidationError || fidelityValidationError || mediationError;
 
+  const getOperatorLastParticipantIds = () => {
+    if (!Array.isArray(currentOperator?.lastSubgroup)) {
+      return [];
+    }
+
+    return currentOperator.lastSubgroup
+      .map((value) => String(value ?? "").trim())
+      .filter(Boolean);
+  };
+
   const isButtonLocked = (key: string) => Boolean(buttonLocks[key]);
 
   const runWithClickGuard = (key: string, action: () => void | Promise<void>) => {
@@ -143,22 +153,7 @@ export const ParticipantEntry: React.FC<Props> = ({
       setLastName(user.lastName);
       setVerifiedUser(user);
       clearInlineErrors();
-
-      const participantSubgroup = Number(user.subgroup);
-      const operatorLastSubgroup = Number(currentOperator?.lastSubgroup);
-      const hasParticipantSubgroup = Number.isInteger(participantSubgroup);
-      const hasOperatorLastSubgroup = Number.isInteger(operatorLastSubgroup);
-
-      if (
-        hasParticipantSubgroup &&
-        (hasOperatorLastSubgroup && (operatorLastSubgroup !== participantSubgroup))
-      ) {
-        setSubgroupWarning(
-          "משתתף זה בקבוצה אחרת מהאחרונה של המתווך המחובר",
-        );
-      } else {
-        setSubgroupWarning("");
-      }
+      setSubgroupWarning("");
     } else {
       setVerifiedUser(null);
       clearInlineErrors();
@@ -180,25 +175,25 @@ export const ParticipantEntry: React.FC<Props> = ({
   };
 
   const getFidelityBlockingMessage = (sourceParticipants: User[]) => {
-    const currentOperatorLastSubgroup = Number(currentOperator?.lastSubgroup);
-    const hasOperatorLastSubgroup = Number.isInteger(currentOperatorLastSubgroup);
-
-    if (!hasOperatorLastSubgroup) {
+    const operatorLastParticipantIds = getOperatorLastParticipantIds();
+    if (operatorLastParticipantIds.length === 0) {
       return "ניתן למלא את השאלון רק לאחר המפגש ורק פעם אחת";
     }
 
-    const hasActiveParticipantInSubgroup = sourceParticipants.some((participant) => {
-      const participantSubgroup = Number(participant.subgroup);
-      if (!Number.isInteger(participantSubgroup)) return false;
-      if (participantSubgroup !== currentOperatorLastSubgroup) return false;
+    const trackedParticipantIds = new Set(operatorLastParticipantIds);
+
+    const hasActiveTrackedParticipant = sourceParticipants.some((participant) => {
+      const candidateParticipantId = String(participant.participantId ?? "").trim();
+      if (!candidateParticipantId) return false;
+      if (!trackedParticipantIds.has(candidateParticipantId)) return false;
 
       const status = String(participant.status ?? "").trim().toLowerCase();
       return status === "active";
     });
 
-    return hasActiveParticipantInSubgroup
-      ? "ניתן למלא את השאלון רק לאחר המפגש ורק פעם אחת"
-      : null;
+    return hasActiveTrackedParticipant
+      ? null
+      : "ניתן למלא את השאלון רק לאחר המפגש ורק פעם אחת";
   };
 
   const handleOpenFidelityIntervention = async () => {
@@ -252,13 +247,14 @@ export const ParticipantEntry: React.FC<Props> = ({
   })();
 
   const connectedPlayers = useMemo(() => {
-    const operatorLastSubgroup = Number(currentOperator?.lastSubgroup);
-    if (!Number.isInteger(operatorLastSubgroup)) return [];
+    const trackedParticipantIds = new Set(getOperatorLastParticipantIds());
+    if (trackedParticipantIds.size === 0) return [];
 
     return participants.filter((participant) => {
-      const participantSubgroup = Number(participant.subgroup);
-      if (!Number.isInteger(participantSubgroup)) return false;
-      if (participantSubgroup !== operatorLastSubgroup) return false;
+      const candidateParticipantId = String(participant.participantId ?? "").trim();
+      if (!candidateParticipantId) return false;
+      if (!trackedParticipantIds.has(candidateParticipantId)) return false;
+      if (participant.group !== Group.Mediated) return false;
 
       const status = String(participant.status ?? "").trim().toLowerCase();
       return status === "active";
@@ -419,15 +415,7 @@ export const ParticipantEntry: React.FC<Props> = ({
                   {getActiveInlineError()}
                 </Text>
               )}
-            </View>
-
-            {verifiedUser && verifiedUser.group !== Group.Mediated && (
-              <Text style={styles.helperStatusText}>
-                תיווך זמין רק למשתתפים בקבוצת תיווך
-              </Text>
-            )}
-
-          </View>
+            </View>          </View>
         </View>
 
         <View style={styles.footerButtons}>

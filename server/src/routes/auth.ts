@@ -42,40 +42,61 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
 });
 
 // PATCH /auth/last-subgroup
-// body: { lastSubgroup?: number | null }
+// body: { participantId?: string, lastSubgroup?: [] | null }
 router.patch("/last-subgroup", requireAuth, async (req: AuthRequest, res) => {
   try {
     const requester = req.user;
     const id = String(requester?.id ?? "").trim();
     const rawLastSubgroup = req.body?.lastSubgroup;
-    const shouldClear = rawLastSubgroup === null;
-    const lastSubgroup = Number(rawLastSubgroup);
+    const shouldClear =
+      rawLastSubgroup === null ||
+      (Array.isArray(rawLastSubgroup) && rawLastSubgroup.length === 0);
+    const participantId = String(req.body?.participantId ?? "").trim();
 
     if (!id) {
       return res.status(400).json({ error: "missing user id" });
     }
 
-    if (!shouldClear && !Number.isInteger(lastSubgroup)) {
-      return res.status(400).json({ error: "lastSubgroup must be an integer" });
+    if (!shouldClear && !participantId) {
+      return res.status(400).json({ error: "participantId is required" });
     }
 
+    const existingSystemUser = await SystemUser.findOne({ id }).lean();
+    const existingFallbackUser = existingSystemUser
+      ? null
+      : await User.findOne({ id }).lean();
+
+    const existingUser = existingSystemUser || existingFallbackUser;
+
+    if (!existingUser) {
+      return res.status(404).json({ error: "user not found" });
+    }
+
+    const existingLastSubgroup = Array.isArray(existingUser.lastSubgroup)
+      ? existingUser.lastSubgroup
+          .map((value: unknown) => String(value ?? "").trim())
+          .filter(Boolean)
+      : [];
+
+    const nextLastSubgroup = shouldClear
+      ? []
+      : Array.from(new Set([...existingLastSubgroup, participantId]));
+
     const updatePayload = shouldClear
-      ? { $unset: { lastSubgroup: "" } }
-      : { $set: { lastSubgroup } };
+      ? { $set: { lastSubgroup: [] } }
+      : { $set: { lastSubgroup: nextLastSubgroup } };
 
-    const updatedSystemUser = await SystemUser.findOneAndUpdate(
-      { id },
-      updatePayload,
-      { new: true },
-    ).lean();
-
-    const updatedUser =
-      updatedSystemUser ||
-      (await User.findOneAndUpdate(
-        { id },
-        updatePayload,
-        { new: true },
-      ).lean());
+    const updatedUser = existingSystemUser
+      ? await SystemUser.findOneAndUpdate(
+          { id },
+          updatePayload,
+          { new: true },
+        ).lean()
+      : await User.findOneAndUpdate(
+          { id },
+          updatePayload,
+          { new: true },
+        ).lean();
 
     if (!updatedUser) {
       return res.status(404).json({ error: "user not found" });

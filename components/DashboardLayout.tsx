@@ -7,7 +7,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import { AppScreen, User } from "../types";
+import { AppScreen, Group, User } from "../types";
 const menuIconDemo = require("../assets/images/menu1.png");
 const menuIcon2 = require("../assets/images/menu2.png");
 const menuIcon3 = require("../assets/images/menu3.png");
@@ -253,20 +253,23 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
               icon={NAV_ICONS.demo}
               iconImage={menuIconDemo}
             />
-            <NavItem
-              screen={AppScreen.ExerciseMediated}
-              label="אימון מתווך"
-              color={navButtonColor}
-              icon={NAV_ICONS.mediated}
-              iconImage={menuIcon2}
-            />
-            <NavItem
-              screen={AppScreen.ExerciseTraining}
-              label="אימון"
-              color={navButtonColor}
-              icon={NAV_ICONS.training}
-              iconImage={menuIcon3}
-            />
+            {user.group === Group.Mediated ? (
+              <NavItem
+                screen={AppScreen.ExerciseMediated}
+                label="משחק מתווך"
+                color={navButtonColor}
+                icon={NAV_ICONS.mediated}
+                iconImage={menuIcon2}
+              />
+            ) : (
+              <NavItem
+                screen={AppScreen.ExerciseTraining}
+                label="משחק"
+                color={navButtonColor}
+                icon={NAV_ICONS.training}
+                iconImage={menuIcon3}
+              />
+            )}
             <NavItem
               screen={AppScreen.EmotionGauge}
               label="מד רגשות"

@@ -69,7 +69,7 @@ export interface User {
   participantId?: string;
   age?: number;
   subgroup?: number;
-  lastSubgroup?: number;
+  lastSubgroup?: string[];
   schoolId?: number;
   cityId?: number;
   medication?: number;
