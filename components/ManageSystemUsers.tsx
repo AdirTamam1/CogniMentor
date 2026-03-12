@@ -206,6 +206,7 @@ export const ManageSystemUsers: React.FC<{
         roleLabel="חוקר"
         backgroundColor="#2563EB"
         onHome={() => onBack?.()}
+        onBack={() => onBack?.()}
       />
       <View style={styles.contentWrap}>
         <View style={styles.datetimeWrap}>

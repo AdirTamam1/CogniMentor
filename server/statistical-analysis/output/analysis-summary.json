@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-03-11T02:35:46Z",
+  "generatedAt": "2026-03-12T03:59:51Z",
   "variableMapping": [
     [
       {
@@ -28,7 +28,7 @@
     [
       {
         "requestedVariable": "Socioeconomic status",
-        "mappedField": "ses",
+        "mappedField": "sas",
         "source": "participants",
         "status": "available"
       }

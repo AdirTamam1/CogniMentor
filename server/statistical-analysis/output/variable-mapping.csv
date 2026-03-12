@@ -2,7 +2,7 @@
 "Group","group","participants","available"
 "Gender","gender","participants","available"
 "Diagnosis category","diagnosis_category","participants","available"
-"Socioeconomic status","ses","participants","available"
+"Socioeconomic status","sas","participants","available"
 "Age","age","participants","available"
 "Medication","medication","participants","available"
 "EEG eyes-open/eyes-closed",NA,"statistics","missing"

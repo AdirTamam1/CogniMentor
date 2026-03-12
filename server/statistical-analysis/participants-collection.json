@@ -1,110 +1,200 @@
-[{
-  "description": "Field explanations for participants.json used in statistical-analysis",
-  "fields": {
-    "_id": {
-      "description": "MongoDB internal id object",
-      "type": "object",
-      "example": { "$oid": "6974bca2f61431ae01adf5c6" }
-    },
-    "id": {
-      "description": "Local record id (string)",
-      "type": "string",
-      "example": "4"
-    },
-    "participantId": {
-      "description": "Study participant identifier (string), e.g. '45678'",
-      "type": "string",
-      "example": "45678"
-    },
-    "serialId": {
-      "description": "Numeric serial id within the dataset",
-      "type": "number",
-      "example": 4
-    },
-    "currentSession": {
-      "description": "Current session number (integer)",
-      "type": "number",
-      "example": 1
-    },
-    "currentStep": {
-      "description": "Current step within the session (integer)",
-      "type": "number",
-      "example": 1
-    },
-    "firstName": {
-      "description": "Participant first name",
-      "type": "string",
-      "example": "Dana"
-    },
-    "lastName": {
-      "description": "Participant last name",
-      "type": "string",
-      "example": "Levi"
-    },
-    "gender": {
-      "description": "Gender code (mapping depends on project; e.g. 1=male, 2=female)",
-      "type": "number",
-      "example": 2
-    },
-    "age": {
-      "description": "Age in years (can be fractional)",
-      "type": "number",
-      "example": 11
-    },
-    "dateOfBirth": {
-      "description": "Date of birth (ISO-like string YYYY-MM-DD)",
-      "type": "string",
-      "example": "2014-01-01"
-    },
-    "group": {
-      "description": "Experimental group number (integer)",
-      "type": "number",
-      "example": 0
-    },
-    "subgroup": {
-      "description": "Subgroup within the main group (integer)",
-      "type": "number",
-      "example": 0
-    },
-    "diagnoses": {
-      "description": "Array of diagnosis codes/strings (e.g. 'NONE', 'ADHD')",
-      "type": "array",
-      "example": ["NONE"]
-    },
-    "school": {
-      "description": "School name",
-      "type": "string",
-      "example": "Golda Meir"
-    },
-    "city": {
-      "description": "City of residence",
-      "type": "string",
-      "example": "Haifa"
-    },
-    "status": {
-      "description": "Record or participant status (e.g. 'Active' or 'Inactive')",
-      "type": "string",
-      "example": "Active"
-    },
-    "createdAt": {
-      "description": "Record creation date (string)",
-      "type": "string",
-      "example": "05-01-2025"
-    },
-    "updatedAt": {
-      "description": "Record last update date (string)",
-      "type": "string",
-      "example": "2026-03-06"
-    },
-    "medication": {
-      "description": "Medication flag or code (0/1 or boolean depending on project)",
-      "type": "number",
-      "example": 0
-    },
-    "avatar": {
-      "description": "Avatar id/index for the participant (string or number)",
-      "type": "string",
-      "example": "0"
-    }
+[
+  {
+    "id": "2",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "67890",
+    "serialId": 2,
+    "firstName": "Dana",
+    "lastName": "Levi",
+    "gender": 2,
+    "age": 11,
+    "dateOfBirth": "2014-01-01",
+    "group": 0,
+    "subgroup": 0,
+    "diagnoses": [
+      "NONE"
+    ],
+    "school": "Golda Meir",
+    "city": "Haifa",
+    "status": "Inactive",
+    "createdAt": "10-02-2025",
+    "updatedAt": "2026-03-11",
+    "sas": 3,
+    "avatar": "0",
+    "medication": 0
+  },
+  {
+    "id": "3",
+    "currentSession": 1,
+    "currentStep": 2,
+    "participantId": "34567",
+    "serialId": 3,
+    "firstName": "zir",
+    "lastName": "Ron",
+    "gender": 1,
+    "age": 9.5,
+    "dateOfBirth": "2016-07-01",
+    "group": 1,
+    "subgroup": 1,
+    "diagnoses": [
+      "ADHD"
+    ],
+    "school": "Yehuda HaNasi",
+    "city": "Jerusalem",
+    "status": "Inactive",
+    "createdAt": "25-04-2025",
+    "updatedAt": "2026-03-03",
+    "medication": 0,
+    "avatar": "1",
+    "sas": 4
+  },
+  {
+    "id": "4",
+    "currentSession": 2,
+    "currentStep": 2,
+    "participantId": "45678",
+    "serialId": 4,
+    "firstName": "נועה",
+    "lastName": "ביטון",
+    "gender": 2,
+    "age": 12,
+    "dateOfBirth": "2013-01-01",
+    "group": 0,
+    "subgroup": 0,
+    "diagnoses": [
+      "NONE"
+    ],
+    "school": "Makif D",
+    "city": "Be'er Sheva",
+    "status": "Inactive",
+    "createdAt": "05-01-2025",
+    "updatedAt": "2026-03-12",
+    "medication": 0,
+    "avatar": "7",
+    "sas": 1
+  },
+  {
+    "id": "5",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "56789",
+    "serialId": 5,
+    "firstName": "Tal",
+    "lastName": "Friedman",
+    "gender": 1,
+    "age": 11.2,
+    "dateOfBirth": "2014-11-01",
+    "group": 1,
+    "subgroup": 1,
+    "diagnoses": [
+      "NONE"
+    ],
+    "school": "Tichon H",
+    "city": "Netanya",
+    "status": "Inactive",
+    "createdAt": "12-03-2025",
+    "updatedAt": "2026-03-10",
+    "medication": 0,
+    "avatar": "7",
+    "sas": 2
+  },
+  {
+    "id": "6",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "01010",
+    "serialId": 6,
+    "firstName": "אבג",
+    "lastName": "דהו",
+    "gender": 1,
+    "dateOfBirth": "20-2-2010",
+    "group": 0,
+    "diagnoses": [
+      "SLD-RD",
+      "DCD"
+    ],
+    "medication": 1,
+    "school": "משה",
+    "city": "מושון",
+    "avatar": "0",
+    "status": "Inactive",
+    "createdAt": "2026-03-10",
+    "updatedAt": "2026-03-10",
+    "subgroup": 0,
+    "sas": 1
+  },
+  {
+    "id": "7",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "09876",
+    "serialId": 7,
+    "firstName": "בני",
+    "lastName": "גורן",
+    "gender": 1,
+    "dateOfBirth": "12-12-2011",
+    "group": 0,
+    "diagnoses": [
+      "ADHD",
+      "ASD"
+    ],
+    "medication": 1,
+    "school": "בב",
+    "city": "זסב",
+    "avatar": "1",
+    "status": "Inactive",
+    "subgroup": 2,
+    "createdAt": "2026-03-10",
+    "updatedAt": "2026-03-10",
+    "sas": 4
+  },
+  {
+    "id": "8",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "33333",
+    "serialId": 8,
+    "firstName": "q",
+    "lastName": "q",
+    "gender": 1,
+    "dateOfBirth": "12-12-2012",
+    "group": 1,
+    "diagnoses": [
+      "IDD",
+      "ASD"
+    ],
+    "medication": 0,
+    "school": "q",
+    "city": "q",
+    "avatar": "0",
+    "status": "Inactive",
+    "createdAt": "2026-03-11",
+    "updatedAt": "2026-03-11",
+    "subgroup": 2
+  },
+  {
+    "id": "9",
+    "currentSession": 1,
+    "currentStep": 1,
+    "participantId": "22222",
+    "serialId": 9,
+    "firstName": "w",
+    "lastName": "w",
+    "gender": 2,
+    "dateOfBirth": "11-11-2011",
+    "group": 0,
+    "diagnoses": [
+      "NONE"
+    ],
+    "medication": 0,
+    "sas": 2,
+    "school": "q",
+    "city": "q",
+    "avatar": "0",
+    "status": "Inactive",
+    "createdAt": "2026-03-11",
+    "updatedAt": "2026-03-11",
+    "subgroup": 2
   }
-}]
+]

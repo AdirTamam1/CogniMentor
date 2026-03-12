@@ -17,6 +17,7 @@ import { AddExercise } from "./components/AddExercise";
 import { AppHeader, DashboardShell } from "./components/DashboardLayout";
 import { EmotionGauge } from "./components/EmotionGauge";
 import { Exercise } from "./components/Exercise";
+import { FidelityIntervention } from "./components/FidelityIntervention";
 import { FWIHeb } from "./components/FWIHeb";
 import { Login } from "./components/Login";
 import ManageParticipants from "./components/ManageParticipants";
@@ -118,10 +119,12 @@ const normalizeUserFromApi = (raw: any): User => ({
   participantId: raw?.participantId,
   age: raw?.age,
   subgroup: raw?.subgroup,
+  lastSubgroup:
+    typeof raw?.lastSubgroup === "number" ? raw.lastSubgroup : undefined,
   schoolId: raw?.schoolId,
   cityId: raw?.cityId,
   medication: raw?.medication,
-  ses: raw?.ses,
+  sas: raw?.sas ?? raw?.ses,
   sessionCount: typeof raw?.sessionCount === "number" ? raw.sessionCount : 0,
   practiceIndex: typeof raw?.practiceIndex === "number" ? raw.practiceIndex : 0,
   status: raw?.status === "Inactive" ? "Inactive" : "Active",
@@ -155,7 +158,12 @@ const normalizeParticipantFromApi = (raw: any): User => ({
   schoolId: typeof raw?.schoolId === "number" ? raw.schoolId : undefined,
   cityId: typeof raw?.cityId === "number" ? raw.cityId : undefined,
   medication: typeof raw?.medication === "number" ? raw.medication : undefined,
-  ses: typeof raw?.ses === "number" ? raw.ses : undefined,
+  sas:
+    typeof raw?.sas === "number"
+      ? raw.sas
+      : typeof raw?.ses === "number"
+        ? raw.ses
+        : undefined,
   sessionCount: typeof raw?.sessionCount === "number" ? raw.sessionCount : 1,
   practiceIndex: typeof raw?.practiceIndex === "number" ? raw.practiceIndex : 0,
   currentSession:
@@ -234,13 +242,6 @@ type ResearchDashboardPayload = {
     visualization: "splitBars" | "twoStateBars" | "radial" | "trend" | "matrix";
     values: number[];
   }>;
-  tests?: Array<{
-    id: string;
-    name: string;
-    requiredData: string[];
-    missingInDb: string[];
-    recommendedAggregations: string[];
-  }>;
   chiSquareConfig?: {
     alpha?: number;
   };
@@ -288,6 +289,7 @@ type FWIExerciseApiRecord = {
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [loginError, setLoginError] = useState("");
   const [authBootstrapping, setAuthBootstrapping] = useState(true);
   const [demoIndex, setDemoIndex] = useState(0);
@@ -515,11 +517,24 @@ export default function App() {
   };
 
   const clearAuthSession = async () => {
+    setAuthToken(null);
     try {
       await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
     } catch (e) {
       console.warn("Failed to clear auth session", e);
     }
+  };
+
+  const getAuthToken = async () => {
+    if (authToken) {
+      return authToken;
+    }
+
+    const tokenFromStorage = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (tokenFromStorage) {
+      setAuthToken(tokenFromStorage);
+    }
+    return tokenFromStorage;
   };
 
   const verifyTokenAndLoadUser = async (token: string) => {
@@ -540,6 +555,67 @@ export default function App() {
     }
 
     return normalizeUserFromApi(meData.user);
+  };
+
+  const updateLastSubgroupWithToken = async (
+    token: string,
+    lastSubgroup: number,
+  ) => {
+    const response = await fetch(`${API_BASE_URL}/auth/last-subgroup`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lastSubgroup }),
+    });
+
+    const rawText = await response.text();
+    let payload: any = null;
+    try {
+      payload = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(payload?.error || "last subgroup update failed");
+    }
+
+    if (!payload?.user) {
+      throw new Error("invalid user payload after last subgroup update");
+    }
+
+    return normalizeUserFromApi(payload.user);
+  };
+
+  const clearLastSubgroupWithToken = async (token: string) => {
+    const response = await fetch(`${API_BASE_URL}/auth/last-subgroup`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lastSubgroup: null }),
+    });
+
+    const rawText = await response.text();
+    let payload: any = null;
+    try {
+      payload = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(payload?.error || "last subgroup clear failed");
+    }
+
+    if (!payload?.user) {
+      throw new Error("invalid user payload after last subgroup clear");
+    }
+
+    return normalizeUserFromApi(payload.user);
   };
 
   const fetchAvatars = async () => {
@@ -846,6 +922,69 @@ export default function App() {
     }
   };
 
+  const createFidelityInterventionStatistic = async (
+    answers: Record<number, number>,
+  ) => {
+    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      throw new Error("Authentication token missing");
+    }
+
+    const normalizedAnswers = Array.from({ length: 13 }, (_, index) => {
+      const answer = Number(answers[index + 1]);
+      return Number.isInteger(answer) ? answer : 0;
+    });
+
+    if (normalizedAnswers.some((rating) => rating < 1 || rating > 5)) {
+      throw new Error(
+        "fidelity intervention answers must include 13 ratings (1-5)",
+      );
+    }
+
+    const payload = {
+      answers: normalizedAnswers,
+    };
+
+    const sendRequest = async (baseUrl: string) => {
+      const response = await fetch(`${baseUrl}/statistics/fidelity-intervention`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+
+    const contentType = result.response.headers.get("content-type") || "";
+    const shouldRetryOnLocalhost =
+      result.response.status === 404 &&
+      (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
+
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `fidelity intervention save failed (${result.response.status})`,
+      );
+    }
+  };
+
   const createFwiHebStatistic = async (
     participantId: string,
     currentSession: number,
@@ -1077,9 +1216,13 @@ export default function App() {
       "GET",
     )) as MediationWindowPayload;
 
-  const fetchResearcherDashboardWithToken = async (token: string) => {
+  const fetchResearcherDashboardWithToken = async (
+    token: string,
+    options?: { refresh?: boolean },
+  ) => {
     const sendRequest = async (baseUrl: string) => {
-      const response = await fetch(`${baseUrl}/statistics/researcher-dashboard`, {
+      const refreshSuffix = options?.refresh ? "?refresh=true" : "";
+      const response = await fetch(`${baseUrl}/statistics/researcher-dashboard${refreshSuffix}`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1887,6 +2030,7 @@ export default function App() {
       group: number;
       diagnoses: string[];
       medication: number;
+      sas: number;
       subgroup?: number;
       age?: number;
       status?: string;
@@ -1941,6 +2085,7 @@ export default function App() {
       group: number | string;
       diagnoses: string[];
       medication: number;
+      sas: number;
       status?: string;
       age?: number;
       subgroup?: number;
@@ -2055,6 +2200,7 @@ export default function App() {
     group: number | string;
     diagnoses: string[];
     medication: number;
+    sas: number;
     status?: string;
     age?: number;
     subgroup?: number;
@@ -2085,6 +2231,7 @@ export default function App() {
       group: number;
       diagnoses: string[];
       medication: number;
+      sas: number;
       subgroup?: number;
       age?: number;
       status?: string;
@@ -2183,6 +2330,7 @@ export default function App() {
         [AUTH_TOKEN_KEY, token],
         [AUTH_USER_KEY, JSON.stringify(verifiedUser)],
       ]);
+      setAuthToken(token);
 
       setStatsVisible(false);
       setCurrentUser(verifiedUser);
@@ -2193,8 +2341,8 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
-    void leaveParticipantEntryIfNeeded(currentUser);
+  const handleLogout = async () => {
+    await leaveParticipantEntryIfNeeded(currentUser);
     setCurrentUser(null);
     setServerParticipants([]);
     setServerSystemUsers([]);
@@ -2204,12 +2352,12 @@ export default function App() {
     setScreen(AppScreen.Login);
     setLoginError("");
     setStatsVisible(false);
-    void clearAuthSession();
+    await clearAuthSession();
   };
 
   const refreshParticipantsForVerification = async () => {
     try {
-      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      const token = await getAuthToken();
       if (!token) return serverParticipants;
 
       const fetchedParticipants = await fetchParticipantsWithToken(token);
@@ -2224,7 +2372,7 @@ export default function App() {
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        const token = await getAuthToken();
         if (!token) {
           setAuthBootstrapping(false);
           return;
@@ -2261,7 +2409,7 @@ export default function App() {
     const isMediatedGroup = participant?.group === Group.Mediated;
 
     try {
-      const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+      const token = await getAuthToken();
       if (!token) return;
 
       if (isMediatedGroup) {
@@ -2326,6 +2474,33 @@ export default function App() {
         }
       } catch (error) {
         console.warn("Failed to create mediation entry", error);
+      }
+    }
+
+    const participantSubgroup = Number(participant.subgroup);
+    const hasParticipantSubgroup = Number.isInteger(participantSubgroup);
+    const currentLastSubgroup = Number(currentUser?.lastSubgroup);
+    const hasCurrentLastSubgroup = Number.isInteger(currentLastSubgroup);
+
+    if (
+      hasParticipantSubgroup &&
+      (!hasCurrentLastSubgroup || currentLastSubgroup !== participantSubgroup)
+    ) {
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        if (token) {
+          const updatedOperator = await updateLastSubgroupWithToken(
+            token,
+            participantSubgroup,
+          );
+          setCurrentUser((prev) => {
+            if (!prev || prev.type !== updatedOperator.type) return prev;
+            if (String(prev.id) !== String(updatedOperator.id)) return prev;
+            return { ...prev, lastSubgroup: updatedOperator.lastSubgroup };
+          });
+        }
+      } catch (error) {
+        console.warn("Failed to update operator lastSubgroup", error);
       }
     }
 
@@ -2650,6 +2825,8 @@ export default function App() {
         return "דשבורד חוקר";
       case AppScreen.FWIHeb:
         return "אתגר הצורות";
+      case AppScreen.FidelityIntervention:
+        return "Fidelity Of Intervention";
       case AppScreen.Dashboard:
       default:
         return "מסך ראשי";
@@ -2829,10 +3006,11 @@ export default function App() {
 
     if (researcherMetricsVisible) {
       return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
           <StatusBar barStyle="dark-content" />
           <View style={styles.statsFullScreenContainer}>
             <ResearcherStatisticsDashboard
+              user={currentUser!}
               participants={participants}
               metricsByParticipant={researcherMetrics}
               onExecuteSqlQuery={async (sql) => {
@@ -2855,6 +3033,29 @@ export default function App() {
                 researchAnalysisSummary
               }
               pipelineReport={researchDashboardPayload}
+              onRefreshDashboardData={async () => {
+                const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+                if (!token) throw new Error("Authentication token missing");
+
+                const payload = await fetchResearcherDashboardWithToken(token, {
+                  refresh: true,
+                });
+                setResearchDashboardPayload(payload);
+
+                return {
+                  pipelineReport: payload,
+                  analysisSummary:
+                    payload?.analysisSummary ??
+                    (researchAnalysisSummary as {
+                      generatedAt?: string;
+                      tests?: Array<{
+                        name?: string;
+                        status?: string;
+                        note?: string;
+                      }>;
+                    }),
+                };
+              }}
               onBackToResearcherHome={() => setResearcherMetricsVisible(false)}
               onViewParticipantJson={(participantId) => {
                 setSelectedResearcherId(participantId);
@@ -2894,7 +3095,7 @@ export default function App() {
               </View>
             </View>
           </Modal>
-        </SafeAreaView>
+        </View>
       );
     }
 
@@ -2928,11 +3129,17 @@ export default function App() {
           participants={
             currentUser?.type === "teacher" ? serverParticipants : participants
           }
+          currentOperator={currentUser}
           avatars={serverAvatars}
           onRefreshParticipants={refreshParticipantsForVerification}
           onEnter={handleParticipantEnter}
-          onCancel={() => setScreen(AppScreen.Login)}
+          onCancel={() => {
+            void handleLogout();
+          }}
           onManageParticipants={() => setScreen(AppScreen.ManageParticipants)}
+          onOpenFidelityIntervention={() =>
+            setScreen(AppScreen.FidelityIntervention)
+          }
           onLoadMediationStatus={loadMediationStatusForParticipant}
           onToggleMediation={toggleMediationForParticipant}
         />
@@ -2952,6 +3159,7 @@ export default function App() {
           roleIconSymbol={"🔍"}
           backgroundColor="#2563EB"
           onHome={() => setScreen(AppScreen.ResearcherDashboard)}
+          onBack={() => setScreen(AppScreen.ResearcherDashboard)}
         />
         <AddExercise
           onSave={(ex, action) => void addNewExercise(ex, action)}
@@ -3081,6 +3289,42 @@ export default function App() {
           visible={statsVisible}
           onClose={() => setStatsVisible(false)}
           metrics={metricsForUser}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (screen === AppScreen.FidelityIntervention && currentUser) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+
+        <AppHeader
+          title={getScreenTitle(screen)}
+          user={currentUser}
+          avatars={serverAvatars}
+          onHome={() => setScreen(AppScreen.ParticipantEntry)}
+        />
+
+        <FidelityIntervention
+          onComplete={async (answers) => {
+            try {
+              await createFidelityInterventionStatistic(answers);
+              const token = await getAuthToken();
+              if (token) {
+                const updatedOperator = await clearLastSubgroupWithToken(token);
+                setCurrentUser((prev) => {
+                  if (!prev || prev.type !== updatedOperator.type) return prev;
+                  if (String(prev.id) !== String(updatedOperator.id)) return prev;
+                  return { ...prev, lastSubgroup: updatedOperator.lastSubgroup };
+                });
+              }
+              setScreen(AppScreen.ParticipantEntry);
+            } catch (error) {
+              console.warn("Fidelity intervention save error", error);
+            }
+          }}
+          onBack={() => setScreen(AppScreen.ParticipantEntry)}
         />
       </SafeAreaView>
     );
@@ -3926,9 +4170,9 @@ const styles = StyleSheet.create({
   },
   statsFullScreenContainer: {
     flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: "#f8fafc",
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    backgroundColor: "#fff",
   },
   statsList: {
     marginTop: 10,

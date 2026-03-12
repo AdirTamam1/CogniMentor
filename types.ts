@@ -69,9 +69,11 @@ export interface User {
   participantId?: string;
   age?: number;
   subgroup?: number;
+  lastSubgroup?: number;
   schoolId?: number;
   cityId?: number;
   medication?: number;
+  sas?: number;
   ses?: number;
   currentSession?: number;
   currentStep?: number;
@@ -99,6 +101,7 @@ export enum AppScreen {
   AvatarSelection,
   AddExercise,
   FWIHeb,
+  FidelityIntervention,
 }
 
 export type FWIShapeType = "triangle" | "square" | "circle";

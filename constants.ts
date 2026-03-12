@@ -98,6 +98,6 @@ export const mockCubeFaces: CubeFace[] = [
 ];
 
 export const RESEARCH_PROGRESS_TARGETS = {
-  recruitmentParticipants: 30,
+  recruitmentParticipants: 80,
   interventionSessionMax: 10,
 } as const;

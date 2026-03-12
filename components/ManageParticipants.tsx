@@ -26,6 +26,7 @@ interface Props {
     group: number | string;
     diagnoses: string[];
     medication: number;
+    sas: number;
     status?: string;
     age?: number;
     subgroup?: number;
@@ -46,6 +47,7 @@ interface Props {
       group: number;
       diagnoses: string[];
       medication: number;
+      sas: number;
       subgroup?: number;
       age?: number;
       status?: string;
@@ -171,6 +173,7 @@ const initialFormState = {
   group: "trial" as "trial" | "control",
   diagnoses: [] as Diagnosis[],
   treatment: false,
+  sas: "" as "" | "1" | "2" | "3" | "4",
 };
 
 export const ManageParticipants: React.FC<Props> = ({
@@ -258,6 +261,15 @@ export const ManageParticipants: React.FC<Props> = ({
                 typeof (item as any).medication === "number"
                   ? Number((item as any).medication) === 1
                   : ((item as any).treatment ?? false),
+              sas:
+                Number((item as any).sas ?? (item as any).ses ?? NaN) >= 1 &&
+                Number((item as any).sas ?? (item as any).ses ?? NaN) <= 4
+                  ? String((item as any).sas ?? (item as any).ses) as
+                      | "1"
+                      | "2"
+                      | "3"
+                      | "4"
+                  : "",
             });
             setFormError("");
             setEditingPathParticipantId(String(item.participantId ?? item.id));
@@ -293,6 +305,12 @@ export const ManageParticipants: React.FC<Props> = ({
       <Text style={[styles.cell, styles.diagnosisCell]}>
         {formatDiagnosis(item)}
       </Text>
+      <Text style={[styles.cell, styles.sasCell]}>
+        {Number((item as any).sas ?? (item as any).ses ?? NaN) >= 1 &&
+        Number((item as any).sas ?? (item as any).ses ?? NaN) <= 4
+          ? String((item as any).sas ?? (item as any).ses)
+          : "-"}
+      </Text>
       <Text style={[styles.cell, styles.dateCell]}>
         {formatDateOnly(item.createdAt)}
       </Text>
@@ -314,6 +332,11 @@ export const ManageParticipants: React.FC<Props> = ({
   };
 
   const handleSaveParticipant = async () => {
+    if (!["1", "2", "3", "4"].includes(String(formState.sas))) {
+      setFormError("יש לבחור מצב סוציו-אקונומי בין 1 ל-4");
+      return;
+    }
+
     if (editingPathParticipantId) {
       try {
         setIsSaving(true);
@@ -333,6 +356,7 @@ export const ManageParticipants: React.FC<Props> = ({
               ? formState.diagnoses
               : [Diagnosis.NONE],
           medication: formState.treatment ? 1 : 0,
+          sas: Number(formState.sas),
           subgroup: editingSourceParticipant?.subgroup,
           age: editingSourceParticipant?.age,
           status: editingSourceParticipant?.status,
@@ -385,6 +409,7 @@ export const ManageParticipants: React.FC<Props> = ({
             ? formState.diagnoses
             : [Diagnosis.NONE],
         medication: formState.treatment ? 1 : 0,
+        sas: Number(formState.sas),
         status: "Inactive",
         currentSession: 1,
         currentStep: 1,
@@ -411,6 +436,7 @@ export const ManageParticipants: React.FC<Props> = ({
         roleLabel="חוקר"
         backgroundColor="#2563EB"
         onHome={onBack}
+        onBack={onBack}
       />
 
       <View style={styles.content}>
@@ -526,7 +552,7 @@ export const ManageParticipants: React.FC<Props> = ({
                   onChangeText={(value) =>
                     setFormState((prev) => ({ ...prev, birthDate: value }))
                   }
-                  placeholder="YYYY-MM-DD"
+                  placeholder="DD-MM-YYYY"
                   placeholderTextColor="#888"
                   style={styles.formInput}
                   textAlign="right"
@@ -564,10 +590,10 @@ export const ManageParticipants: React.FC<Props> = ({
               <View style={styles.formColumnWide}>
                 <Text style={styles.formLabel}>קבוצה</Text>
                 <View style={styles.formOptionRow}>
-                  {[
+                  {([
                     { label: "ניסוי", value: "trial" },
                     { label: "ביקורת", value: "control" },
-                  ].map((option) => (
+                  ] as Array<{ label: string; value: "trial" | "control" }>).map((option) => (
                     <TouchableOpacity
                       key={option.label}
                       onPress={() =>
@@ -655,6 +681,35 @@ export const ManageParticipants: React.FC<Props> = ({
               ))}
             </View>
 
+            <Text style={styles.formLabel}>מצב סוציו-אקונומי (1-4)</Text>
+            <View style={styles.formOptionRow}>
+              {["1", "2", "3", "4"].map((option) => (
+                <TouchableOpacity
+                  key={option}
+                  onPress={() =>
+                    setFormState((prev) => ({
+                      ...prev,
+                      sas: option as "1" | "2" | "3" | "4",
+                    }))
+                  }
+                  style={[
+                    styles.formOption,
+                    formState.sas === option && styles.formOptionActive,
+                  ]}
+                >
+                  <Text
+                    style={
+                      formState.sas === option
+                        ? styles.formOptionTextActive
+                        : styles.formOptionText
+                    }
+                  >
+                    {option}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <View style={styles.formActions}>
               {formError ? (
                 <Text style={styles.formErrorText}>{formError}</Text>
@@ -704,6 +759,9 @@ export const ManageParticipants: React.FC<Props> = ({
               <Text style={[styles.headerCell, styles.ageCell]}>גיל</Text>
               <Text style={[styles.headerCell, styles.diagnosisCell]}>
                 אבחנה
+              </Text>
+              <Text style={[styles.headerCell, styles.sasCell]}>
+                מצב סוציו-אקונומי
               </Text>
               <Text style={[styles.headerCell, styles.dateCell]}>
                 תאריך הקמה
@@ -929,6 +987,7 @@ const styles = StyleSheet.create({
   genderCell: { width: 80 },
   ageCell: { width: 60 },
   diagnosisCell: { width: 120 },
+  sasCell: { width: 130 },
   dateCell: { width: 110 },
   statusCell: { width: 90 },
   list: { marginTop: 4 },

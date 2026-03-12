@@ -15,6 +15,7 @@ export interface IParticipant extends Document {
   subgroup?: number;
   diagnoses?: string[];
   medication?: number;
+  sas?: number;
   school?: string;
   city?: string;
   avatar?: string;
@@ -39,6 +40,7 @@ const ParticipantSchema: Schema = new Schema(
     subgroup: { type: Number },
     diagnoses: [{ type: String }],
     medication: { type: Number, default: 0 },
+    sas: { type: Number },
     school: { type: String },
     city: { type: String },
     avatar: { type: String, default: "0" },

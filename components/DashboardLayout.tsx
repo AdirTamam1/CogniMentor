@@ -17,6 +17,7 @@ const menuIcon6 = require("../assets/images/menu6.png");
 const menuIcon7 = require("../assets/images/menu7.png");
 const endTivuIcon = require("../assets/images/endtivu.png");
 const brandLogo = require("../assets/images/reallogo.png");
+const backButtonIcon = require("../assets/images/back-button.png");
 const defaultAvatar = require("../assets/images/no_pro.png");
 
 interface DashboardLayoutProps {
@@ -39,6 +40,7 @@ interface AppHeaderProps {
   backgroundColor?: string;
   onExit?: () => void;
   onHome?: () => void;
+  onBack?: () => void;
   textColor?: string;
 }
 
@@ -52,6 +54,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   backgroundColor,
   onExit,
   onHome,
+  onBack,
   textColor,
 }) => {
   const avatarSrc = avatars?.find(
@@ -146,6 +149,20 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               />
             )}
           </View>
+        )}
+        {onBack && (
+          <TouchableOpacity
+            onPress={onBack}
+            style={styles.backButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            activeOpacity={0.85}
+          >
+            <Image
+              source={backButtonIcon}
+              style={styles.backButtonIcon}
+              resizeMode="contain"
+            />
+          </TouchableOpacity>
         )}
       </View>
     </View>
@@ -409,6 +426,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginRight: 6,
     color: "#ffffff",
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ffffff",
+    marginLeft: 8,
+  },
+  backButtonIcon: {
+    width: 24,
+    height: 24,
   },
   roleSymbolWrap: {
     alignItems: "center",

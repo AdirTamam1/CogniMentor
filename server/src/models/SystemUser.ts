@@ -10,6 +10,7 @@ export interface ISystemUser extends Document {
   role?: string;
   type?: string;
   status?: string;
+  lastSubgroup?: number;
 }
 
 const SystemUserSchema: Schema = new Schema(
@@ -23,6 +24,7 @@ const SystemUserSchema: Schema = new Schema(
     role: { type: String },
     type: { type: String },
     status: { type: String },
+    lastSubgroup: { type: Number },
   },
   { timestamps: true },
 );

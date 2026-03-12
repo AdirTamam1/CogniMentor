@@ -55,7 +55,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
           <Text style={styles.loginLabel}>כניסה</Text>
         </TouchableOpacity>
 
-        <Text style={styles.betaNote}>מחקר בשלב סגור.  לקבלת משתמש יש לפנות למנהלי הניסוי.</Text>
+        <Text style={styles.betaNote}>המחקר לקבוצה סגורה.  לקבלת משתמש יש לפנות למנהלי הניסוי.</Text>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
           {/* <View style={{ padding: 10, backgroundColor: '#f1f5f9', borderRadius: 8 }}>

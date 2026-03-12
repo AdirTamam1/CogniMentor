@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {  Image, SafeAreaView, StyleSheet, View, Text, TouchableOpacity} from 'react-native';
 import { Gender, User } from '../types';
 
@@ -77,11 +77,11 @@ const QUESTIONS = [
 ];
 
 const SCALE_OPTIONS = [
-  { value: 5, title: 'מאפיין אותי', subtitle: 'במידה רבה מאוד' },
-  { value: 4, title: 'די מאפיין', subtitle: 'אותי' },
-  { value: 3, title: 'מאפיין אותי', subtitle: 'במידה בינונית' },
-  { value: 2, title: 'מאפיין אותי', subtitle: 'במידה מועטה' },
-  { value: 1, title: 'כלל לא', subtitle: 'מאפיין אותי' },
+  { value: 5, title: 'מאפיין אותי במידה רבה מאד'},
+  { value: 4, title: 'די מאפיין אותי' },
+  { value: 3, title: 'מאפיין אותי במידה בינונית' },
+  { value: 2, title: 'מאפיין אותי במידה מועטה' },
+  { value: 1, title: 'כלל לא מאפיין אותי' },
 ];
 
 export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComplete, onBack }) => {
@@ -115,6 +115,35 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
     setCurrentIndex((idx) => Math.max(0, idx - 1));
   };
 
+  useEffect(() => {
+    if (stage !== 'questions' || showSubmitModal) return;
+
+    const maybeWindow = globalThis as {
+      addEventListener?: (type: string, listener: (event: any) => void) => void;
+      removeEventListener?: (type: string, listener: (event: any) => void) => void;
+    };
+
+    if (!maybeWindow.addEventListener || !maybeWindow.removeEventListener) return;
+
+    const handleKeyDown = (event: any) => {
+      const key = event?.key;
+
+      if (key >= '1' && key <= '5') {
+        handleSelect(Number(key));
+        event.preventDefault?.();
+        return;
+      }
+
+      if (key === 'Enter' || key === ' ' || key === 'Spacebar' || key === 'Space') {
+        handleNext();
+        event.preventDefault?.();
+      }
+    };
+
+    maybeWindow.addEventListener('keydown', handleKeyDown);
+    return () => maybeWindow.removeEventListener?.('keydown', handleKeyDown);
+  }, [stage, showSubmitModal, currentAnswer, currentIndex]);
+
   const greeting = gender === Gender.Female ? 'ברוכה' : 'ברוך';
   const welcoming = gender === Gender.Female ? 'הבאה' : 'הבא';
   const participantName = `${user.firstName} ${user.lastName}`.trim();
@@ -136,7 +165,7 @@ const fallbackParticipant = gender === Gender.Female ? 'שם המשתתפת' : '
             <Image source={owlImg} style={styles.owl} resizeMode="contain" />
 
             <View style={styles.introTextWrap}>
-              <Text style={styles.greetingLine}>{`${displayName}, ${greeting} ${welcoming} למד רגשות`}</Text>
+              <Text style={styles.greetingLine}>{`${displayName}, ${greeting} ${welcoming} למד הרגשות`}</Text>
               <Text style={styles.introLine}>לפניך רשימת משפטים שמאתארים רגשות שאולי הרגשת במפגש שלנו היום.</Text>
               <Text style={styles.introLine}>
                 <Text style={styles.calloutRed}>{readVerb} </Text>
@@ -235,8 +264,9 @@ const fallbackParticipant = gender === Gender.Female ? 'שם המשתתפת' : '
         <View style={styles.scaleRow}>
           {SCALE_OPTIONS.map((opt) => (
             <View key={opt.value} style={styles.scaleItem}>
-              <Text style={styles.scaleTitle}>{opt.title}</Text>
-              <Text style={styles.scaleSubtitle}>{opt.subtitle}</Text>
+              <View style={styles.scaleTitleWrap}>
+                <Text style={styles.scaleTitle}>{opt.title}</Text>
+              </View>
               <TouchableOpacity
                 onPress={() => handleSelect(opt.value)}
                 style={[styles.radio, currentAnswer === opt.value && styles.radioActive]}
@@ -303,9 +333,9 @@ const styles = StyleSheet.create({
   card: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 16, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6, elevation: 4 },
   question: { fontSize: 20, fontWeight: '700', textAlign: 'right', marginBottom: 20, color: '#111827' },
   scaleRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  scaleItem: { alignItems: 'center', flex: 1 },
-  scaleTitle: { fontWeight: '700', color: '#111827', marginBottom: 4 },
-  scaleSubtitle: { color: '#4b5563', fontSize: 12, marginBottom: 8, fontWeight: '700' },
+  scaleItem: { alignItems: 'center', flex: 1, marginHorizontal: 4 },
+  scaleTitleWrap: { minHeight: 70, width: '100%', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 4 },
+  scaleTitle: { fontWeight: '700', color: '#111827', textAlign: 'center', width: '88%' },
   radio: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: '#9ca3af', alignItems: 'center', justifyContent: 'center' },
   radioActive: { borderColor: '#111827', backgroundColor: '#111827' },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff' },

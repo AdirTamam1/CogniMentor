@@ -41,4 +41,52 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
   return res.json({ user: userSafe });
 });
 
+// PATCH /auth/last-subgroup
+// body: { lastSubgroup?: number | null }
+router.patch("/last-subgroup", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const requester = req.user;
+    const id = String(requester?.id ?? "").trim();
+    const rawLastSubgroup = req.body?.lastSubgroup;
+    const shouldClear = rawLastSubgroup === null;
+    const lastSubgroup = Number(rawLastSubgroup);
+
+    if (!id) {
+      return res.status(400).json({ error: "missing user id" });
+    }
+
+    if (!shouldClear && !Number.isInteger(lastSubgroup)) {
+      return res.status(400).json({ error: "lastSubgroup must be an integer" });
+    }
+
+    const updatePayload = shouldClear
+      ? { $unset: { lastSubgroup: "" } }
+      : { $set: { lastSubgroup } };
+
+    const updatedSystemUser = await SystemUser.findOneAndUpdate(
+      { id },
+      updatePayload,
+      { new: true },
+    ).lean();
+
+    const updatedUser =
+      updatedSystemUser ||
+      (await User.findOneAndUpdate(
+        { id },
+        updatePayload,
+        { new: true },
+      ).lean());
+
+    if (!updatedUser) {
+      return res.status(404).json({ error: "user not found" });
+    }
+
+    const { password: _p, ...userSafe } = updatedUser as any;
+    return res.json({ user: userSafe });
+  } catch (err) {
+    console.error("update lastSubgroup error", err);
+    return res.status(500).json({ error: "server error" });
+  }
+});
+
 export default router;

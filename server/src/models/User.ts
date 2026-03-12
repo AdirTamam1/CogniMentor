@@ -8,6 +8,7 @@ export interface IUser extends Document {
   role?: string;
   type?: string;
   status?: string;
+  lastSubgroup?: number;
 }
 
 const UserSchema: Schema = new Schema(
@@ -18,7 +19,8 @@ const UserSchema: Schema = new Schema(
     lastName: { type: String },
     role: { type: String },
     type: { type: String },
-    status: { type: String }
+    status: { type: String },
+    lastSubgroup: { type: Number }
   },
   { timestamps: true }
 );

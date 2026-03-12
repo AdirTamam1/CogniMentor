@@ -21,6 +21,7 @@ const REQUIRED_UPDATE_FIELDS = [
   "group",
   "diagnoses",
   "medication",
+  "sas",
 ] as const;
 
 const REQUIRED_CREATE_FIELDS = [
@@ -34,6 +35,7 @@ const REQUIRED_CREATE_FIELDS = [
   "group",
   "diagnoses",
   "medication",
+  "sas",
 ] as const;
 
 const normalizeGroup = (value: unknown) => {
@@ -54,6 +56,14 @@ const normalizeMedication = (value: unknown) => {
     .trim()
     .toLowerCase();
   return text === "1" || text === "true" || text === "כן" ? 1 : 0;
+};
+
+const normalizeSas = (value: unknown) => {
+  const numericValue = Number(value);
+  if (!Number.isInteger(numericValue) || numericValue < 1 || numericValue > 4) {
+    return null;
+  }
+  return numericValue;
 };
 
 const computeAgeFromDateOfBirth = (dateOfBirth: string) => {
@@ -155,6 +165,11 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       ? payload.diagnoses.map((item: unknown) => String(item).trim())
       : [];
 
+    const sas = normalizeSas(payload.sas);
+    if (sas === null) {
+      return res.status(400).json({ error: "sas must be an integer between 1 and 4" });
+    }
+
     const dateOfBirth = String(payload.dateOfBirth ?? "").trim();
     const ageFromDob = computeAgeFromDateOfBirth(dateOfBirth);
 
@@ -172,6 +187,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       group: normalizeGroup(payload.group),
       diagnoses: diagnoses.length > 0 ? diagnoses : ["NONE"],
       medication: normalizeMedication(payload.medication),
+      sas,
       status: "Inactive",
       age:
         ageFromDob !== undefined
@@ -263,7 +279,13 @@ router.put("/:participantId", requireAuth, async (req: AuthRequest, res) => {
       ? payload.diagnoses.map((item: unknown) => String(item))
       : [];
 
+    const sas = normalizeSas(payload.sas);
+    if (sas === null) {
+      return res.status(400).json({ error: "sas must be an integer between 1 and 4" });
+    }
+
     (participant as any).medication = Number(payload.medication);
+    (participant as any).sas = sas;
 
     if (payload.subgroup !== undefined)
       participant.subgroup = Number(payload.subgroup);

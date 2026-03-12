@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-03-11T02:35:46Z",
+  "generatedAt": "2026-03-12T03:59:51Z",
   "input": {
     "participantsPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/participants-collection.json",
-    "participantCount": 5
+    "participantCount": 8
   },
   "tests": [
     {
       "name": "Chi-square: gender by group",
       "result": {
         "status": "ok",
-        "statistic": 1.7014,
-        "pValue": 0.1921,
+        "statistic": 0.8889,
+        "pValue": 0.3458,
         "df": 1,
         "criticalValue": 3.8415,
         "alpha": 0.05,
@@ -22,12 +22,12 @@
       "name": "Chi-square: diagnosis by group",
       "result": {
         "status": "ok",
-        "statistic": 5.1358e-32,
-        "pValue": 1,
+        "statistic": 0.0762,
+        "pValue": 0.7825,
         "df": 1,
         "criticalValue": 3.8415,
         "alpha": 0.05,
-        "hypothesis": "H0: Similar diagnosis-category distribution between experiment and control groups",
+        "hypothesis": "H0: Similar distribution of ADHD-only vs any non-ADHD diagnosis between experiment and control groups",
         "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
       }
     },
@@ -35,12 +35,12 @@
       "name": "Chi-square: SES by group",
       "result": {
         "status": "ok",
-        "statistic": 2.2222,
-        "pValue": 0.3292,
-        "df": 2,
-        "criticalValue": 5.9915,
+        "statistic": 2.1,
+        "pValue": 0.5519,
+        "df": 3,
+        "criticalValue": 7.8147,
         "alpha": 0.05,
-        "hypothesis": "H0: Similar SES distribution between experiment and control groups",
+        "hypothesis": "H0: Similar SAS(1-4) distribution between experiment and control groups",
         "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
       }
     },
