@@ -19,6 +19,18 @@ const SCRIPT_PATH = path.join(SCRIPT_DIR, "parse_stage.py");
 const PYTHON_CMD =
   process.env.PYTHON_CMD || (process.platform === "win32" ? "python" : "python3");
 
+function isPngUpload(file: Express.Multer.File): boolean {
+  const mimeType = String(file.mimetype || "").toLowerCase();
+  const originalName = String(file.originalname || "").toLowerCase();
+
+  return (
+    mimeType === "image/png" ||
+    mimeType === "image/apng" ||
+    originalName.endsWith(".png") ||
+    originalName.endsWith(".apng")
+  );
+}
+
 /**
  * POST /
  * Accepts a multipart form upload with field name "image".
@@ -35,7 +47,16 @@ router.post("/", upload.single("image"), async (req, res) => {
       return res.status(400).json({ error: "No image file uploaded. Use field name 'image'." });
     }
 
+    if (!isPngUpload(req.file)) {
+      return res.status(400).json({
+        error: "Uploaded file must be a PNG image.",
+        uncertain: false,
+        warnings: [],
+      });
+    }
+
     const stageJson = await runPythonParser(tmpPath!);
+    const parsedStage = stageJson?.parsed ?? stageJson;
 
     // Optionally persist to DB
     if (req.query.save === "true") {
@@ -59,8 +80,8 @@ router.post("/", upload.single("image"), async (req, res) => {
         session,
         step,
         rules: typeof req.body?.rules === "string" ? req.body.rules : "",
-        boards: stageJson.boards ?? [],
-        targetBoard: stageJson.targetBoard ?? {},
+        boards: parsedStage?.boards ?? [],
+        targetBoard: parsedStage?.targetBoard ?? {},
       };
 
       const existing = await Exercise.findOne({ session, step });
@@ -105,16 +126,23 @@ function runPythonParser(imagePath: string): Promise<any> {
     });
 
     proc.on("close", (code) => {
-      if (code !== 0) {
-        return reject(
-          new Error(
-            `Python parser exited with code ${code}.\nstderr: ${stderr}`
-          )
-        );
-      }
-
       try {
-        const parsed = JSON.parse(stdout);
+        const parsed = parseParserPayload(stdout);
+        if (code !== 0) {
+          return resolve({
+            parsed: parsed?.parsed ?? parsed,
+            uncertain: true,
+            error:
+              parsed?.error ||
+              `Python parser exited with code ${code}.`,
+            warnings: [
+              ...(Array.isArray(parsed?.warnings) ? parsed.warnings : []),
+              ...(stderr
+                ? [stderr.trim()]
+                : []),
+            ].filter((item) => Boolean(item)),
+          });
+        }
         resolve(parsed);
       } catch {
         reject(
@@ -133,6 +161,45 @@ function runPythonParser(imagePath: string): Promise<any> {
       );
     });
   });
+}
+
+function parseParserPayload(stdout: string): any {
+  const trimmed = stdout.trim();
+  if (!trimmed) {
+    return {
+      parsed: {
+        boards: [{}, {}, {}],
+        targetBoard: {},
+      },
+      uncertain: true,
+      error: "Python parser returned empty output.",
+      warnings: [],
+    };
+  }
+
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // Fallback: keep only JSON-like lines and parse the last one.
+    const jsonLines = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("{") && line.endsWith("}"));
+
+    if (jsonLines.length > 0) {
+      return JSON.parse(jsonLines[jsonLines.length - 1]);
+    }
+
+    return {
+      parsed: {
+        boards: [{}, {}, {}],
+        targetBoard: {},
+      },
+      uncertain: true,
+      error: "Failed to parse parser output as JSON.",
+      warnings: [trimmed],
+    };
+  }
 }
 
 export default router;

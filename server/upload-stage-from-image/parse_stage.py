@@ -111,12 +111,20 @@ SLOT_MAP: Dict[Tuple[int, int], int] = {
 
 DEBUG = False
 DEBUG_DIR: Optional[Path] = None
+DETECTION_WARNINGS: List[str] = []
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 
 class DetectionUncertaintyError(RuntimeError):
     """Raised when slot/cube/color/size detection is not confident enough."""
+
+
+def report_uncertainty(message: str) -> None:
+    """Record uncertain detections without breaking JSON stdout."""
+    DETECTION_WARNINGS.append(message)
+    if DEBUG:
+        print(message, file=sys.stderr)
 
 
 def debug_save(name: str, img: np.ndarray) -> None:
@@ -881,14 +889,12 @@ def classify_slot(
                     if DEBUG:
                         print(
                             f"  [OCR] color={best_color}, digit={best_digit}, conf={best_conf:.1f}, debug_file={debug_image_filename}",
-                            #file=sys.stderr,
+                            file=sys.stderr,
                         )
                     return best_digit
             except Exception as exc:
                 if DEBUG:
-                    print(f"  [OCR Error] {exc}", 
-                          #file=sys.stderr
-                          )
+                    print(f"  [OCR Error] {exc}", file=sys.stderr)
 
             return None
 
@@ -1090,12 +1096,10 @@ def parse_stage(image_path: str) -> Dict[str, Any]:
                 try:
                     result = classify_slot(slot_img, f"{debug_slot_name}.png")
                 except DetectionUncertaintyError as exc:
-                    # raise DetectionUncertaintyError( #totogle
-                    print(
+                    report_uncertainty(
                         "Uncertain detection at "
                         f"board={board_idx + 1}, cell={cell_idx}, slot={slot_idx}: {exc}"
                     )
-                    # ) from exc
                 if result is not None:
                     slot_data[slot_idx] = result
 
@@ -1128,16 +1132,24 @@ def parse_stage(image_path: str) -> Dict[str, Any]:
 
 
 def main() -> None:
+    global DEBUG, DEBUG_DIR
+    DETECTION_WARNINGS.clear()
+
     if len(sys.argv) < 2:
         print(
-            "Usage: python parse_stage.py <image_path> [--debug]",
-            #file=sys.stderr,
+            json.dumps(
+                {
+                    "parsed": {"boards": [{}, {}, {}], "targetBoard": {}},
+                    "uncertain": True,
+                    "error": "Usage: python parse_stage.py <image_path> [--debug]",
+                    "warnings": [],
+                }
+            )
         )
-        sys.exit(1)
+        return
 
     image_path = sys.argv[1]
 
-    global DEBUG, DEBUG_DIR
     if "--debug" in sys.argv:
         DEBUG = True
         DEBUG_DIR = Path(image_path).parent / "debug_output"
@@ -1151,18 +1163,35 @@ def main() -> None:
                 # ignore failures (e.g. permissions) to avoid disrupting debug run
                 pass
         print(
-            f"Debug images will be saved to: {DEBUG_DIR}", 
-            #file=sys.stderr
+            f"Debug images will be saved to: {DEBUG_DIR}",
+            file=sys.stderr,
         )
 
     try:
         result = parse_stage(image_path)
-        print(json.dumps(result, indent=2))
-    except Exception as exc:
-        print(json.dumps({"error": str(exc)}), 
-              #file=sys.stderr
+        print(
+            json.dumps(
+                {
+                    "parsed": result,
+                    "uncertain": len(DETECTION_WARNINGS) > 0,
+                    "error": None,
+                    "warnings": DETECTION_WARNINGS,
+                },
+                indent=2,
+            )
         )
-        sys.exit(1)
+    except Exception as exc:
+        print(
+            json.dumps(
+                {
+                    "parsed": {"boards": [{}, {}, {}], "targetBoard": {}},
+                    "uncertain": True,
+                    "error": str(exc),
+                    "warnings": DETECTION_WARNINGS,
+                }
+            )
+        )
+        return
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
+import * as DocumentPicker from "expo-document-picker";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-    Alert,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { BoardState, CubeColor, Exercise, SlotId } from "../types";
 import { Board } from "./Board";
@@ -191,10 +193,138 @@ const operationLabel = (operation: SolverOperation) =>
     ? `סיבוב בין תאים ב-${operation.steps}`
     : `סיבוב בתוך התא ב-${operation.steps}`;
 
+type ImageUploadResult = {
+  exercise: Exercise;
+  lowConfidence: boolean;
+  uncertain?: boolean;
+  error?: string | null;
+  warnings?: string[];
+};
+
+type ParserIssuePopup = {
+  rank: number;
+  title: string;
+  message: string;
+};
+
+const classifyParserMessage = (rawMessage: string): ParserIssuePopup => {
+  const message = rawMessage.trim();
+  const normalized = message.toLowerCase();
+
+  if (
+    normalized.includes("uploaded file must be a png image") ||
+    normalized.includes("cannot load image") ||
+    normalized.includes("no image file uploaded") ||
+    normalized.includes("not a png")
+  ) {
+    return {
+      rank: 6,
+      title: "קובץ לא תקין",
+      message: `הקובץ שנבחר אינו תמונת PNG תקינה לעיבוד.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("expected 4 boards") ||
+    normalized.includes("python parser returned empty output") ||
+    normalized.includes("failed to parse parser output") ||
+    normalized.includes("failed to spawn python process") ||
+    normalized.includes("python parser exited with code") ||
+    normalized.includes("unsupported size_recognition_strategy")
+  ) {
+    return {
+      rank: 5,
+      title: "תמונה לא זוהתה כשלב תקין",
+      message: `האלגוריתם לא הצליח לזהות מהתמונה מבנה תקין של שלב CogniMentor.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("uncertain cube detection") ||
+    normalized.includes("color mask has no component") ||
+    normalized.includes("component too small")
+  ) {
+    return {
+      rank: 4,
+      title: "שגיאת זיהוי קוביה",
+      message: `האלגוריתם לא הצליח לזהות בוודאות האם קיימת קוביה באחד התאים.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("weak color confidence") ||
+    normalized.includes("no color match") ||
+    normalized.includes("uncertain cube/color detection")
+  ) {
+    return {
+      rank: 3,
+      title: "שגיאת זיהוי צבע",
+      message: `האלגוריתם זיהה קוביה אך לא הצליח לזהות את הצבע שלה בוודאות.\n\nפירוט: ${message}`,
+    };
+  }
+
+  if (
+    normalized.includes("uncertain size detection") ||
+    normalized.includes("uncertain size ocr") ||
+    normalized.includes("digit found")
+  ) {
+    return {
+      rank: 2,
+      title: "שגיאת זיהוי גודל",
+      message: `האלגוריתם זיהה קוביה וצבע אך לא הצליח לזהות את הגודל בוודאות.\n\nפירוט: ${message}`,
+    };
+  }
+
+  return {
+    rank: 1,
+    title: "זיהוי בביטחון חלקי",
+    message: `השלב נטען, אבל רמת הביטחון של הזיהוי נמוכה ודורשת בדיקה ידנית.\n\nפירוט: ${message}`,
+  };
+};
+
+const getMostSevereParserIssue = (params: {
+  error?: string | null;
+  warnings?: string[];
+  uncertain?: boolean;
+  fallbackMessage?: string;
+}): ParserIssuePopup | null => {
+  const candidates: ParserIssuePopup[] = [];
+
+  if (params.error) {
+    candidates.push(classifyParserMessage(params.error));
+  }
+
+  (params.warnings || [])
+    .filter((warning) => Boolean(String(warning).trim()))
+    .forEach((warning) => {
+      candidates.push(classifyParserMessage(warning));
+    });
+
+  if (candidates.length === 0 && params.uncertain) {
+    candidates.push(
+      classifyParserMessage(
+        params.fallbackMessage || "Uncertain detection without explicit details.",
+      ),
+    );
+  }
+
+  if (!candidates.length) {
+    return null;
+  }
+
+  return candidates.sort((left, right) => right.rank - left.rank)[0];
+};
+
 interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
   onGenerateWithAI: (session: number, step: number) => Promise<Exercise>;
+  onGenerateFromImage: (
+    file: Blob | { uri: string; name: string; type: string },
+    fileName: string,
+    session: number,
+    step: number,
+  ) => Promise<ImageUploadResult>;
   onLoadSessionStepPairs: () => Promise<
     Array<{ session: number; step: number }>
   >;
@@ -253,6 +383,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   onSave,
   onCancel,
   onGenerateWithAI,
+  onGenerateFromImage,
   onLoadSessionStepPairs,
   onLoadExerciseBySessionStep,
 }) => {
@@ -274,6 +405,8 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   const [instructionsText, setInstructionsText] = useState("");
   const [loadError, setLoadError] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [imageGenerating, setImageGenerating] = useState(false);
+  const [imageDragActive, setImageDragActive] = useState(false);
   const [canEditBoards, setCanEditBoards] = useState(true);
 
   const [selectedTemplate, setSelectedTemplate] = useState<{
@@ -284,6 +417,8 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     Record<number, Record<string, PiecePlacement>>
   >({});
   const idCounter = useRef(0);
+
+  type UploadImageInput = Blob | { uri: string; name: string; type: string };
 
   const resetBoards = () => {
     setPlacements({});
@@ -497,6 +632,211 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
   };
 
+  const processSelectedImageFile = async (file: UploadImageInput) => {
+    const maybeNativeFile =
+      typeof file === "object" && file !== null && "uri" in file
+        ? (file as { uri: string; name: string; type: string })
+        : null;
+
+    const fileName = String(
+      maybeNativeFile?.name || (file as { name?: string })?.name || "",
+    ).trim();
+    const lowerName = fileName.toLowerCase();
+    const fileType = String(
+      maybeNativeFile?.type || (file as { type?: string })?.type || "",
+    ).toLowerCase();
+    const isPng =
+      fileType === "image/png" ||
+      fileType === "image/apng" ||
+      lowerName.endsWith(".png") ||
+      lowerName.endsWith(".apng");
+
+    if (!isPng) {
+      Alert.alert("קובץ לא נתמך", "יש לבחור קובץ PNG בלבד");
+      return;
+    }
+
+    if (imageGenerating) {
+      return;
+    }
+
+    setImageGenerating(true);
+    try {
+      const generated = await onGenerateFromImage(
+        file,
+        fileName || "stage.png",
+        activeSession,
+        activeStep,
+      );
+
+      applyExerciseToBoards(generated.exercise);
+      setCanEditBoards(true);
+
+      const mostSevereIssue = getMostSevereParserIssue({
+        error: generated.error,
+        warnings: generated.warnings,
+        uncertain: generated.uncertain || generated.lowConfidence,
+        fallbackMessage: "Uncertain detection without explicit details.",
+      });
+
+      if (mostSevereIssue) {
+        Alert.alert(mostSevereIssue.title, mostSevereIssue.message);
+      } else {
+        Alert.alert("נוצר בהצלחה", "התרגיל זוהה ונטען ללוחות");
+      }
+    } catch (error) {
+      console.warn("Image generation failed", error);
+      const fallbackIssue = getMostSevereParserIssue({
+        error: error instanceof Error ? error.message : "לא ניתן היה לעבד את קובץ ה-PNG",
+      });
+      Alert.alert(
+        fallbackIssue?.title || "יצירה מתמונה נכשלה",
+        fallbackIssue?.message || "לא ניתן היה לעבד את קובץ ה-PNG",
+      );
+    } finally {
+      setImageGenerating(false);
+    }
+  };
+
+  const processImageFileRef = useRef<(file: UploadImageInput) => Promise<void>>(
+    processSelectedImageFile,
+  );
+  useEffect(() => {
+    processImageFileRef.current = processSelectedImageFile;
+  });
+
+  const isWeb =
+    Platform.OS === "web" &&
+    typeof window !== "undefined" &&
+    typeof document !== "undefined";
+
+  const webDropZoneHandlers = isWeb
+    ? {
+        onDragOver: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(true);
+        },
+        onDragEnter: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(true);
+        },
+        onDragLeave: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(false);
+        },
+        onDrop: (event: any) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setImageDragActive(false);
+          const file = event?.dataTransfer?.files?.[0] as File | undefined;
+          if (!file) return;
+          void processImageFileRef.current(file);
+        },
+      }
+    : {};
+
+  // Native capture-phase listeners ensure the browser does not navigate to dropped files.
+  useEffect(() => {
+    if (!isWeb) return;
+
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setImageDragActive(true);
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const nextTarget = e.relatedTarget as Node | null;
+      if (nextTarget === null || !document.documentElement.contains(nextTarget)) {
+        setImageDragActive(false);
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setImageDragActive(false);
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      void processImageFileRef.current(file);
+    };
+
+    window.addEventListener("dragover", onDragOver, true);
+    window.addEventListener("dragleave", onDragLeave, true);
+    window.addEventListener("drop", onDrop, true);
+    document.addEventListener("dragover", onDragOver, true);
+    document.addEventListener("dragleave", onDragLeave, true);
+    document.addEventListener("drop", onDrop, true);
+
+    return () => {
+      window.removeEventListener("dragover", onDragOver, true);
+      window.removeEventListener("dragleave", onDragLeave, true);
+      window.removeEventListener("drop", onDrop, true);
+      document.removeEventListener("dragover", onDragOver, true);
+      document.removeEventListener("dragleave", onDragLeave, true);
+      document.removeEventListener("drop", onDrop, true);
+    };
+  }, [isWeb]);
+
+  const openImagePicker = () => {
+    if (isWeb) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".png,.apng,image/png,image/apng";
+      input.style.position = "fixed";
+      input.style.left = "-9999px";
+      input.style.top = "-9999px";
+      input.style.opacity = "0";
+      input.multiple = false;
+      document.body.appendChild(input);
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        document.body.removeChild(input);
+        if (!file) return;
+        void processSelectedImageFile(file);
+      });
+      input.click();
+      return;
+    }
+
+    void (async () => {
+      try {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: ["image/png", "image/apng"],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+
+        if (result.canceled) {
+          return;
+        }
+
+        const asset = result.assets?.[0];
+        if (!asset?.uri) {
+          Alert.alert("שגיאה", "לא נבחר קובץ תמונה תקין");
+          return;
+        }
+
+        const nativeFile = {
+          uri: asset.uri,
+          name: asset.name || "stage.png",
+          type: asset.mimeType || "image/png",
+        };
+
+        await processSelectedImageFile(nativeFile);
+      } catch (error) {
+        console.warn("Image picker failed", error);
+        Alert.alert("שגיאה", "בחירת קובץ נכשלה");
+      }
+    })();
+  };
+
   const handleSolveExercise = () => {
     if (editorMode !== "new") {
       return;
@@ -509,11 +849,13 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
 
     if (cubesInBoard1 === 0 || cubesInBoard2 === 0 || cubesInBoard3 === 0) {
       setLoadError("יש למלא את לוחות 1-3 לפני פתרון");
+      Alert.alert("פתרון נכשל", "יש למלא את לוחות 1-3 לפני פתרון");
       return;
     }
 
     if (cubesInBoard4 > 0) {
       setLoadError("יש להשאיר את לוח 4 ריק לפני פתרון");
+      Alert.alert("פתרון נכשל", "יש להשאיר את לוח 4 ריק לפני פתרון");
       return;
     }
 
@@ -624,7 +966,10 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   }, [availablePairs, selectedEditSession, selectedEditStep]);
 
   return (
-    <View style={styles.root}>
+    <View
+      style={[styles.root, imageDragActive ? styles.rootDragActive : null]}
+      {...webDropZoneHandlers}
+    >
       <View style={styles.topModeRow}>
         <TouchableOpacity
           style={[
@@ -764,12 +1109,18 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
                   </Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.imageGenerateButton}
-                  onPress={() => {}}
+                  style={[
+                    styles.imageGenerateButton,
+                    imageDragActive ? styles.imageGenerateButtonDragActive : null,
+                  ]}
+                  onPress={openImagePicker}
+                  disabled={imageGenerating}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.aiGenerateButtonText}>
-                    צור בעזרת תמונה
+                    {imageGenerating
+                      ? "מעבד תמונה..."
+                      : "בחר תמונה (png)"}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -926,6 +1277,9 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#fff", padding: 12 },
+  rootDragActive: {
+    backgroundColor: "#f0f9ff",
+  },
   topModeRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -973,6 +1327,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#0284c7",
     backgroundColor: "#0284c7",
+  },
+  imageGenerateButtonDragActive: {
+    borderColor: "#0ea5e9",
+    backgroundColor: "#0369a1",
   },
   currentExerciseActions: {
     flexDirection: "row-reverse",
