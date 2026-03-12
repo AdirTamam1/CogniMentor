@@ -421,10 +421,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -705,10 +701,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendFetchRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       console.warn("avatars fetch failed, using fallback");
       return AVATARS;
@@ -746,10 +738,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendFetchRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -819,10 +807,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
@@ -860,10 +844,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -917,10 +897,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -962,10 +938,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -1019,10 +991,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -1083,10 +1051,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
@@ -1137,10 +1101,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
@@ -1190,10 +1150,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
@@ -1237,10 +1193,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       const error = new Error(
@@ -1358,10 +1310,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -1401,10 +1349,6 @@ export default function App() {
     let result = await sendRequest(API_BASE_URL);
     const shouldRetryOnLocalhost = result.response.status === 404;
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
@@ -1438,9 +1382,6 @@ export default function App() {
     };
 
     let result = await sendRequest(API_BASE_URL);
-    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -1480,9 +1421,6 @@ export default function App() {
     };
 
     let result = await sendRequest(API_BASE_URL);
-    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -1517,10 +1455,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendFetchRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -1590,10 +1524,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendUploadRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok || !result.payload) {
       throw new Error(
@@ -2043,10 +1973,6 @@ export default function App() {
       result.response.status === 404 &&
       contentType.toLowerCase().includes("text/html");
 
-    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendUpdateRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -2104,10 +2030,6 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendCreateRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -2153,10 +2075,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendDeleteRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -2351,10 +2269,6 @@ export default function App() {
       result.response.status === 404 &&
       contentType.toLowerCase().includes("text/html");
 
-    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendCreateRequest("http://localhost:4000");
-    }
-
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
@@ -2403,10 +2317,6 @@ export default function App() {
     const shouldRetryOnLocalhost =
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
-
-    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
-      result = await sendDeleteRequest("http://localhost:4000");
-    }
 
     if (!result.response.ok) {
       throw new Error(
@@ -4512,3 +4422,5 @@ const styles = StyleSheet.create({
   },
   completeButtonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });
+
+

@@ -3,7 +3,8 @@ pip install -r server/upload-stage-from-image/requirements.txt
 
 REM let me unlock the android from the PC - close it's window to start the tablet emulator using phone resources
 REM l-alt+o to turn off the physical display
-scrcpy --select-usb && scrcpy --start-app=com.anonymous.cognimentorrn --new-display=1920x1200/206 --max-fps=60 --no-vd-system-decorations --select-usb --turn-screen-off --stay-awake --no-power-on
+scrcpy --select-usb && scrcpy --start-app=com.anonymous.cognimentorrn --new-display=1920x1200/206 --max-fps=60 --select-usb --turn-screen-off --stay-awake --no-power-on
+--no-vd-system-decorations
 
 REM tablet emulator using phone resources
 scrcpy --start-app=com.anonymous.cognimentorrn --new-display=1920x1200/206 --max-fps=60 --no-vd-system-decorations --select-usb --turn-screen-off --stay-awake --no-power-on
