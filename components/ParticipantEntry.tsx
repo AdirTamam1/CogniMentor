@@ -238,12 +238,16 @@ export const ParticipantEntry: React.FC<Props> = ({
   };
 
   const verifiedAvatarUri = (() => {
-    if (!verifiedUser?.avatarId) return null;
+    const verifiedAvatarId = String(
+      (verifiedUser as any)?.avatarId ?? (verifiedUser as any)?.avatar ?? "",
+    ).trim();
+    if (!verifiedAvatarId) return null;
+
     const source = avatars?.find(
-      (avatar) => String(avatar.id) === String(verifiedUser.avatarId),
+      (avatar) => String(avatar.id) === verifiedAvatarId,
     )?.src;
     if (!source) return null;
-    return source.replace("/svg", "/png");
+    return source.replace(/\/svg(\?|$)/, "/png$1");
   })();
 
   const connectedPlayers = useMemo(() => {
@@ -272,12 +276,16 @@ export const ParticipantEntry: React.FC<Props> = ({
   const isFidelityButtonDisabled = Boolean(getFidelityBlockingMessage(participants));
 
   const getParticipantAvatarSource = (participant: User) => {
+    const avatarId = String(
+      (participant as any)?.avatarId ?? (participant as any)?.avatar ?? "",
+    ).trim();
+
     const source = avatars?.find(
-      (avatar) => String(avatar.id) === String(participant.avatarId),
+      (avatar) => String(avatar.id) === avatarId,
     )?.src;
 
     if (source) {
-      return { uri: source.replace("/svg", "/png") };
+      return { uri: source.replace(/\/svg(\?|$)/, "/png$1") };
     }
 
     return defaultAvatar;
@@ -415,7 +423,8 @@ export const ParticipantEntry: React.FC<Props> = ({
                   {getActiveInlineError()}
                 </Text>
               )}
-            </View>          </View>
+            </View>
+          </View>
         </View>
 
         <View style={styles.footerButtons}>

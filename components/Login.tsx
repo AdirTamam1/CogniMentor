@@ -14,7 +14,12 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
 
+  const canSubmit = userId.trim().length > 0 && password.trim().length > 0;
+
   const handleLogin = () => {
+    if (!canSubmit) {
+      return;
+    }
     onLogin({ userId: userId.trim(), password: password.trim() });
   };
 
@@ -51,7 +56,11 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
 
         {!!errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
 
-        <TouchableOpacity onPress={handleLogin} style={styles.loginButton}>
+        <TouchableOpacity
+          onPress={handleLogin}
+          style={[styles.loginButton, !canSubmit && styles.loginButtonDisabled]}
+          disabled={!canSubmit}
+        >
           <Text style={styles.loginLabel}>כניסה</Text>
         </TouchableOpacity>
 
@@ -129,6 +138,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 6,
     marginBottom: 12,
+  },
+  loginButtonDisabled: {
+    opacity: 0.5,
   },
   loginLabel: { color: '#fff', fontWeight: '700', fontSize: 16 },
   linksRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 12 },

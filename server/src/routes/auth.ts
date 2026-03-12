@@ -10,8 +10,13 @@ const router = Router();
 // body: { id, password }
 router.post("/login", async (req, res) => {
   try {
-    const { id, password } = req.body;
+    const id = String(req.body?.id ?? "").trim();
+    const password = String(req.body?.password ?? "").trim();
+
     if (!id) return res.status(400).json({ error: "missing id" });
+    if (!password) {
+      return res.status(400).json({ error: "missing password" });
+    }
 
     // Prefer systemUsers collection for login if present
     const user =
@@ -21,7 +26,7 @@ router.post("/login", async (req, res) => {
 
     // NOTE: this scaffold compares raw passwords from the DB. For production,
     // store hashed passwords (bcrypt) and compare here.
-    if (user.password && password && user.password !== password) {
+    if (String((user as any).password ?? "").trim() !== password) {
       return res.status(401).json({ error: "invalid credentials" });
     }
 

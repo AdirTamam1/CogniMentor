@@ -1,4 +1,3 @@
-import * as DocumentPicker from "expo-document-picker";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -205,6 +204,17 @@ type ParserIssuePopup = {
   rank: number;
   title: string;
   message: string;
+};
+
+type ExpoDocumentPickerModule = typeof import("expo-document-picker");
+
+const loadExpoDocumentPicker = async (): Promise<ExpoDocumentPickerModule | null> => {
+  try {
+    return await import("expo-document-picker");
+  } catch (error) {
+    console.warn("expo-document-picker is unavailable in this build", error);
+    return null;
+  }
 };
 
 const classifyParserMessage = (rawMessage: string): ParserIssuePopup => {
@@ -807,7 +817,16 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
 
     void (async () => {
       try {
-        const result = await DocumentPicker.getDocumentAsync({
+        const picker = await loadExpoDocumentPicker();
+        if (!picker) {
+          Alert.alert(
+            "שגיאה",
+            "מודול בחירת קבצים לא זמין בבנייה הנוכחית. יש לעדכן את גרסת האפליקציה.",
+          );
+          return;
+        }
+
+        const result = await picker.getDocumentAsync({
           type: ["image/png", "image/apng"],
           copyToCacheDirectory: true,
           multiple: false,

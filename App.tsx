@@ -332,6 +332,12 @@ type MongoSqlResult = {
   rows?: Array<Record<string, unknown>>;
 };
 
+type MongoCollectionExportResult = {
+  collectionName: string;
+  rowCount: number;
+  rows: Array<Record<string, unknown>>;
+};
+
 type FWIExerciseApiRecord = {
   id: string;
   instruction: string;
@@ -1446,6 +1452,48 @@ export default function App() {
     return result.responsePayload as MongoSqlResult;
   };
 
+  const exportMongoCollectionWithToken = async (
+    token: string,
+    collectionName: string,
+  ) => {
+    const sendRequest = async (baseUrl: string) => {
+      const encodedCollectionName = encodeURIComponent(collectionName);
+      const response = await fetch(
+        `${baseUrl}/statistics/mongo/export/${encodedCollectionName}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const rawText = await response.text();
+      let responsePayload: any = null;
+      try {
+        responsePayload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        responsePayload = null;
+      }
+
+      return { response, responsePayload };
+    };
+
+    let result = await sendRequest(API_BASE_URL);
+    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
+    if (!result.response.ok) {
+      throw new Error(
+        result.responsePayload?.error ||
+          `collection export failed (${result.response.status})`,
+      );
+    }
+
+    return result.responsePayload as MongoCollectionExportResult;
+  };
+
   const fetchExerciseSessionStepPairs = async () => {
     const sendFetchRequest = async (baseUrl: string) => {
       const response = await fetch(`${baseUrl}/exercises/session-step-pairs`, {
@@ -2477,14 +2525,22 @@ export default function App() {
   const handleLogin = async (request: LoginRequest) => {
     try {
       setLoginError("");
+      const userId = String(request.userId ?? "").trim();
+      const password = String(request.password ?? "").trim();
+
+      if (!userId || !password) {
+        setLoginError("יש להזין מזהה משתמש וסיסמה");
+        return;
+      }
+
       const response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id: request.userId,
-          password: request.password,
+          id: userId,
+          password,
         }),
       });
 
@@ -3262,6 +3318,11 @@ export default function App() {
                   collectionName,
                   payload,
                 );
+              }}
+              onExportCollection={async (collectionName) => {
+                const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+                if (!token) throw new Error("Authentication token missing");
+                return exportMongoCollectionWithToken(token, collectionName);
               }}
               analysisSummary={
                 researchDashboardPayload?.analysisSummary ??

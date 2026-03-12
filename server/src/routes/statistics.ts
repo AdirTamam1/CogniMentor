@@ -34,6 +34,20 @@ const hasResearchReadAccess = (user: any) => {
   return role === "admin" || role === "researcher" || type === "researcher";
 };
 
+const ALLOWED_MONGO_EXPORT_COLLECTIONS = new Set([
+  "FWI-exercises",
+  "FWI-statistics",
+  "avatars",
+  "exercises",
+  "mediationSessions",
+  "participantMediationLinks",
+  "participants",
+  "sessions",
+  "statistics",
+  "systemUsers",
+  "users",
+]);
+
 const toPct = (num: number, den: number) => {
   if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return 0;
   return Math.round((num / den) * 100);
@@ -2452,6 +2466,55 @@ router.post("/mongo/sql", requireAuth, async (req: AuthRequest, res) => {
     return res.status(400).json({ error: message });
   }
 });
+
+// GET /statistics/mongo/export/:collectionName
+// Exports all documents from an allowed Mongo collection.
+router.get(
+  "/mongo/export/:collectionName",
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      if (!hasResearchReadAccess(req.user)) {
+        return res.status(403).json({ error: "forbidden" });
+      }
+
+      const collectionName = String(req.params?.collectionName ?? "").trim();
+      if (!collectionName) {
+        return res.status(400).json({ error: "collectionName is required" });
+      }
+
+      if (!ALLOWED_MONGO_EXPORT_COLLECTIONS.has(collectionName)) {
+        return res.status(400).json({ error: "collection export is not allowed" });
+      }
+
+      const db = mongoose.connection.db;
+      if (!db) {
+        return res.status(500).json({ error: "database connection unavailable" });
+      }
+
+      const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+      const existingNames = new Set(
+        collections
+          .map((item) => String(item.name ?? "").trim())
+          .filter(Boolean),
+      );
+
+      if (!existingNames.has(collectionName)) {
+        return res.status(400).json({ error: "collection does not exist" });
+      }
+
+      const rows = await db.collection(collectionName).find({}).toArray();
+      return res.json({
+        collectionName,
+        rowCount: rows.length,
+        rows,
+      });
+    } catch (err) {
+      console.error("mongo export collection error", err);
+      return res.status(500).json({ error: "server error" });
+    }
+  },
+);
 
 // POST /statistics/mongo/upload-json
 // Body: { collectionName: string, payload: object | object[] }

@@ -46,6 +46,20 @@ const MONGO_UPLOAD_COLLECTIONS = [
   "users",
 ] as const;
 
+const MONGO_EXPORT_COLLECTIONS = [
+  "FWI-exercises",
+  "FWI-statistics",
+  "avatars",
+  "exercises",
+  "mediationSessions",
+  "participantMediationLinks",
+  "participants",
+  "sessions",
+  "statistics",
+  "systemUsers",
+  "users",
+] as const;
+
 type AnalysisSummary = {
   generatedAt?: string;
   variableMapping?: {
@@ -208,6 +222,13 @@ interface ResearcherStatisticsDashboardProps {
   onExecuteSqlQuery: (
     sql: string,
   ) => Promise<{ rowCount?: number; rows?: Array<Record<string, unknown>> }>;
+  onExportCollection: (
+    collectionName: string,
+  ) => Promise<{
+    collectionName: string;
+    rowCount?: number;
+    rows?: Array<Record<string, unknown>>;
+  }>;
   onUploadJsonToCollection: (
     collectionName: string,
     payload: Record<string, unknown> | Record<string, unknown>[],
@@ -474,6 +495,7 @@ export const ResearcherStatisticsDashboard: React.FC<
   user,
   participants,
   onExecuteSqlQuery,
+  onExportCollection,
   onUploadJsonToCollection,
   analysisSummary,
   pipelineReport,
@@ -499,6 +521,9 @@ export const ResearcherStatisticsDashboard: React.FC<
   const [queryMode, setQueryMode] = useState<"sql" | "natural" | null>(null);
   const [hasQueryInteraction, setHasQueryInteraction] = useState(false);
   const [isCollectionsOpen, setIsCollectionsOpen] = useState(false);
+  const [isExportCollectionsOpen, setIsExportCollectionsOpen] = useState(false);
+  const [isExportingCollection, setIsExportingCollection] = useState(false);
+  const [exportStatusText, setExportStatusText] = useState("");
   const [isUploadingJson, setIsUploadingJson] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState("");
   const [isRefreshingDashboard, setIsRefreshingDashboard] = useState(false);
@@ -1175,6 +1200,59 @@ export const ResearcherStatisticsDashboard: React.FC<
     setIsCollectionsOpen(true);
   };
 
+  const openExportCollectionMenu = () => {
+    if (isExportCollectionsOpen) {
+      setIsExportCollectionsOpen(false);
+      return;
+    }
+    setExportStatusText("");
+    setIsExportCollectionsOpen(true);
+  };
+
+  const exportMongoCollection = async (collectionName: string) => {
+    if (isExportingCollection) {
+      return;
+    }
+
+    setIsExportingCollection(true);
+    setExportStatusText(`מייצא את ${collectionName}...`);
+    setIsExportCollectionsOpen(false);
+
+    try {
+      const result = await onExportCollection(collectionName);
+      const rows = Array.isArray(result?.rows) ? result.rows : [];
+      const rowCount = Number(result?.rowCount ?? rows.length);
+      const now = new Date();
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+      const fileName = `${collectionName}-${timestamp}.json`;
+
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        const payload = JSON.stringify(rows, null, 2);
+        const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+        const objectUrl = window.URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        window.URL.revokeObjectURL(objectUrl);
+      } else {
+        setExportStatusText("ייצוא קובץ ישיר נתמך כרגע רק ב-Web");
+        return;
+      }
+
+      setExportStatusText(`הייצוא הושלם: ${rowCount} רשומות ירדו מתוך ${collectionName}`);
+    } catch (error) {
+      setExportStatusText(
+        `ייצוא נכשל: ${error instanceof Error ? error.message : "תקלה לא ידועה"}`,
+      );
+    } finally {
+      setIsExportingCollection(false);
+    }
+  };
+
   const chooseJsonAndUpload = (collectionName: string) => {
     if (Platform.OS !== "web" || typeof document === "undefined") {
       setUploadStatusText("העלאת קובץ נתמכת כרגע רק ב-Web");
@@ -1625,110 +1703,140 @@ export const ResearcherStatisticsDashboard: React.FC<
       )
       ) : null}
 
-      <View style={styles.querySectionCard}>
-        <Text style={styles.querySectionTitle}>חיפוש מידע בבסיס הנתונים</Text>
+        <View style={styles.querySectionCard}>
+          <Text style={styles.querySectionTitle}>גישה לבסיס הנתונים</Text>
 
-        <View style={styles.queryTopRow}>
-          <TextInput
-            value={queryInput}
-            onChangeText={setQueryInput}
-            placeholder="הקלד שאילתה או בקשה..."
-            placeholderTextColor="#94a3b8"
-            style={styles.queryInput}
-            textAlign="right"
-          />
+          {/* <View style={styles.queryTopRow}>
+            <TextInput
+              value={queryInput}
+              onChangeText={setQueryInput}
+              placeholder="הקלד שאילתה או בקשה..."
+              placeholderTextColor="#94a3b8"
+              style={styles.queryInput}
+              textAlign="right"
+            />
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.queryActionButtonSql}
-            onPress={submitSqlQuery}
-          >
-            <Text style={styles.queryActionButtonText}>שליחת שאילתת SQL</Text>
-          </TouchableOpacity>
-
-          <Animated.View
-            style={{
-              transform: [
-                {
-                  translateX: naturalButtonShake.interpolate({
-                    inputRange: [-1, 1],
-                    outputRange: [-8, 8],
-                  }),
-                },
-              ],
-            }}
-          >
             <TouchableOpacity
               activeOpacity={0.9}
-              style={styles.queryActionButtonNatural}
-              onPress={submitNaturalLanguageRequest}
+              style={styles.queryActionButtonSql}
+              onPress={submitSqlQuery}
             >
-              <Text style={styles.queryActionButtonText}>ניסוח בקשת מידע בשפה טבעית</Text>
+              <Text style={styles.queryActionButtonText}>שליחת שאילתת SQL</Text>
             </TouchableOpacity>
-          </Animated.View>
-        </View>
 
-        {queryOutput ? (
-          <View style={styles.outputPanel}>
-            <View style={styles.outputPanelHeader}>
-              <Text style={styles.outputModeChip}>
-                {queryMode === "sql" ? "SQL" : "שפה טבעית"}
-              </Text>
-              <Text style={styles.outputPanelTitle}>חלון פלט</Text>
-            </View>
-            <Text style={styles.outputPanelText}>{queryOutput}</Text>
-          </View>
-        ) : null}
+            <Animated.View
+              style={{
+                transform: [
+                  {
+                    translateX: naturalButtonShake.interpolate({
+                      inputRange: [-1, 1],
+                      outputRange: [-8, 8],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <TouchableOpacity
+                activeOpacity={0.9}
+                style={styles.queryActionButtonNatural}
+                onPress={submitNaturalLanguageRequest}
+              >
+                <Text style={styles.queryActionButtonText}>ניסוח בקשת מידע בשפה טבעית</Text>
+              </TouchableOpacity>
+            </Animated.View>
+          </View> */}
 
-        <View style={styles.exportButtonsRow}>
-          <TouchableOpacity activeOpacity={0.9} style={styles.exportPrimaryButton}>
-            <Text style={styles.exportPrimaryButtonText}>ייצוא הפלט המוצג</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.9} style={styles.exportSecondaryButton}>
-            <Text style={styles.exportSecondaryButtonText}>ייצא כל הנתונים</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.mongoUploadWrap}>
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={openCollectionMenu}
-            style={styles.mongoUploadButton}
-            disabled={isUploadingJson}
-          >
-            <Text style={styles.mongoUploadButtonText}>
-              {isUploadingJson
-                ? "מעלה JSON..."
-                : "העלאת מידע לבסיס הנתונים (בפורמט JSON)"}
-            </Text>
-          </TouchableOpacity>
-
-          {isCollectionsOpen ? (
-            <View style={styles.mongoCollectionsPanel}>
-              {MONGO_UPLOAD_COLLECTIONS.length ? (
-                MONGO_UPLOAD_COLLECTIONS.map((collectionName) => (
-                  <TouchableOpacity
-                    key={collectionName}
-                    activeOpacity={0.85}
-                    onPress={() => chooseJsonAndUpload(collectionName)}
-                    style={styles.mongoCollectionItem}
-                  >
-                    <Text style={styles.mongoCollectionItemText}>{collectionName}</Text>
-                  </TouchableOpacity>
-                ))
-              ) : (
-                <Text style={styles.mongoEmptyCollectionsText}>
-                  לא נמצאו collections במסד הנתונים
+          {queryOutput ? (
+            <View style={styles.outputPanel}>
+              <View style={styles.outputPanelHeader}>
+                <Text style={styles.outputModeChip}>
+                  {queryMode === "sql" ? "SQL" : "שפה טבעית"}
                 </Text>
-              )}
+                <Text style={styles.outputPanelTitle}>חלון פלט</Text>
+              </View>
+              <Text style={styles.outputPanelText}>{queryOutput}</Text>
             </View>
           ) : null}
 
-          {uploadStatusText ? (
-            <Text style={styles.mongoUploadStatusText}>{uploadStatusText}</Text>
+          <View style={styles.exportButtonsRow}>
+            {/* <TouchableOpacity activeOpacity={0.9} style={styles.exportPrimaryButton}>
+              <Text style={styles.exportPrimaryButtonText}>ייצוא הפלט המוצג</Text>
+            </TouchableOpacity> */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              style={styles.exportSecondaryButton}
+              onPress={openExportCollectionMenu}
+              disabled={isExportingCollection}
+            >
+              <Text style={styles.exportSecondaryButtonText}>
+                {isExportingCollection
+                  ? "מייצא..."
+                  : "ייצא טבלה מבסיס הנתונים"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {isExportCollectionsOpen ? (
+            <View style={styles.mongoCollectionsPanel}>
+              {MONGO_EXPORT_COLLECTIONS.map((collectionName) => (
+                <TouchableOpacity
+                  key={`export-${collectionName}`}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    void exportMongoCollection(collectionName);
+                  }}
+                  style={styles.mongoCollectionItem}
+                >
+                  <Text style={styles.mongoCollectionItemText}>{collectionName}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           ) : null}
+
+          {exportStatusText ? (
+            <Text style={styles.mongoUploadStatusText}>{exportStatusText}</Text>
+          ) : null}
+
+          <View style={styles.mongoUploadWrap}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={openCollectionMenu}
+              style={styles.mongoUploadButton}
+              disabled={isUploadingJson}
+            >
+              <Text style={styles.mongoUploadButtonText}>
+                {isUploadingJson
+                  ? "מעלה JSON..."
+                  : "העלאת מידע לבסיס הנתונים (בפורמט JSON)"}
+              </Text>
+            </TouchableOpacity>
+
+            {isCollectionsOpen ? (
+              <View style={styles.mongoCollectionsPanel}>
+                {MONGO_UPLOAD_COLLECTIONS.length ? (
+                  MONGO_UPLOAD_COLLECTIONS.map((collectionName) => (
+                    <TouchableOpacity
+                      key={collectionName}
+                      activeOpacity={0.85}
+                      onPress={() => chooseJsonAndUpload(collectionName)}
+                      style={styles.mongoCollectionItem}
+                    >
+                      <Text style={styles.mongoCollectionItemText}>{collectionName}</Text>
+                    </TouchableOpacity>
+                  ))
+                ) : (
+                  <Text style={styles.mongoEmptyCollectionsText}>
+                    לא נמצאו collections במסד הנתונים
+                  </Text>
+                )}
+              </View>
+            ) : null}
+
+            {uploadStatusText ? (
+              <Text style={styles.mongoUploadStatusText}>{uploadStatusText}</Text>
+            ) : null}
+          </View>
         </View>
-      </View>
 
       {hasQueryInteraction ? (
       <View style={styles.footerCard}>
