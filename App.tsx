@@ -26,6 +26,11 @@ import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
 import { ResearcherStatisticsDashboard } from "./components/ResearcherStatisticsDashboard";
 import {
+  getAvatarImageUriFromSource,
+  normalizeAvatarId,
+  normalizeAvatarRecords,
+} from "./avatarHelpers";
+import {
   AVATARS,
   getAvatarUri,
   MOCK_EXERCISES,
@@ -171,7 +176,7 @@ const normalizeUserFromApi = (raw: any): User => ({
       : Group.Mediated,
   school: String(raw?.school ?? ""),
   city: String(raw?.city ?? ""),
-  avatarId: raw?.avatarId ?? raw?.avatar,
+  avatarId: normalizeAvatarId(raw?.avatarId ?? raw?.avatar),
   participantId: raw?.participantId,
   age: raw?.age,
   subgroup: raw?.subgroup,
@@ -209,7 +214,7 @@ const normalizeParticipantFromApi = (raw: any): User => ({
   diagnoses: Array.isArray(raw?.diagnoses) ? raw.diagnoses : [],
   school: String(raw?.school ?? ""),
   city: String(raw?.city ?? ""),
-  avatarId: raw?.avatarId ?? raw?.avatar,
+  avatarId: normalizeAvatarId(raw?.avatarId ?? raw?.avatar),
   schoolId: typeof raw?.schoolId === "number" ? raw.schoolId : undefined,
   cityId: typeof raw?.cityId === "number" ? raw.cityId : undefined,
   medication: typeof raw?.medication === "number" ? raw.medication : undefined,
@@ -447,9 +452,9 @@ export default function App() {
   };
 
   const getAvatarImageUri = (avatar: { id: string; src: string }) => {
-    const source = String(avatar?.src ?? "").trim();
+    const source = getAvatarImageUriFromSource(avatar?.src);
     if (source) {
-      return source.replace("/svg", "/png");
+      return source;
     }
     return getAvatarUri(avatar.id);
   };
@@ -501,6 +506,25 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== AppScreen.AvatarSelection) return;
+
+    let isMounted = true;
+
+    const loadAvatars = async () => {
+      const avatars = await fetchAvatars();
+      if (isMounted) {
+        setServerAvatars(avatars);
+      }
+    };
+
+    void loadAvatars();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [screen]);
+
+  useEffect(() => {
+    if (screen !== AppScreen.ParticipantEntry) return;
 
     let isMounted = true;
 
@@ -717,7 +741,8 @@ export default function App() {
     const list = Array.isArray(result.payload?.avatars)
       ? result.payload.avatars
       : AVATARS;
-    return list;
+    const normalized = normalizeAvatarRecords(list);
+    return normalized.length > 0 ? normalized : AVATARS;
   };
 
   const fetchParticipantsWithToken = async (token: string) => {
@@ -2558,8 +2583,15 @@ export default function App() {
 
       const verifiedUser = await verifyTokenAndLoadUser(token);
       if (verifiedUser.type === "teacher") {
-        const fetchedParticipants = await fetchParticipantsWithToken(token);
+        const [fetchedParticipants, fetchedAvatars] = await Promise.all([
+          fetchParticipantsWithToken(token),
+          fetchAvatars(),
+        ]);
         setServerParticipants(fetchedParticipants);
+        setServerAvatars(fetchedAvatars);
+      } else {
+        const fetchedAvatars = await fetchAvatars();
+        setServerAvatars(fetchedAvatars);
       }
       await AsyncStorage.multiSet([
         [AUTH_TOKEN_KEY, token],
@@ -2595,8 +2627,12 @@ export default function App() {
       const token = await getAuthToken();
       if (!token) return serverParticipants;
 
-      const fetchedParticipants = await fetchParticipantsWithToken(token);
+      const [fetchedParticipants, fetchedAvatars] = await Promise.all([
+        fetchParticipantsWithToken(token),
+        fetchAvatars(),
+      ]);
       setServerParticipants(fetchedParticipants);
+      setServerAvatars(fetchedAvatars);
       return fetchedParticipants;
     } catch (error) {
       console.warn("Participant refresh for verification failed", error);
@@ -3128,10 +3164,10 @@ export default function App() {
           </View>
         );
       case AppScreen.AvatarSelection:
-        const selectedAvatarId = String(
-          avatarDraftId ?? currentUser.avatarId ?? "",
-        ).trim();
-        const currentAvatarId = String(currentUser.avatarId ?? "").trim();
+        const selectedAvatarId = normalizeAvatarId(
+          avatarDraftId ?? currentUser.avatarId,
+        );
+        const currentAvatarId = normalizeAvatarId(currentUser.avatarId);
         const isAvatarDirty =
           selectedAvatarId.length > 0 && selectedAvatarId !== currentAvatarId;
         const canSaveAvatar = isAvatarDirty && !avatarSaving;
@@ -3144,11 +3180,12 @@ export default function App() {
                 <TouchableOpacity
                   key={av.id}
                   onPress={() => {
-                    setAvatarDraftId(av.id);
+                    setAvatarDraftId(normalizeAvatarId(av.id));
                   }}
                   style={[
                     styles.avatarItem,
-                    selectedAvatarId === av.id && styles.avatarItemActive,
+                    selectedAvatarId === normalizeAvatarId(av.id) &&
+                      styles.avatarItemActive,
                   ]}
                 >
                   <Image

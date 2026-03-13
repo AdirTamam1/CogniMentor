@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-03-12T03:59:51Z",
+  "generatedAt": "2026-03-13T15:21:37Z",
   "input": {
-    "participantsPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/participants-collection.json",
+    "participantsPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/participants-collection.json",
     "participantCount": 8
   },
   "tests": [
@@ -9,13 +9,13 @@
       "name": "Chi-square: gender by group",
       "result": {
         "status": "ok",
-        "statistic": 0.8889,
-        "pValue": 0.3458,
+        "statistic": 0.1778,
+        "pValue": 0.6733,
         "df": 1,
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar gender distribution between experiment and control groups",
-        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
+        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
       }
     },
     {
@@ -28,20 +28,20 @@
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar distribution of ADHD-only vs any non-ADHD diagnosis between experiment and control groups",
-        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
+        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
       }
     },
     {
       "name": "Chi-square: SES by group",
       "result": {
         "status": "ok",
-        "statistic": 2.1,
-        "pValue": 0.5519,
+        "statistic": 4.55,
+        "pValue": 0.2079,
         "df": 3,
         "criticalValue": 7.8147,
         "alpha": 0.05,
         "hypothesis": "H0: Similar SAS(1-4) distribution between experiment and control groups",
-        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
+        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
       }
     },
     {

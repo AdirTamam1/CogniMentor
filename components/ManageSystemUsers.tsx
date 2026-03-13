@@ -204,6 +204,7 @@ export const ManageSystemUsers: React.FC<{
         title={headerTitle}
         user={user}
         roleLabel="חוקר"
+        roleIconSymbol={"🔍"}
         backgroundColor="#2563EB"
         onHome={() => onBack?.()}
         onBack={() => onBack?.()}

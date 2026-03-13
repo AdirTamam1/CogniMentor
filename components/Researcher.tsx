@@ -13,7 +13,6 @@ import { AppHeader } from "./DashboardLayout";
 const cogniLogo = require("../assets/images/reallogo.png");
 const dynamicLogo = require("../assets/images/main1.png");
 const menuIconLogout = require("../assets/images/menu7.png");
-const stepsIcon = require("../assets/images/steps.png");
 
 interface ResearcherProps {
   user: User;
@@ -59,7 +58,7 @@ export const Researcher: React.FC<ResearcherProps> = ({
         title="מסך חוקר"
         user={user}
         roleLabel="חוקר"
-        roleIcon={stepsIcon}
+        roleIconSymbol={"🔍"}
         backgroundColor="#2563EB"
         onHome={onHome}
       />

@@ -434,6 +434,7 @@ export const ManageParticipants: React.FC<Props> = ({
         title="ניהול משתתפים"
         user={user}
         roleLabel="חוקר"
+        roleIconSymbol={"🔍"}
         backgroundColor="#2563EB"
         onHome={onBack}
         onBack={onBack}

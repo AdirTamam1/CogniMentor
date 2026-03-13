@@ -8,6 +8,7 @@ import {
     View,
 } from "react-native";
 import { AppScreen, Group, User } from "../types";
+import { findAvatarById, getAvatarImageUriFromSource } from "../avatarHelpers";
 const menuIconDemo = require("../assets/images/menu1.png");
 const menuIcon2 = require("../assets/images/menu2.png");
 const menuIcon3 = require("../assets/images/menu3.png");
@@ -57,10 +58,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onBack,
   textColor,
 }) => {
-  const avatarSrc = avatars?.find(
-    (avatar) => String(avatar.id) === String(user.avatarId),
-  )?.src;
-  const avatarUri = avatarSrc ? avatarSrc.replace("/svg", "/png") : undefined;
+  const avatarSrc = findAvatarById(avatars, user.avatarId)?.src;
+  const avatarUri = getAvatarImageUriFromSource(avatarSrc) ?? undefined;
 
   return (
     <View style={[styles.header, backgroundColor ? { backgroundColor } : null]}>

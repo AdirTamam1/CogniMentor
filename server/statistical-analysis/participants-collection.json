@@ -52,7 +52,7 @@
   {
     "id": "4",
     "currentSession": 2,
-    "currentStep": 2,
+    "currentStep": 1,
     "participantId": "45678",
     "serialId": 4,
     "firstName": "נועה",
@@ -67,11 +67,11 @@
     ],
     "school": "Makif D",
     "city": "Be'er Sheva",
-    "status": "Inactive",
+    "status": "Active",
     "createdAt": "05-01-2025",
     "updatedAt": "2026-03-12",
     "medication": 0,
-    "avatar": "7",
+    "avatar": "1",
     "sas": 1
   },
   {
@@ -94,7 +94,7 @@
     "city": "Netanya",
     "status": "Inactive",
     "createdAt": "12-03-2025",
-    "updatedAt": "2026-03-10",
+    "updatedAt": "2026-03-13",
     "medication": 0,
     "avatar": "7",
     "sas": 2
@@ -177,24 +177,23 @@
     "id": "9",
     "currentSession": 1,
     "currentStep": 1,
-    "participantId": "22222",
+    "participantId": "12121",
     "serialId": 9,
-    "firstName": "w",
-    "lastName": "w",
-    "gender": 2,
-    "dateOfBirth": "11-11-2011",
+    "firstName": "arst",
+    "lastName": "שדכג",
+    "gender": 1,
+    "dateOfBirth": "20-02-2020",
     "group": 0,
     "diagnoses": [
       "NONE"
     ],
-    "medication": 0,
-    "sas": 2,
-    "school": "q",
-    "city": "q",
+    "medication": 1,
+    "sas": 3,
+    "school": "שדגכ",
+    "city": "זהסב",
     "avatar": "0",
     "status": "Inactive",
-    "createdAt": "2026-03-11",
-    "updatedAt": "2026-03-11",
-    "subgroup": 2
+    "createdAt": "2026-03-12",
+    "updatedAt": "2026-03-12"
   }
 ]

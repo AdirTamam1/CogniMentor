@@ -10,6 +10,11 @@ import {
     View,
 } from "react-native";
 import { Group, User } from "../types";
+import {
+  findAvatarById,
+  getAvatarImageUriFromSource,
+  normalizeAvatarId,
+} from "../avatarHelpers";
 
 interface Props {
   participants: User[];
@@ -238,16 +243,13 @@ export const ParticipantEntry: React.FC<Props> = ({
   };
 
   const verifiedAvatarUri = (() => {
-    const verifiedAvatarId = String(
-      (verifiedUser as any)?.avatarId ?? (verifiedUser as any)?.avatar ?? "",
-    ).trim();
+    const verifiedAvatarId = normalizeAvatarId(
+      (verifiedUser as any)?.avatarId ?? (verifiedUser as any)?.avatar,
+    );
     if (!verifiedAvatarId) return null;
 
-    const source = avatars?.find(
-      (avatar) => String(avatar.id) === verifiedAvatarId,
-    )?.src;
-    if (!source) return null;
-    return source.replace(/\/svg(\?|$)/, "/png$1");
+    const source = findAvatarById(avatars, verifiedAvatarId)?.src;
+    return getAvatarImageUriFromSource(source);
   })();
 
   const connectedPlayers = useMemo(() => {
@@ -276,16 +278,15 @@ export const ParticipantEntry: React.FC<Props> = ({
   const isFidelityButtonDisabled = Boolean(getFidelityBlockingMessage(participants));
 
   const getParticipantAvatarSource = (participant: User) => {
-    const avatarId = String(
-      (participant as any)?.avatarId ?? (participant as any)?.avatar ?? "",
-    ).trim();
+    const avatarId = normalizeAvatarId(
+      (participant as any)?.avatarId ?? (participant as any)?.avatar,
+    );
 
-    const source = avatars?.find(
-      (avatar) => String(avatar.id) === avatarId,
-    )?.src;
+    const source = findAvatarById(avatars, avatarId)?.src;
+    const imageUri = getAvatarImageUriFromSource(source);
 
-    if (source) {
-      return { uri: source.replace(/\/svg(\?|$)/, "/png$1") };
+    if (imageUri) {
+      return { uri: imageUri };
     }
 
     return defaultAvatar;

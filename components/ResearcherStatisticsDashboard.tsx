@@ -16,8 +16,6 @@ import { RESEARCH_PROGRESS_TARGETS } from "../constants";
 import { ExerciseMetrics, User } from "../types";
 import { AppHeader } from "./DashboardLayout";
 
-const stepsIcon = require("../assets/images/steps.png");
-
 const getApiBaseUrl = () => {
   const envBase = process.env.EXPO_PUBLIC_API_BASE_URL;
   if (envBase) return envBase;
@@ -1332,7 +1330,7 @@ export const ResearcherStatisticsDashboard: React.FC<
         title="מחקר: מבט כללי"
         user={user}
         roleLabel="חוקר"
-        roleIcon={stepsIcon}
+        roleIconSymbol={"🔍"}
         backgroundColor="#2563EB"
         onHome={onBackToResearcherHome}
         onBack={onBackToResearcherHome}
