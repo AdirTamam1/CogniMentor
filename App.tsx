@@ -2,16 +2,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import React, { useEffect, useState } from "react";
 import {
-    Image,
-    Modal,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Image,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { AddExercise } from "./components/AddExercise";
 import { AppHeader, DashboardShell } from "./components/DashboardLayout";
@@ -26,25 +26,25 @@ import { ParticipantEntry } from "./components/ParticipantEntry";
 import { Researcher } from "./components/Researcher";
 import { ResearcherStatisticsDashboard } from "./components/ResearcherStatisticsDashboard";
 import {
-    AVATARS,
-    getAvatarUri,
-    MOCK_EXERCISES,
-    participants,
-    systemUsers,
+  AVATARS,
+  getAvatarUri,
+  MOCK_EXERCISES,
+  participants,
+  systemUsers,
 } from "./constants";
 import "./serverMockData";
 import {
-    AppScreen,
-    BoardState,
-    CubeColor,
-    ExerciseMetrics,
-    Exercise as ExerciseType,
-    FWIHebQuestionStatistic,
-    FWIHebSessionStatistic,
-    FWITestResult,
-    Group,
-    LoginRequest,
-    User,
+  AppScreen,
+  BoardState,
+  CubeColor,
+  ExerciseMetrics,
+  Exercise as ExerciseType,
+  FWIHebQuestionStatistic,
+  FWIHebSessionStatistic,
+  FWITestResult,
+  Group,
+  LoginRequest,
+  User,
 } from "./types";
 const cogniLogo = require("./assets/images/reallogo.png");
 const dynamicLogo = require("./assets/images/main1.png");
@@ -164,9 +164,9 @@ const normalizeUserFromApi = (raw: any): User => ({
   gender: normalizeGender(raw?.gender) as any,
   group:
     typeof raw?.group === "number" &&
-    (raw.group === Group.Training ||
-      raw.group === Group.Mediated ||
-      raw.group === Group.Unassigned)
+      (raw.group === Group.Training ||
+        raw.group === Group.Mediated ||
+        raw.group === Group.Unassigned)
       ? raw.group
       : Group.Mediated,
   school: String(raw?.school ?? ""),
@@ -200,9 +200,9 @@ const normalizeParticipantFromApi = (raw: any): User => ({
   dateOfBirth: raw?.dateOfBirth ? String(raw.dateOfBirth) : undefined,
   group:
     typeof raw?.group === "number" &&
-    (raw.group === Group.Training ||
-      raw.group === Group.Mediated ||
-      raw.group === Group.Unassigned)
+      (raw.group === Group.Training ||
+        raw.group === Group.Mediated ||
+        raw.group === Group.Unassigned)
       ? raw.group
       : Group.Mediated,
   subgroup: typeof raw?.subgroup === "number" ? raw.subgroup : undefined,
@@ -421,10 +421,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `fwi exercises fetch failed (${result.response.status})`,
+        `fwi exercises fetch failed (${result.response.status})`,
       );
     }
 
@@ -701,6 +705,10 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       console.warn("avatars fetch failed, using fallback");
       return AVATARS;
@@ -739,10 +747,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `participants fetch failed (${result.response.status})`,
+        `participants fetch failed (${result.response.status})`,
       );
     }
 
@@ -807,10 +819,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `participant avatar update failed (${result.response.status})`,
+        `participant avatar update failed (${result.response.status})`,
       );
     }
 
@@ -845,10 +861,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `exercise create failed (${result.response.status})`,
+        `exercise create failed (${result.response.status})`,
       );
     }
 
@@ -897,10 +917,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `exercise update failed (${result.response.status})`,
+        `exercise update failed (${result.response.status})`,
       );
     }
 
@@ -939,10 +963,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `statistics create failed (${result.response.status})`,
+        `statistics create failed (${result.response.status})`,
       );
     }
   };
@@ -992,10 +1020,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `emotion gauge save failed (${result.response.status})`,
+        `emotion gauge save failed (${result.response.status})`,
       );
     }
   };
@@ -1051,10 +1083,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `fidelity intervention save failed (${result.response.status})`,
+        `fidelity intervention save failed (${result.response.status})`,
       );
     }
   };
@@ -1101,10 +1137,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `fwiheb statistics save failed (${result.response.status})`,
+        `fwiheb statistics save failed (${result.response.status})`,
       );
     }
   };
@@ -1150,10 +1190,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.responsePayload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `fwiheb session summary save failed (${result.response.status})`,
+        `fwiheb session summary save failed (${result.response.status})`,
       );
     }
   };
@@ -1194,10 +1238,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       const error = new Error(
         result.payload?.error ||
-          `mediation request failed (${result.response.status})`,
+        `mediation request failed (${result.response.status})`,
       ) as ApiError;
       error.status = result.response.status;
       throw error;
@@ -1310,10 +1358,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `researcher dashboard fetch failed (${result.response.status})`,
+        `researcher dashboard fetch failed (${result.response.status})`,
       );
     }
 
@@ -1349,10 +1401,14 @@ export default function App() {
     let result = await sendRequest(API_BASE_URL);
     const shouldRetryOnLocalhost = result.response.status === 404;
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `json upload failed (${result.response.status})`,
+        `json upload failed (${result.response.status})`,
       );
     }
 
@@ -1382,11 +1438,14 @@ export default function App() {
     };
 
     let result = await sendRequest(API_BASE_URL);
+    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
 
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `sql execution failed (${result.response.status})`,
+        `sql execution failed (${result.response.status})`,
       );
     }
 
@@ -1421,11 +1480,14 @@ export default function App() {
     };
 
     let result = await sendRequest(API_BASE_URL);
+    if (result.response.status === 404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendRequest("http://localhost:4000");
+    }
 
     if (!result.response.ok) {
       throw new Error(
         result.responsePayload?.error ||
-          `collection export failed (${result.response.status})`,
+        `collection export failed (${result.response.status})`,
       );
     }
 
@@ -1456,10 +1518,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendFetchRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `exercise pairs fetch failed (${result.response.status})`,
+        `exercise pairs fetch failed (${result.response.status})`,
       );
     }
 
@@ -1525,10 +1591,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendUploadRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok || !result.payload) {
       throw new Error(
         result.payload?.error ||
-          `upload-from-image failed (${result.response.status})`,
+        `upload-from-image failed (${result.response.status})`,
       );
     }
 
@@ -1546,8 +1616,8 @@ export default function App() {
 
     const lowConfidence = Boolean(
       payload.uncertain ||
-        payload.error ||
-        (Array.isArray(payload.warnings) && payload.warnings.length > 0),
+      payload.error ||
+      (Array.isArray(payload.warnings) && payload.warnings.length > 0),
     );
 
     return {
@@ -1659,7 +1729,7 @@ export default function App() {
       );
       throw new Error(
         result.parsed?.error ||
-          `exercise AI hint failed (${result.response.status})`,
+        `exercise AI hint failed (${result.response.status})`,
       );
     }
 
@@ -1973,10 +2043,14 @@ export default function App() {
       result.response.status === 404 &&
       contentType.toLowerCase().includes("text/html");
 
+    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendUpdateRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `system user update failed (${result.response.status})`,
+        `system user update failed (${result.response.status})`,
       );
     }
 
@@ -2030,10 +2104,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendCreateRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `system user create failed (${result.response.status})`,
+        `system user create failed (${result.response.status})`,
       );
     }
 
@@ -2076,10 +2154,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendDeleteRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `system user delete failed (${result.response.status})`,
+        `system user delete failed (${result.response.status})`,
       );
     }
   };
@@ -2269,10 +2351,14 @@ export default function App() {
       result.response.status === 404 &&
       contentType.toLowerCase().includes("text/html");
 
+    if (isHtml404 && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendCreateRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `participant create failed (${result.response.status})`,
+        `participant create failed (${result.response.status})`,
       );
     }
 
@@ -2318,10 +2404,14 @@ export default function App() {
       result.response.status === 404 &&
       (!result.payload || contentType.toLowerCase().includes("text/html"));
 
+    if (shouldRetryOnLocalhost && API_BASE_URL !== "http://localhost:4000") {
+      result = await sendDeleteRequest("http://localhost:4000");
+    }
+
     if (!result.response.ok) {
       throw new Error(
         result.payload?.error ||
-          `participant delete failed (${result.response.status})`,
+        `participant delete failed (${result.response.status})`,
       );
     }
   };
@@ -2390,7 +2480,7 @@ export default function App() {
     setServerParticipants((prev) =>
       prev.map((participant) =>
         String(participant.participantId ?? participant.id) ===
-        pathParticipantId
+          pathParticipantId
           ? updatedParticipant
           : participant,
       ),
@@ -2605,7 +2695,7 @@ export default function App() {
     if (
       previousParticipant &&
       String(previousParticipant.participantId ?? "") !==
-        String(participant.participantId ?? "")
+      String(participant.participantId ?? "")
     ) {
       await leaveParticipantEntryIfNeeded(previousParticipant);
     }
@@ -2660,7 +2750,7 @@ export default function App() {
     setServerParticipants((prev) =>
       prev.map((item) =>
         String(item.participantId ?? item.id) ===
-        String(activeParticipant.participantId ?? activeParticipant.id)
+          String(activeParticipant.participantId ?? activeParticipant.id)
           ? { ...item, status: "Active" }
           : item,
       ),
@@ -3281,10 +3371,10 @@ export default function App() {
                   <Text style={styles.modalLine}>
                     {selectedResearcherId
                       ? JSON.stringify(
-                          researcherMetrics[selectedResearcherId] || [],
-                          null,
-                          2,
-                        )
+                        researcherMetrics[selectedResearcherId] || [],
+                        null,
+                        2,
+                      )
                       : "No data"}
                   </Text>
                 </ScrollView>
@@ -3573,7 +3663,7 @@ export default function App() {
     // Do not show the mediation 'exit' button on the mediated exercise screen or training screen
     const exitHandler =
       screen !== AppScreen.ExerciseMediated &&
-      screen !== AppScreen.ExerciseTraining
+        screen !== AppScreen.ExerciseTraining
         ? () => setScreen(AppScreen.Dashboard)
         : undefined;
     const handleDemoComplete = () => {
@@ -3611,10 +3701,10 @@ export default function App() {
         setCurrentUser((prev) =>
           prev
             ? {
-                ...prev,
-                currentSession: nextSession,
-                currentStep: nextStep,
-              }
+              ...prev,
+              currentSession: nextSession,
+              currentStep: nextStep,
+            }
             : prev,
         );
 
@@ -3622,10 +3712,10 @@ export default function App() {
           prev.map((participant) =>
             String(participant.participantId ?? "") === participantId
               ? {
-                  ...participant,
-                  currentSession: nextSession,
-                  currentStep: nextStep,
-                }
+                ...participant,
+                currentSession: nextSession,
+                currentStep: nextStep,
+              }
               : participant,
           ),
         );
@@ -3857,10 +3947,10 @@ export default function App() {
         setCurrentUser((prev) =>
           prev
             ? {
-                ...prev,
-                sessionCount: prog.sessionCount,
-                practiceIndex: prog.stepIndex || 0,
-              }
+              ...prev,
+              sessionCount: prog.sessionCount,
+              practiceIndex: prog.stepIndex || 0,
+            }
             : prev,
         );
         setPracticeIndex(prog.stepIndex || 0);
@@ -4010,10 +4100,10 @@ export default function App() {
               <Text style={styles.modalLine}>
                 {selectedResearcherId
                   ? JSON.stringify(
-                      researcherMetrics[selectedResearcherId] || [],
-                      null,
-                      2,
-                    )
+                    researcherMetrics[selectedResearcherId] || [],
+                    null,
+                    2,
+                  )
                   : "No data"}
               </Text>
             </ScrollView>
@@ -4422,5 +4512,3 @@ const styles = StyleSheet.create({
   },
   completeButtonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });
-
-
