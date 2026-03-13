@@ -194,12 +194,14 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
     color,
     icon,
     iconImage,
+    compactSpacing,
   }: {
     screen: AppScreen | number;
     label: string;
     color: string;
     icon: string;
     iconImage?: any;
+    compactSpacing?: boolean;
   }) => {
     const isActive = currentScreen === screen;
     const navTextColor = "#fff";
@@ -211,7 +213,11 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
             ? onNavigate(screen as AppScreen)
             : undefined
         }
-        style={[styles.navItem, isActive && styles.navItemActive]}
+        style={[
+          styles.navItem,
+          compactSpacing && styles.navItemCompactSpacing,
+          isActive && styles.navItemActive,
+        ]}
       >
         {iconImage ? (
           <Image
@@ -289,6 +295,7 @@ export const DashboardShell: React.FC<DashboardLayoutProps> = ({
               color={navButtonColor}
               icon={NAV_ICONS.avatar}
               iconImage={menuIcon6}
+              compactSpacing
             />
           </View>
 
@@ -480,8 +487,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 2,
+    paddingVertical: 4,
     paddingHorizontal: 6,
+  },
+  navItemCompactSpacing: {
+    marginTop: -4,
   },
   navItemActive: {
     borderWidth: 2,
@@ -493,7 +503,7 @@ const styles = StyleSheet.create({
   navIconImageLarge: {
     width: 44,
     height: 44,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   logoutIconImage: {
     width: 36,
@@ -502,7 +512,7 @@ const styles = StyleSheet.create({
   },
   navButton: {
     width: "100%",
-    paddingVertical: 4,
+    paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 10,
     alignItems: "center",

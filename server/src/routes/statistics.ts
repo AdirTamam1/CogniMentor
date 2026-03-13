@@ -542,10 +542,10 @@ const computeRepeatedFactorTimeAnova = (
   if (subjects < 2 || componentCount < 2) {
     return {
       status: "error",
-      note: "נדרשים לפחות 2 מתווכים ושני גורמים לפחות להרצת ANOVA חוזר",
+      note: "At least 2 mediators and 2 factors are required to run repeated ANOVA",
       subjects,
       componentCount,
-      timeLabels: ["מוקדם", "מאוחר"],
+      timeLabels: ["Early", "Late"],
       cellMeans: [],
     };
   }
@@ -682,14 +682,14 @@ const computeRepeatedFactorTimeAnova = (
     status: "ok",
     subjects,
     componentCount,
-    timeLabels: ["מוקדם", "מאוחר"],
+    timeLabels: ["Early", "Late"],
     cellMeans: [
       {
-        timeLabel: "מוקדם",
+        timeLabel: "Early",
         factorMeans: meanTF[0].map((value) => roundTo(value, 4)),
       },
       {
-        timeLabel: "מאוחר",
+        timeLabel: "Late",
         factorMeans: meanTF[1].map((value) => roundTo(value, 4)),
       },
     ],
@@ -759,7 +759,7 @@ const computeFidelityInterventionSummary = (
       meanByQuestion: [],
       pca: {
         status: "error",
-        note: "לא נמצאו רשומות fidelity-intervention תקינות",
+        note: "No valid fidelity-intervention records were found",
         sampleSize: 0,
         itemCount: 0,
         componentCount: 0,
@@ -770,10 +770,10 @@ const computeFidelityInterventionSummary = (
       },
       anova: {
         status: "error",
-        note: "לא נמצאו נתונים להרצת ANOVA חוזר",
+        note: "No data was found for repeated ANOVA",
         subjects: 0,
         componentCount: 0,
-        timeLabels: ["מוקדם", "מאוחר"],
+        timeLabels: ["Early", "Late"],
         cellMeans: [],
       },
     };
@@ -839,7 +839,7 @@ const computeFidelityInterventionSummary = (
 
   let pca: FidelityPcaSummary = {
     status: "error",
-    note: "נדרשות לפחות 3 רשומות מלאות להרצת PCA",
+    note: "At least 3 complete records are required to run PCA",
     sampleSize: completeRows.length,
     itemCount,
     componentCount: 0,
@@ -851,10 +851,10 @@ const computeFidelityInterventionSummary = (
 
   let anova: FidelityRepeatedAnovaSummary = {
     status: "error",
-    note: "נדרשים נתוני זמן חוזרים להרצת ANOVA גורם × זמן",
+    note: "Repeated timepoint data is required to run factor x time ANOVA",
     subjects: 0,
     componentCount: 0,
-    timeLabels: ["מוקדם", "מאוחר"],
+    timeLabels: ["Early", "Late"],
     cellMeans: [],
   };
 

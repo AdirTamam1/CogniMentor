@@ -10,7 +10,9 @@ const run = (command, args) =>
 
 const rVersion = run("Rscript", ["--version"]);
 if (rVersion.error || rVersion.status !== 0) {
-  console.warn("[R setup] Rscript לא זמין במחשב. מדלג על התקנת חבילות R אוטומטית.");
+  console.warn(
+    "[R setup] Rscript is not available on this machine. Skipping automatic R package installation.",
+  );
   process.exit(0);
 }
 
@@ -24,8 +26,10 @@ if (length(missing) > 0) {
 
 const installResult = run("Rscript", ["-e", installExpr]);
 if (installResult.error || installResult.status !== 0) {
-  console.warn("[R setup] התקנה אוטומטית של חבילות R נכשלה. ניתן להתקין ידנית לפי README.");
+  console.warn(
+    "[R setup] Automatic installation of R packages failed. You can install them manually using the README.",
+  );
   process.exit(0);
 }
 
-console.log("[R setup] ggplot2 + dplyr מוכנות.");
+console.log("[R setup] ggplot2 + dplyr are ready.");

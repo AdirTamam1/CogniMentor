@@ -126,7 +126,7 @@ write.csv(mapping, mapping_csv_path, row.names = FALSE)
 run_chisq <- function(df, left, right, alpha = CHI_SQUARE_ALPHA) {
   if (!(left %in% names(df)) || !(right %in% names(df))) {
     if (left == "sas" || right == "sas") {
-      return(list(status = "error", note = "לא נמצא מידע מסוג זה במערכת", alpha = alpha))
+      return(list(status = "error", note = "This data is not available in the system", alpha = alpha))
     }
     return(list(status = "skipped", note = "missing variables", alpha = alpha))
   }
