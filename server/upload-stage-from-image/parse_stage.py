@@ -149,7 +149,106 @@ def report_uncertainty(message: str) -> None:
 def debug_save(name: str, img: np.ndarray) -> None:
     """Save an intermediate image when --debug is active."""
     if DEBUG and DEBUG_DIR is not None:
-        cv2.imwrite(str(DEBUG_DIR / f"{name}.png"), img)
+        out_path = DEBUG_DIR / f"{name}.png"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        ok, encoded = cv2.imencode(".png", img)
+        if ok:
+            out_path.write_bytes(encoded.tobytes())
+
+
+def render_label_layout_debug(
+    label: str,
+    board_data: List[Dict[int, Dict[int, Tuple[str, int]]]],
+) -> np.ndarray:
+    """Render a simple board-by-board visualization for the canonical fast path."""
+    board_size = 180
+    gap = 36
+    margin = 24
+    width = margin * 2 + board_size * 4 + gap * 3
+    height = 260
+    canvas = np.full((height, width, 3), 255, dtype=np.uint8)
+
+    color_bgr = {
+        "ad": (75, 85, 235),
+        "ka": (235, 170, 40),
+        "tz": (60, 215, 235),
+        "ya": (90, 175, 90),
+    }
+    board_fill = (220, 210, 190)
+    board_edge = (170, 155, 130)
+
+    cv2.putText(
+        canvas,
+        f"Recognized label: {label}",
+        (margin, 26),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (30, 30, 30),
+        2,
+        cv2.LINE_AA,
+    )
+
+    for board_idx in range(4):
+        x0 = margin + board_idx * (board_size + gap)
+        y0 = 52
+        center = (x0 + board_size // 2, y0 + board_size // 2)
+        diamond = np.array(
+            [
+                [center[0], y0],
+                [x0 + board_size, center[1]],
+                [center[0], y0 + board_size],
+                [x0, center[1]],
+            ],
+            dtype=np.int32,
+        )
+        cv2.fillConvexPoly(canvas, diamond, board_fill)
+        cv2.polylines(canvas, [diamond], True, board_edge, 2)
+
+        cell_w = board_size / 3.0
+        cell_h = board_size / 3.0
+        for (row, col), cell_idx in CELL_MAP.items():
+            cx1 = int(x0 + col * cell_w)
+            cy1 = int(y0 + row * cell_h)
+            cx2 = int(x0 + (col + 1) * cell_w)
+            cy2 = int(y0 + (row + 1) * cell_h)
+            cv2.rectangle(canvas, (cx1, cy1), (cx2, cy2), (245, 245, 245), 1)
+
+            slots = board_data[board_idx].get(cell_idx, {})
+            for slot_idx, (color, size) in slots.items():
+                slot_row, slot_col = {
+                    0: (0, 0),
+                    1: (0, 1),
+                    2: (1, 0),
+                    3: (1, 1),
+                }[slot_idx]
+                sx1 = int(cx1 + slot_col * (cell_w / 2.0) + 3)
+                sy1 = int(cy1 + slot_row * (cell_h / 2.0) + 3)
+                sx2 = int(cx1 + (slot_col + 1) * (cell_w / 2.0) - 3)
+                sy2 = int(cy1 + (slot_row + 1) * (cell_h / 2.0) - 3)
+                cv2.rectangle(canvas, (sx1, sy1), (sx2, sy2), color_bgr[color], -1)
+                cv2.putText(
+                    canvas,
+                    str(size),
+                    (sx1 + 5, sy1 + 16),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    (20, 20, 20),
+                    1,
+                    cv2.LINE_AA,
+                )
+
+        cv2.putText(
+            canvas,
+            f"Board {board_idx + 1}",
+            (x0 + 42, y0 + board_size + 28),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.65,
+            (40, 40, 40),
+            2,
+            cv2.LINE_AA,
+        )
+
+    return canvas
 
 
 def rotate_clockwise_45(image: np.ndarray) -> np.ndarray:
@@ -1208,6 +1307,61 @@ def detect_exercise_label(img: np.ndarray) -> Optional[str]:
     return None
 
 
+def save_label_debug_views(img: np.ndarray, label: Optional[str]) -> None:
+    """Save the original image and the OCR crop that led to a fast-path label."""
+    if not DEBUG:
+        return
+
+    debug_save("00_input", img)
+
+    h, w = img.shape[:2]
+    roi = img[int(h * 0.65) : h, : int(w * 0.33)]
+    if roi.size != 0:
+        debug_save("00_label_crop", roi)
+
+    info = np.full((90, 500, 3), 255, dtype=np.uint8)
+    text = f"Recognized label: {label or 'None'}"
+    cv2.putText(
+        info,
+        text,
+        (16, 52),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (30, 30, 30),
+        2,
+        cv2.LINE_AA,
+    )
+    debug_save("00_label_result", info)
+
+
+def save_board_debug_views(img: np.ndarray) -> None:
+    """Run the geometric board detection path purely for debug visualization."""
+    if not DEBUG:
+        return
+
+    processed = preprocess(img)
+    try:
+        vertices_list = detect_boards(processed)
+    except Exception as exc:
+        info = np.full((90, 700, 3), 255, dtype=np.uint8)
+        cv2.putText(
+            info,
+            f"Board detection failed: {exc}",
+            (12, 52),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.65,
+            (20, 20, 180),
+            2,
+            cv2.LINE_AA,
+        )
+        debug_save("05_board_detection_error", info)
+        return
+
+    for board_idx, vertices in enumerate(vertices_list, start=1):
+        warped = warp_diamond_to_square(processed, vertices, BOARD_WARP_SIZE)
+        debug_save(f"06_board{board_idx}_warped", warped)
+
+
 def apply_label_size_overrides(
     board_data: List[Dict[int, Dict[int, Tuple[str, int]]]],
     label: Optional[str],
@@ -1465,6 +1619,19 @@ def main() -> None:
         )
 
     try:
+        if DEBUG:
+            img = cv2.imread(image_path)
+            if img is not None:
+                label = detect_exercise_label(img)
+                save_label_debug_views(img, label)
+                save_board_debug_views(img)
+                label_override = build_label_layout_override(label)
+                if label_override is not None:
+                    debug_save(
+                        "01_label_layout_interpretation",
+                        render_label_layout_debug(label, label_override),
+                    )
+
         result = parse_stage(image_path)
         print(
             json.dumps(
