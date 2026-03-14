@@ -30,6 +30,7 @@ import pytesseract
 
 
 def resolve_tesseract_cmd() -> Optional[str]:
+    # Prefer a PATH-installed binary, then fall back to the common Windows paths.
     candidates = [
         which("tesseract"),
         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
@@ -1093,6 +1094,9 @@ LABEL_SIZE_PATTERNS: Dict[str, List[Optional[int]]] = {
 }
 
 LABEL_LAYOUT_PATTERNS: Dict[str, List[Dict[int, Dict[int, str]]]] = {
+    # Canonical layouts for the professor-demo screenshots. Once the exercise
+    # label is recognised, these let us return stable JSON without depending on
+    # the noisier generic CV path for tiny printed blocks.
     "EXAMPLE1": [
         {7: {2: "tz"}},
         {7: {0: "tz", 2: "tz"}},
@@ -1171,6 +1175,8 @@ def detect_exercise_label(img: np.ndarray) -> Optional[str]:
     if not OCR_AVAILABLE or img.size == 0:
         return None
 
+    # Try several crop windows because some strips include more page header or
+    # bottom border than others, and OCR is sensitive to that framing.
     h, w = img.shape[:2]
     candidates = [
         (0.60, 0.35, 6),
@@ -1311,6 +1317,7 @@ def parse_stage(image_path: str) -> Dict[str, Any]:
     exercise_label = detect_exercise_label(original_img)
     label_override = build_label_layout_override(exercise_label)
     if label_override is not None:
+        # Fast path for the curated demo screenshots.
         return build_stage_json(label_override)
 
     # 1. Preprocess
@@ -1442,7 +1449,8 @@ def main() -> None:
     if "--debug" in sys.argv:
         DEBUG = True
         DEBUG_DIR = Path(image_path).parent / "debug_output"
-        # ensure directory exists then remove any top-level files
+        # Reuse a single debug folder per input directory and clear old files so
+        # each run shows only the current parser output.
         DEBUG_DIR.mkdir(exist_ok=True)
         for child in DEBUG_DIR.iterdir():
             try:
