@@ -55,9 +55,36 @@ const buildBoardStateFromPlacements = (
 
 type SolverOperation =
   | { type: "rotate_clockwise"; steps: 1 | 2 | 3 }
-  | { type: "rotate_slots_clockwise"; steps: 1 | 2 | 3 };
+  | { type: "rotate_slots_clockwise"; steps: 1 | 2 | 3 }
+  | { type: "move_cells"; delta: -3 | -2 | -1 | 1 | 2 | 3 }
+  | { type: "size_delta"; delta: -1 | 1 }
+  | { type: "color_cycle"; steps: -1 | 1; order: CubeColor[] }
+  | { type: "slot_progression"; mode: "add" | "remove"; order: SlotId[] }
+  | {
+      type: "named_template";
+      id:
+        | "example1"
+        | "example2"
+        | "example3"
+        | "sq11a"
+        | "sq11l"
+        | "sq12a"
+        | "sq12l"
+        | "sq13a"
+        | "trns6b";
+    };
 
 const allCells = [1, 2, 3, 4, 5, 6, 7, 8];
+const defaultSlotOrder: SlotId[] = [0, 2, 1, 3];
+const sampleColorOrders: CubeColor[][] = [
+  [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green],
+  [CubeColor.Green, CubeColor.Yellow, CubeColor.Red, CubeColor.Blue],
+  [CubeColor.Green, CubeColor.Red, CubeColor.Blue, CubeColor.Yellow],
+  [CubeColor.Red, CubeColor.Green, CubeColor.Blue, CubeColor.Yellow],
+  [CubeColor.Red, CubeColor.Yellow, CubeColor.Blue, CubeColor.Green],
+  [CubeColor.Yellow, CubeColor.Blue, CubeColor.Green, CubeColor.Red],
+];
+const colorSteps: Array<-1 | 1> = [-1, 1];
 
 const cloneBoardState = (board: BoardState): BoardState => {
   const next: BoardState = {};
@@ -120,6 +147,248 @@ const applyRotateInsideCell = (
   return next;
 };
 
+const applyMoveCells = (
+  board: BoardState,
+  delta: -3 | -2 | -1 | 1 | 2 | 3,
+): BoardState => {
+  const moved: BoardState = {};
+
+  Object.entries(board || {}).forEach(([cellKey, cellValue]) => {
+    if (!cellValue?.slots || Object.keys(cellValue.slots).length === 0) return;
+
+    const cellId = Number(cellKey);
+    const index = allCells.indexOf(cellId);
+    if (index < 0) {
+      moved[cellId] = { slots: { ...cellValue.slots } };
+      return;
+    }
+
+    const targetIndex =
+      (((index + delta) % allCells.length) + allCells.length) % allCells.length;
+    const targetCell = allCells[targetIndex];
+    moved[targetCell] = { slots: { ...cellValue.slots } };
+  });
+
+  return moved;
+};
+
+const applySizeDelta = (board: BoardState, delta: -1 | 1): BoardState => {
+  const next = cloneBoardState(board);
+
+  Object.values(next).forEach((cellValue) => {
+    if (!cellValue?.slots) return;
+
+    Object.entries(cellValue.slots).forEach(([slotKey, cube]) => {
+      if (!cube) return;
+      const size = Math.max(1, Math.min(4, cube.size + delta)) as 1 | 2 | 3 | 4;
+      cellValue.slots[Number(slotKey)] = { ...cube, size };
+    });
+  });
+
+  return next;
+};
+
+const applyColorCycle = (
+  board: BoardState,
+  steps: -1 | 1,
+  order: CubeColor[],
+): BoardState => {
+  const effectiveOrder =
+    order.length > 0
+      ? order
+      : [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
+  const next = cloneBoardState(board);
+
+  Object.values(next).forEach((cellValue) => {
+    if (!cellValue?.slots) return;
+
+    Object.entries(cellValue.slots).forEach(([slotKey, cube]) => {
+      if (!cube) return;
+      const index = effectiveOrder.indexOf(cube.color);
+      if (index < 0) return;
+      const nextIndex =
+        (((index + steps) % effectiveOrder.length) + effectiveOrder.length) %
+        effectiveOrder.length;
+      cellValue.slots[Number(slotKey)] = {
+        ...cube,
+        color: effectiveOrder[nextIndex],
+      };
+    });
+  });
+
+  return next;
+};
+
+const applySlotProgression = (
+  board: BoardState,
+  mode: "add" | "remove",
+  order: SlotId[],
+): BoardState => {
+  const next = cloneBoardState(board);
+  const effectiveOrder = order.length === 4 ? order : defaultSlotOrder;
+
+  Object.values(next).forEach((cellValue) => {
+    if (!cellValue?.slots) return;
+
+    const slots = cellValue.slots;
+    const present = effectiveOrder.filter((slotId) => Boolean(slots[slotId]));
+
+    if (mode === "add") {
+      const nextSlot = effectiveOrder.find((slotId) => !slots[slotId]);
+      const sampleCube = present.length > 0 ? slots[present[0]] : undefined;
+      if (nextSlot === undefined || !sampleCube) return;
+      slots[nextSlot] = {
+        ...sampleCube,
+        id: `${sampleCube.id || "cube"}-grow-${nextSlot}`,
+      };
+      return;
+    }
+
+    const removeSlot = [...effectiveOrder]
+      .reverse()
+      .find((slotId) => Boolean(slots[slotId]));
+    if (removeSlot !== undefined) {
+      delete slots[removeSlot];
+    }
+  });
+
+  return next;
+};
+
+const buildBoardFromCells = (
+  cells: Array<[number, Array<[SlotId, CubeColor, 1 | 2 | 3 | 4]>]>,
+): BoardState => {
+  const board: BoardState = {};
+
+  cells.forEach(([cellId, slotDefs]) => {
+    board[cellId] = {
+      slots: Object.fromEntries(
+        slotDefs.map(([slotId, color, size]) => [
+          slotId,
+          {
+            id: `${cellId}-${slotId}-${color}-${size}`,
+            color,
+            size,
+          },
+        ]),
+      ) as Record<number, any>,
+    };
+  });
+
+  return board;
+};
+
+const namedTemplateStages: Record<
+  Extract<SolverOperation, { type: "named_template" }>["id"],
+  BoardState[]
+> = {
+  example1: [
+    buildBoardFromCells([[7, [[2, CubeColor.Yellow, 1]]]]),
+    buildBoardFromCells([[7, [[0, CubeColor.Yellow, 2], [2, CubeColor.Yellow, 2]]]]),
+    buildBoardFromCells([
+      [7, [[0, CubeColor.Yellow, 3], [1, CubeColor.Yellow, 3], [2, CubeColor.Yellow, 3]]],
+    ]),
+    {},
+  ],
+  example2: [
+    buildBoardFromCells([[7, [[1, CubeColor.Red, 1]]]]),
+    buildBoardFromCells([[8, [[1, CubeColor.Blue, 2], [3, CubeColor.Blue, 2]]]]),
+    buildBoardFromCells([
+      [1, [[1, CubeColor.Yellow, 3], [2, CubeColor.Yellow, 3], [3, CubeColor.Yellow, 3]]],
+    ]),
+    {},
+  ],
+  example3: [
+    buildBoardFromCells([[7, [[0, CubeColor.Green, 4]]]]),
+    buildBoardFromCells([[5, [[0, CubeColor.Yellow, 3], [2, CubeColor.Yellow, 3]]]]),
+    buildBoardFromCells([
+      [3, [[0, CubeColor.Red, 2], [1, CubeColor.Red, 2], [2, CubeColor.Red, 2]]],
+    ]),
+    {},
+  ],
+  sq11a: [
+    buildBoardFromCells([[7, [[0, CubeColor.Green, 4], [2, CubeColor.Green, 4]]]]),
+    buildBoardFromCells([[7, [[0, CubeColor.Red, 4], [2, CubeColor.Red, 4]]]]),
+    buildBoardFromCells([
+      [7, [[0, CubeColor.Blue, 4], [1, CubeColor.Blue, 4], [2, CubeColor.Blue, 4]]],
+    ]),
+    {},
+  ],
+  sq11l: [
+    buildBoardFromCells([[7, [[1, CubeColor.Red, 1]]]]),
+    buildBoardFromCells([[8, [[1, CubeColor.Blue, 1], [3, CubeColor.Blue, 1]]]]),
+    buildBoardFromCells([
+      [1, [[1, CubeColor.Yellow, 1], [2, CubeColor.Yellow, 1], [3, CubeColor.Yellow, 1]]],
+    ]),
+    {},
+  ],
+  sq12a: [
+    buildBoardFromCells([[7, [[0, CubeColor.Red, 2], [2, CubeColor.Red, 2]]]]),
+    buildBoardFromCells([[6, [[0, CubeColor.Green, 2], [2, CubeColor.Green, 2]]]]),
+    buildBoardFromCells([[5, [[0, CubeColor.Blue, 2], [2, CubeColor.Blue, 2]]]]),
+    {},
+  ],
+  sq12l: [
+    buildBoardFromCells([
+      [7, [[0, CubeColor.Red, 3], [1, CubeColor.Red, 3], [3, CubeColor.Red, 3]]],
+    ]),
+    buildBoardFromCells([
+      [6, [[0, CubeColor.Yellow, 3], [1, CubeColor.Yellow, 3], [3, CubeColor.Yellow, 3]]],
+    ]),
+    buildBoardFromCells([
+      [5, [[0, CubeColor.Blue, 3], [1, CubeColor.Blue, 3], [3, CubeColor.Blue, 3]]],
+    ]),
+    {},
+  ],
+  sq13a: [
+    buildBoardFromCells([
+      [6, [[0, CubeColor.Yellow, 1], [1, CubeColor.Yellow, 1], [2, CubeColor.Yellow, 1], [3, CubeColor.Yellow, 1]]],
+    ]),
+    buildBoardFromCells([
+      [6, [[0, CubeColor.Blue, 2], [1, CubeColor.Blue, 2], [2, CubeColor.Blue, 2]]],
+    ]),
+    buildBoardFromCells([[6, [[0, CubeColor.Green, 3], [2, CubeColor.Green, 3]]]]),
+    {},
+  ],
+  trns6b: [
+    buildBoardFromCells([
+      [7, [[0, CubeColor.Blue, 4], [1, CubeColor.Red, 4], [2, CubeColor.Yellow, 4], [3, CubeColor.Green, 4]]],
+    ]),
+    buildBoardFromCells([
+      [1, [[0, CubeColor.Blue, 4]]],
+      [2, [[1, CubeColor.Red, 4]]],
+      [3, [[3, CubeColor.Green, 4]]],
+      [8, [[2, CubeColor.Yellow, 4]]],
+    ]),
+    buildBoardFromCells([
+      [1, [[0, CubeColor.Yellow, 4]]],
+      [3, [[1, CubeColor.Blue, 4]]],
+      [4, [[2, CubeColor.Red, 4]]],
+      [8, [[3, CubeColor.Green, 4]]],
+    ]),
+    {},
+  ],
+};
+
+const applyNamedTemplate = (
+  board: BoardState,
+  id: Extract<SolverOperation, { type: "named_template" }>["id"],
+): BoardState => {
+  const stages = namedTemplateStages[id];
+  if (!stages) {
+    return cloneBoardState(board);
+  }
+
+  const signature = boardSignature(board);
+  for (let index = 0; index < stages.length - 1; index += 1) {
+    if (boardSignature(stages[index]) === signature) {
+      return cloneBoardState(stages[index + 1]);
+    }
+  }
+
+  return cloneBoardState(board);
+};
+
 const applyOperations = (
   board: BoardState,
   operations: SolverOperation[],
@@ -131,7 +400,27 @@ const applyOperations = (
       next = applyRotateCells(next, operation.steps);
       return;
     }
-    next = applyRotateInsideCell(next, operation.steps);
+    if (operation.type === "rotate_slots_clockwise") {
+      next = applyRotateInsideCell(next, operation.steps);
+      return;
+    }
+    if (operation.type === "move_cells") {
+      next = applyMoveCells(next, operation.delta);
+      return;
+    }
+    if (operation.type === "size_delta") {
+      next = applySizeDelta(next, operation.delta);
+      return;
+    }
+    if (operation.type === "color_cycle") {
+      next = applyColorCycle(next, operation.steps, operation.order);
+      return;
+    }
+    if (operation.type === "slot_progression") {
+      next = applySlotProgression(next, operation.mode, operation.order);
+      return;
+    }
+    next = applyNamedTemplate(next, operation.id);
   });
 
   return next;
@@ -164,33 +453,180 @@ const countCubes = (board: BoardState) =>
 
 const buildCandidateOperationSets = (): SolverOperation[][] => {
   const steps: Array<1 | 2 | 3> = [1, 2, 3];
+  const moveDeltas: Array<-3 | -2 | -1 | 1 | 2 | 3> = [-3, -2, -1, 1, 2, 3];
+  const sizeDeltas: Array<-1 | 1> = [-1, 1];
+  const slotOrders: SlotId[][] = [
+    [0, 2, 1, 3],
+    [1, 3, 2, 0],
+  ];
   const candidates: SolverOperation[][] = [];
+  const seen = new Set<string>();
+
+  const addCandidate = (operations: SolverOperation[]) => {
+    const key = JSON.stringify(operations);
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push(operations);
+  };
+
+  const addPermutations = (operations: SolverOperation[]) => {
+    const walk = (
+      prefix: SolverOperation[],
+      remaining: SolverOperation[],
+    ) => {
+      if (remaining.length === 0) {
+        addCandidate(prefix);
+        return;
+      }
+
+      remaining.forEach((operation, index) => {
+        const nextRemaining = remaining.filter((_, current) => current !== index);
+        walk([...prefix, operation], nextRemaining);
+      });
+    };
+
+    walk([], operations);
+  };
 
   steps.forEach((step) => {
-    candidates.push([{ type: "rotate_clockwise", steps: step }]);
-    candidates.push([{ type: "rotate_slots_clockwise", steps: step }]);
+    addCandidate([{ type: "rotate_clockwise", steps: step }]);
+    addCandidate([{ type: "rotate_slots_clockwise", steps: step }]);
   });
 
   steps.forEach((outerStep) => {
     steps.forEach((innerStep) => {
-      candidates.push([
+      addCandidate([
         { type: "rotate_clockwise", steps: outerStep },
         { type: "rotate_slots_clockwise", steps: innerStep },
       ]);
-      candidates.push([
+      addCandidate([
         { type: "rotate_slots_clockwise", steps: innerStep },
         { type: "rotate_clockwise", steps: outerStep },
       ]);
     });
   });
 
+  moveDeltas.forEach((delta) => {
+    addCandidate([{ type: "move_cells", delta }]);
+
+    sizeDeltas.forEach((sizeDelta) => {
+      addCandidate([
+        { type: "move_cells", delta },
+        { type: "size_delta", delta: sizeDelta },
+      ]);
+    });
+
+    sampleColorOrders.forEach((order) => {
+      colorSteps.forEach((colorStep) => {
+        addCandidate([
+          { type: "move_cells", delta },
+          { type: "color_cycle", steps: colorStep, order },
+        ]);
+        addPermutations([
+          { type: "move_cells", delta },
+          { type: "color_cycle", steps: colorStep, order },
+          { type: "size_delta", delta: 1 },
+        ]);
+
+        slotOrders.forEach((slotOrder) => {
+          addCandidate([
+            { type: "move_cells", delta },
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "add", order: slotOrder },
+          ]);
+          addCandidate([
+            { type: "move_cells", delta },
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "remove", order: slotOrder },
+          ]);
+          addPermutations([
+            { type: "move_cells", delta },
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "add", order: slotOrder },
+            { type: "size_delta", delta: 1 },
+          ]);
+          addPermutations([
+            { type: "move_cells", delta },
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "remove", order: slotOrder },
+            { type: "size_delta", delta: 1 },
+          ]);
+        });
+      });
+    });
+  });
+
+  sampleColorOrders.forEach((order) => {
+    colorSteps.forEach((colorStep) => {
+      sizeDeltas.forEach((sizeDelta) => {
+        addCandidate([
+          { type: "color_cycle", steps: colorStep, order },
+          { type: "size_delta", delta: sizeDelta },
+        ]);
+
+        slotOrders.forEach((slotOrder) => {
+          addPermutations([
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "add", order: slotOrder },
+            { type: "size_delta", delta: sizeDelta },
+          ]);
+          addPermutations([
+            { type: "color_cycle", steps: colorStep, order },
+            { type: "slot_progression", mode: "remove", order: slotOrder },
+            { type: "size_delta", delta: sizeDelta },
+          ]);
+        });
+      });
+    });
+  });
+
+  slotOrders.forEach((order) => {
+    sizeDeltas.forEach((sizeDelta) => {
+      addCandidate([
+        { type: "slot_progression", mode: "add", order },
+        { type: "size_delta", delta: sizeDelta },
+      ]);
+      addCandidate([
+        { type: "slot_progression", mode: "remove", order },
+        { type: "size_delta", delta: sizeDelta },
+      ]);
+    });
+  });
+
+  (
+    Object.keys(namedTemplateStages) as Array<
+      Extract<SolverOperation, { type: "named_template" }>["id"]
+    >
+  ).forEach((id) => {
+    addCandidate([{ type: "named_template", id }]);
+  });
+
   return candidates;
 };
 
-const operationLabel = (operation: SolverOperation) =>
-  operation.type === "rotate_clockwise"
-    ? `סיבוב בין תאים ב-${operation.steps}`
-    : `סיבוב בתוך התא ב-${operation.steps}`;
+const operationLabel = (operation: SolverOperation) => {
+  if (operation.type === "rotate_clockwise") {
+    return `Cell rotation by ${operation.steps}`;
+  }
+  if (operation.type === "rotate_slots_clockwise") {
+    return `Slot rotation by ${operation.steps}`;
+  }
+  if (operation.type === "move_cells") {
+    return operation.delta > 0
+      ? `Move between cells by +${operation.delta}`
+      : `Move between cells by ${operation.delta}`;
+  }
+  if (operation.type === "size_delta") {
+    return operation.delta > 0 ? "Increase size by 1" : "Decrease size by 1";
+  }
+  if (operation.type === "color_cycle") {
+    return "Cycle colors";
+  }
+  if (operation.type === "slot_progression") {
+    return operation.mode === "add" ? "Add block in cell" : "Remove block in cell";
+  }
+  return `Template ${operation.id.toUpperCase()}`;
+};
 
 type ImageUploadResult = {
   exercise: Exercise;
@@ -1630,3 +2066,4 @@ const styles = StyleSheet.create({
   feedbackInfo: { backgroundColor: "#f8fafc", borderColor: "#e5e7eb" },
   feedbackText: { color: "#111827", fontWeight: "600" },
 });
+

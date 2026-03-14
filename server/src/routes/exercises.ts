@@ -156,12 +156,25 @@ const boardEquals = (a: BoardLike, b: BoardLike) =>
   JSON.stringify(getBoardSnapshot(a)) === JSON.stringify(getBoardSnapshot(b));
 
 const LEGAL_COLORS = ["ad", "ka", "tz", "ya"] as const;
+const SLOT_ORDERS = [
+  [0, 2, 1, 3],
+  [1, 3, 2, 0],
+] as const;
+const COLOR_ORDERS = [
+  ["ad", "ka", "tz", "ya"],
+  ["ya", "tz", "ad", "ka"],
+  ["ya", "ad", "ka", "tz"],
+  ["ad", "ya", "ka", "tz"],
+  ["ad", "tz", "ka", "ya"],
+  ["tz", "ka", "ya", "ad"],
+] as const;
 
 const randomFrom = <T>(items: readonly T[]): T =>
   items[Math.floor(Math.random() * items.length)];
 
 const generateFallbackBoard1 = (ruleIds: number[]): BoardLike => {
-  const useTwoCells = ruleIds.includes(1) ? true : Math.random() > 0.5;
+  const useTwoCells =
+    ruleIds.includes(1) || ruleIds.includes(4) ? true : Math.random() > 0.5;
   const cellIds = useTwoCells ? [1, 2] : [1];
   const board: BoardLike = {};
 
@@ -169,19 +182,26 @@ const generateFallbackBoard1 = (ruleIds: number[]): BoardLike => {
   for (const cellId of cellIds) {
     const slots: Record<string, any> = {};
     const maxForCell = Math.min(4, remaining);
+    const minForCell = ruleIds.includes(7) ? 2 : 1;
+    const maxDynamicCount = ruleIds.includes(6)
+      ? Math.min(maxForCell, 3)
+      : maxForCell;
     const cubeCount = Math.max(
-      1,
-      Math.min(maxForCell, Math.floor(Math.random() * 3) + 1),
+      minForCell,
+      Math.min(maxDynamicCount, Math.floor(Math.random() * 3) + 1),
     );
     remaining -= cubeCount;
 
-    const availableSlots = [1, 2, 3, 4];
+    const availableSlots = [0, 1, 2, 3];
     for (let i = 0; i < cubeCount; i += 1) {
       const index = Math.floor(Math.random() * availableSlots.length);
       const slotId = availableSlots.splice(index, 1)[0];
       slots[String(slotId)] = {
         color: randomFrom(LEGAL_COLORS),
-        size: ruleIds.includes(3) ? 4 : Math.floor(Math.random() * 4) + 1,
+        size:
+          ruleIds.includes(3) || ruleIds.includes(7)
+            ? 4
+            : Math.floor(Math.random() * 4) + 1,
       };
     }
 
@@ -201,7 +221,7 @@ const sampleTwoDistinct = (source: number[]) => {
 };
 
 const generateRandomRuleIds = (): number[] => {
-  const [a, b] = sampleTwoDistinct([1, 2, 3]);
+  const [a, b] = sampleTwoDistinct([1, 2, 3, 4, 5, 6, 7, 8]);
   return [a, b];
 };
 
@@ -219,8 +239,16 @@ const generateRandomBoard1 = (ruleIds: number[]): BoardLike => {
   const [cellA, cellB] = sampleTwoDistinct([1, 2, 3, 4, 5, 6, 7, 8]);
   const board: BoardLike = {};
 
-  const countA = Math.floor(Math.random() * 4) + 1;
-  const countB = Math.floor(Math.random() * 4) + 1;
+  const minCount = ruleIds.includes(7) ? 2 : 1;
+  const maxCount = ruleIds.includes(6) ? 3 : 4;
+  const countA = Math.max(
+    minCount,
+    Math.min(maxCount, Math.floor(Math.random() * 4) + 1),
+  );
+  const countB = Math.max(
+    minCount,
+    Math.min(maxCount, Math.floor(Math.random() * 4) + 1),
+  );
 
   const slotsA = chooseRandomSlots(countA);
   const slotsB = chooseRandomSlots(countB);
@@ -231,14 +259,20 @@ const generateRandomBoard1 = (ruleIds: number[]): BoardLike => {
   for (const slotId of slotsA) {
     board[String(cellA)]!.slots![String(slotId)] = {
       color: randomFrom(LEGAL_COLORS),
-      size: ruleIds.includes(3) ? 4 : Math.floor(Math.random() * 4) + 1,
+      size:
+        ruleIds.includes(3) || ruleIds.includes(7)
+          ? 4
+          : Math.floor(Math.random() * 4) + 1,
     } as any;
   }
 
   for (const slotId of slotsB) {
     board[String(cellB)]!.slots![String(slotId)] = {
       color: randomFrom(LEGAL_COLORS),
-      size: ruleIds.includes(3) ? 4 : Math.floor(Math.random() * 4) + 1,
+      size:
+        ruleIds.includes(3) || ruleIds.includes(7)
+          ? 4
+          : Math.floor(Math.random() * 4) + 1,
     } as any;
   }
 
@@ -247,12 +281,17 @@ const generateRandomBoard1 = (ruleIds: number[]): BoardLike => {
 
 const buildRulesTextFromRuleIds = (ruleIds: number[]) => {
   const labels = ruleIds.map((ruleId) => {
-    if (ruleId === 1) return "סיבוב בין תאים";
-    if (ruleId === 2) return "סיבוב בתוך התא";
-    return "הקטנת גודל ב-1";
+    if (ruleId === 1) return "Cell rotation";
+    if (ruleId === 2) return "Slot rotation";
+    if (ruleId === 3) return "Decrease size by 1";
+    if (ruleId === 4) return "Move between cells";
+    if (ruleId === 5) return "Cycle colors";
+    if (ruleId === 6) return "Add block in cell";
+    if (ruleId === 7) return "Remove block in cell";
+    return "Increase size by 1";
   });
 
-  return `חוקים: ${labels.join(" + ")}`;
+  return `Rules: ${labels.join(" + ")}`;
 };
 
 const pickClockwiseSteps = (cellCount: number) => {
@@ -296,6 +335,52 @@ const buildOperationsFromRuleIds = (ruleIds: number[], board1: BoardLike) => {
         max: 4,
         wrap: false,
       });
+      continue;
+    }
+
+    if (ruleId === 4) {
+      operations.push({
+        type: "move_cells",
+        delta: randomFrom([-3, -2, -1, 1, 2, 3] as const),
+      });
+      continue;
+    }
+
+    if (ruleId === 5) {
+      operations.push({
+        type: "color_cycle",
+        steps: randomFrom([-1, 1] as const),
+        order: randomFrom(COLOR_ORDERS),
+      });
+      continue;
+    }
+
+    if (ruleId === 6) {
+      operations.push({
+        type: "slot_progression",
+        mode: "add",
+        order: randomFrom(SLOT_ORDERS),
+      });
+      continue;
+    }
+
+    if (ruleId === 7) {
+      operations.push({
+        type: "slot_progression",
+        mode: "remove",
+        order: randomFrom(SLOT_ORDERS),
+      });
+      continue;
+    }
+
+    if (ruleId === 8) {
+      operations.push({
+        type: "size_delta",
+        delta: 1,
+        min: 1,
+        max: 4,
+        wrap: false,
+      });
     }
   }
 
@@ -308,8 +393,10 @@ const buildPatternLogicFromRuleIds = (ruleIds: number[], board1: BoardLike) => {
   const ruleType =
     operations.length > 1
       ? "combined"
-      : operations[0]?.type === "size_delta"
-        ? "size_change"
+      : ["size_delta", "color_cycle", "slot_progression"].includes(
+            String(operations[0]?.type ?? ""),
+          )
+        ? "transformation"
         : "rotation";
 
   return {
@@ -761,3 +848,4 @@ router.get("/fwi", async (req, res) => {
 });
 
 export default router;
+

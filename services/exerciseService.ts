@@ -1,5 +1,5 @@
 import { API_BASE_URL, FWIExerciseApiRecord, ParsedStageUploadPayload, UploadImageInput, extractParsedBoards } from "../app/appShared";
-import { CubeColor, Exercise as ExerciseType } from "../types";
+import { Exercise as ExerciseType } from "../types";
 import { parseJsonText, sendJsonRequest, shouldRetryOnLocalhost } from "./apiClient";
 
 const normalizeFwiExerciseFromApi = (raw: any): FWIExerciseApiRecord => ({
@@ -211,104 +211,32 @@ export const requestExerciseAiHint = async (
 };
 
 export const generateExerciseWithAI = async (session: number, step: number) => {
-  const randomInt = (min: number, max: number) =>
-    Math.floor(Math.random() * (max - min + 1)) + min;
-  const pickOne = <T,>(arr: T[]) => arr[randomInt(0, arr.length - 1)];
-  const pickDistinct = (arr: number[], count: number) => {
-    const pool = [...arr];
-    const out: number[] = [];
-    while (out.length < count && pool.length > 0) {
-      out.push(pool.splice(randomInt(0, pool.length - 1), 1)[0]);
-    }
-    return out;
-  };
-  const cloneBoard = (board: any) => JSON.parse(JSON.stringify(board)) as any;
-  const allCells = [1, 2, 3, 4, 5, 6, 7, 8];
-  const allSlots = [0, 1, 2, 3];
-  const allColors = [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
-  let cubeCounter = 0;
-
-  const generateBoard1 = () => {
-    const board: any = {};
-    const selectedCells = pickDistinct(allCells, 2);
-    for (const [idx, cellId] of selectedCells.entries()) {
-      const fillCount = idx === 1 ? randomInt(0, 4) : randomInt(1, 4);
-      if (fillCount === 0) continue;
-      const slots: Record<number, any> = {};
-      pickDistinct(allSlots, fillCount).forEach((slotId) => {
-        slots[slotId] = {
-          id: `rnd-${session}-${step}-${cubeCounter++}`,
-          color: pickOne(allColors),
-          size: randomInt(1, 4),
-        };
-      });
-      board[cellId] = { slots };
-    }
-    return board;
-  };
-
-  const applyRotateCells = (board: any, steps: number) => {
-    const rotated: any = {};
-    Object.entries(board).forEach(([cellKey, cellValue]) => {
-      const cellId = Number(cellKey);
-      const index = allCells.indexOf(cellId);
-      const targetCell =
-        index < 0
-          ? cellId
-          : allCells[(((index - steps) % allCells.length) + allCells.length) % allCells.length];
-      rotated[targetCell] = { slots: { ...((cellValue as any)?.slots || {}) } };
+  const sendGenerateRequest = async (baseUrl: string) => {
+    const response = await fetch(`${baseUrl}/exercises/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session, step, maxAttempts: 3 }),
     });
-    return rotated;
+    const payload = await parseJsonText(await response.text());
+    return { response, payload };
   };
 
-  const applyRotateInsideCell = (board: any, steps: number) => {
-    const next = cloneBoard(board);
-    Object.entries(next).forEach(([cellKey, cellValue]) => {
-      if (!(cellValue as any)?.slots) return;
-      const rotatedSlots: Record<number, any> = {};
-      Object.entries((cellValue as any).slots).forEach(([slotKey, cube]) => {
-        if (!cube) return;
-        const targetSlot = (((Number(slotKey) - steps) % 4) + 4) % 4;
-        rotatedSlots[targetSlot] = cube;
-      });
-      next[Number(cellKey)] = { slots: rotatedSlots };
-    });
-    return next;
-  };
+  let result = await sendGenerateRequest(API_BASE_URL);
+  if (shouldRetryOnLocalhost(result.response, result.payload)) {
+    result = await sendGenerateRequest("http://localhost:4000");
+  }
 
-  const selectedRuleIds = Math.random() < 0.5 ? [pickOne([1, 2])] : pickDistinct([1, 2], 2);
-  const operations = selectedRuleIds.map((ruleId) =>
-    ruleId === 1
-      ? { type: "rotate_clockwise" as const, steps: randomInt(1, 3) }
-      : { type: "rotate_slots_clockwise" as const, steps: randomInt(1, 3) },
-  );
-  const applyRules = (board: any) =>
-    operations.reduce(
-      (next, op) =>
-        op.type === "rotate_clockwise"
-          ? applyRotateCells(next, op.steps)
-          : applyRotateInsideCell(next, op.steps),
-      cloneBoard(board),
+  if (!result.response.ok) {
+    throw new Error(
+      result.payload?.error ||
+        `exercise generate failed (${result.response.status})`,
     );
+  }
 
-  const board1 = generateBoard1();
-  const board2 = applyRules(board1);
-  const board3 = applyRules(board2);
-  const targetBoard = applyRules(board3);
-  const rulesLabel = operations
-    .map((operation) =>
-      operation.type === "rotate_clockwise"
-        ? `סיבוב בין תאים ב-${operation.steps}`
-        : `סיבוב בתוך התא ב-${operation.steps}`,
-    )
-    .join(" + ");
+  if (!result.payload?.exercise) {
+    throw new Error("missing exercise in generate response");
+  }
 
-  return {
-    id: `rnd-s${session}-st${step}-${Date.now()}`,
-    session,
-    step,
-    rules: `חוקים: ${rulesLabel}`,
-    boards: [board1, board2, board3],
-    targetBoard,
-  } as ExerciseType;
+  return result.payload.exercise as ExerciseType;
 };
+
