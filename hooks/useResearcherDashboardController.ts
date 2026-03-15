@@ -7,11 +7,13 @@ import {
 
 type Params = {
   setResearchDashboardPayload: React.Dispatch<React.SetStateAction<any>>;
+  setResearcherMetricsVisible: React.Dispatch<React.SetStateAction<boolean>>;
   getAuthToken: () => Promise<string | null>;
 };
 
 export const useResearcherDashboardController = ({
   setResearchDashboardPayload,
+  setResearcherMetricsVisible,
   getAuthToken,
 }: Params) => {
   const refreshDashboardData = async () => {
@@ -21,6 +23,7 @@ export const useResearcherDashboardController = ({
       refresh: true,
     });
     setResearchDashboardPayload(payload);
+    setResearcherMetricsVisible(true);
     return payload;
   };
 

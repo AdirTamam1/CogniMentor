@@ -94,6 +94,7 @@ export default function AppRootController() {
 
   const researcherDashboard = useResearcherDashboardController({
     setResearchDashboardPayload: state.setResearchDashboardPayload,
+    setResearcherMetricsVisible: state.setResearcherMetricsVisible,
     getAuthToken,
   });
 

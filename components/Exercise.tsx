@@ -393,6 +393,12 @@ export const Exercise: React.FC<ExerciseProps> = ({
   const completeExercise = () => {
     const now = Date.now();
     const isExactMatch = boardsEqual(board4State, exercise.targetBoard);
+
+    if (mode === "demo" && !isExactMatch) {
+      Alert.alert("נסה שוב", "התשובה לא נכונה. נסה שוב.");
+      return;
+    }
+
     const dimensionScores = computeDimensionScores(
       board4State,
       exercise.targetBoard,
