@@ -58,6 +58,22 @@ type SolverOperation =
   | { type: "rotate_slots_clockwise"; steps: 1 | 2 | 3 }
   | { type: "move_cells"; delta: -3 | -2 | -1 | 1 | 2 | 3 }
   | { type: "size_delta"; delta: -1 | 1 }
+  | {
+      type: "target_size_delta";
+      anchorCubeId: string;
+      delta: -1 | 1;
+    }
+  | {
+      type: "target_color_sequence";
+      anchorCubeId: string;
+      order: CubeColor[];
+    }
+  | {
+      type: "target_slot_progression";
+      anchorCubeId: string;
+      mode: "add" | "remove";
+      direction: "clockwise" | "counterclockwise";
+    }
   | { type: "color_cycle"; steps: -1 | 1; order: CubeColor[] }
   | { type: "slot_progression"; mode: "add" | "remove"; order: SlotId[] }
   | {
@@ -75,7 +91,8 @@ type SolverOperation =
     };
 
 const allCells = [1, 2, 3, 4, 5, 6, 7, 8];
-const defaultSlotOrder: SlotId[] = [0, 2, 1, 3];
+const defaultSlotOrder: SlotId[] = [0, 1, 2, 3];
+const slotRing: SlotId[] = [0, 1, 2, 3];
 const sampleColorOrders: CubeColor[][] = [
   [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green],
   [CubeColor.Green, CubeColor.Yellow, CubeColor.Red, CubeColor.Blue],
@@ -255,6 +272,164 @@ const applySlotProgression = (
   return next;
 };
 
+const findCellIdByAnchorCubeId = (
+  board: BoardState,
+  anchorCubeId: string,
+): number | null => {
+  for (const [cellKey, cellValue] of Object.entries(board || {})) {
+    const slots = cellValue?.slots || {};
+    for (const cube of Object.values(slots)) {
+      if (cube?.id === anchorCubeId) {
+        return Number(cellKey);
+      }
+    }
+  }
+
+  return null;
+};
+
+const findAnchorSlotId = (
+  board: BoardState,
+  anchorCubeId: string,
+): SlotId | null => {
+  for (const cellValue of Object.values(board || {})) {
+    for (const [slotKey, cube] of Object.entries(cellValue?.slots || {})) {
+      if (cube?.id === anchorCubeId) {
+        return Number(slotKey) as SlotId;
+      }
+    }
+  }
+
+  return null;
+};
+
+const applyTargetSizeDelta = (
+  board: BoardState,
+  anchorCubeId: string,
+  delta: -1 | 1,
+): BoardState => {
+  const next = cloneBoardState(board);
+  const cellId = findCellIdByAnchorCubeId(next, anchorCubeId);
+  if (cellId === null) {
+    return next;
+  }
+
+  const slots = next[cellId]?.slots;
+  if (!slots) {
+    return next;
+  }
+
+  Object.entries(slots).forEach(([slotKey, cube]) => {
+    if (!cube) return;
+    const size = Math.max(1, Math.min(4, cube.size + delta)) as 1 | 2 | 3 | 4;
+    slots[Number(slotKey)] = { ...cube, size };
+  });
+
+  return next;
+};
+
+const applyTargetColorSequence = (
+  board: BoardState,
+  anchorCubeId: string,
+  order: CubeColor[],
+): BoardState => {
+  const next = cloneBoardState(board);
+  const cellId = findCellIdByAnchorCubeId(next, anchorCubeId);
+  if (cellId === null) {
+    return next;
+  }
+
+  const slots = next[cellId]?.slots;
+  if (!slots) {
+    return next;
+  }
+
+  const effectiveOrder =
+    order.length > 0
+      ? order
+      : [CubeColor.Red, CubeColor.Blue, CubeColor.Yellow, CubeColor.Green];
+  const firstCube = Object.values(slots).find(Boolean);
+  const current = firstCube?.color;
+  const currentIndex =
+    current === undefined ? -1 : effectiveOrder.indexOf(current as CubeColor);
+  const nextColor =
+    currentIndex < 0
+      ? effectiveOrder[0]
+      : effectiveOrder[Math.min(currentIndex + 1, effectiveOrder.length - 1)];
+
+  Object.entries(slots).forEach(([slotKey, cube]) => {
+    if (!cube) return;
+    slots[Number(slotKey)] = {
+      ...cube,
+      color: nextColor,
+    };
+  });
+
+  return next;
+};
+
+const applyTargetSlotProgression = (
+  board: BoardState,
+  anchorCubeId: string,
+  mode: "add" | "remove",
+  direction: "clockwise" | "counterclockwise",
+): BoardState => {
+  const next = cloneBoardState(board);
+  const cellId = findCellIdByAnchorCubeId(next, anchorCubeId);
+  const anchorSlotId = findAnchorSlotId(next, anchorCubeId);
+  if (cellId === null) {
+    return next;
+  }
+  if (anchorSlotId === null) {
+    return next;
+  }
+
+  const slots = next[cellId]?.slots;
+  if (!slots) {
+    return next;
+  }
+
+  const present = defaultSlotOrder.filter((slotId) => Boolean(slots[slotId]));
+
+  if (mode === "add") {
+    const anchorRingIndex = slotRing.indexOf(anchorSlotId);
+    if (anchorRingIndex < 0) {
+      return next;
+    }
+    const step = direction === "counterclockwise" ? -1 : 1;
+    let nextSlot: SlotId | null = null;
+    for (let offset = 1; offset <= 4; offset += 1) {
+      const candidateRingIndex =
+        ((((anchorRingIndex + step * offset) % slotRing.length) + slotRing.length) %
+          slotRing.length);
+      const candidate = slotRing[candidateRingIndex];
+      if (!slots[candidate]) {
+        nextSlot = candidate;
+        break;
+      }
+    }
+    const sampleCube = slots[anchorSlotId] || (present.length > 0 ? slots[present[0]] : undefined);
+    if (nextSlot === null || !sampleCube) {
+      return next;
+    }
+
+    slots[nextSlot] = {
+      ...sampleCube,
+      id: `${sampleCube.id || "cube"}-grow-${nextSlot}`,
+    };
+    return next;
+  }
+
+  const removeSlot = [...defaultSlotOrder]
+    .reverse()
+    .find((slotId) => Boolean(slots[slotId]));
+  if (removeSlot !== undefined) {
+    delete slots[removeSlot];
+  }
+
+  return next;
+};
+
 const buildBoardFromCells = (
   cells: Array<[number, Array<[SlotId, CubeColor, 1 | 2 | 3 | 4]>]>,
 ): BoardState => {
@@ -304,7 +479,17 @@ const namedTemplateStages: Record<
     buildBoardFromCells([
       [3, [[0, CubeColor.Red, 2], [1, CubeColor.Red, 2], [2, CubeColor.Red, 2]]],
     ]),
-    {},
+    buildBoardFromCells([
+      [
+        1,
+        [
+          [0, CubeColor.Blue, 1],
+          [1, CubeColor.Blue, 1],
+          [2, CubeColor.Blue, 1],
+          [3, CubeColor.Blue, 1],
+        ],
+      ],
+    ]),
   ],
   sq11a: [
     buildBoardFromCells([[7, [[0, CubeColor.Green, 4], [2, CubeColor.Green, 4]]]]),
@@ -412,6 +597,23 @@ const applyOperations = (
       next = applySizeDelta(next, operation.delta);
       return;
     }
+    if (operation.type === "target_size_delta") {
+      next = applyTargetSizeDelta(next, operation.anchorCubeId, operation.delta);
+      return;
+    }
+    if (operation.type === "target_color_sequence") {
+      next = applyTargetColorSequence(next, operation.anchorCubeId, operation.order);
+      return;
+    }
+    if (operation.type === "target_slot_progression") {
+      next = applyTargetSlotProgression(
+        next,
+        operation.anchorCubeId,
+        operation.mode,
+        operation.direction,
+      );
+      return;
+    }
     if (operation.type === "color_cycle") {
       next = applyColorCycle(next, operation.steps, operation.order);
       return;
@@ -451,16 +653,32 @@ const countCubes = (board: BoardState) =>
     0,
   );
 
-const buildCandidateOperationSets = (): SolverOperation[][] => {
+const getAnchorCubeIds = (board: BoardState): string[] => {
+  const anchorIds: string[] = [];
+  Object.values(board || {}).forEach((cellValue) => {
+    Object.values(cellValue?.slots || {}).forEach((cube) => {
+      if (cube?.id) {
+        anchorIds.push(String(cube.id));
+      }
+    });
+  });
+  return anchorIds;
+};
+
+const buildCandidateOperationSets = (board1: BoardState): SolverOperation[][] => {
   const steps: Array<1 | 2 | 3> = [1, 2, 3];
   const moveDeltas: Array<-3 | -2 | -1 | 1 | 2 | 3> = [-3, -2, -1, 1, 2, 3];
   const sizeDeltas: Array<-1 | 1> = [-1, 1];
   const slotOrders: SlotId[][] = [
-    [0, 2, 1, 3],
-    [1, 3, 2, 0],
+    [0, 1, 2, 3],
+  ];
+  const slotDirections: Array<"clockwise" | "counterclockwise"> = [
+    "clockwise",
+    "counterclockwise",
   ];
   const candidates: SolverOperation[][] = [];
   const seen = new Set<string>();
+  const anchorCubeIds = getAnchorCubeIds(board1);
 
   const addCandidate = (operations: SolverOperation[]) => {
     const key = JSON.stringify(operations);
@@ -491,6 +709,76 @@ const buildCandidateOperationSets = (): SolverOperation[][] => {
   steps.forEach((step) => {
     addCandidate([{ type: "rotate_clockwise", steps: step }]);
     addCandidate([{ type: "rotate_slots_clockwise", steps: step }]);
+  });
+
+  anchorCubeIds.forEach((anchorCubeId) => {
+    addCandidate([{ type: "target_size_delta", anchorCubeId, delta: -1 }]);
+
+    slotDirections.forEach((direction) => {
+      sampleColorOrders.forEach((colorOrder) => {
+        addCandidate([
+          { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+          { type: "target_color_sequence", anchorCubeId, order: colorOrder },
+          { type: "target_size_delta", anchorCubeId, delta: -1 },
+        ]);
+
+        steps.forEach((step) => {
+          addCandidate([
+            { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+            { type: "rotate_clockwise", steps: step },
+            { type: "target_color_sequence", anchorCubeId, order: colorOrder },
+            { type: "target_size_delta", anchorCubeId, delta: -1 },
+          ]);
+          addCandidate([
+            { type: "rotate_clockwise", steps: step },
+            { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+            { type: "target_color_sequence", anchorCubeId, order: colorOrder },
+            { type: "target_size_delta", anchorCubeId, delta: -1 },
+          ]);
+          addCandidate([
+            { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+            { type: "rotate_slots_clockwise", steps: step },
+            { type: "target_color_sequence", anchorCubeId, order: colorOrder },
+            { type: "target_size_delta", anchorCubeId, delta: -1 },
+          ]);
+          addCandidate([
+            { type: "rotate_slots_clockwise", steps: step },
+            { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+            { type: "target_color_sequence", anchorCubeId, order: colorOrder },
+            { type: "target_size_delta", anchorCubeId, delta: -1 },
+          ]);
+        });
+      });
+
+      addCandidate([
+        { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+      ]);
+      addCandidate([
+        { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+        { type: "target_size_delta", anchorCubeId, delta: -1 },
+      ]);
+
+      steps.forEach((step) => {
+        addCandidate([
+          { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+          { type: "rotate_clockwise", steps: step },
+        ]);
+        addCandidate([
+          { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+          { type: "rotate_slots_clockwise", steps: step },
+        ]);
+        addCandidate([
+          { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+          { type: "rotate_clockwise", steps: step },
+          { type: "target_size_delta", anchorCubeId, delta: -1 },
+        ]);
+        addCandidate([
+          { type: "target_slot_progression", anchorCubeId, mode: "add", direction },
+          { type: "rotate_slots_clockwise", steps: step },
+          { type: "target_size_delta", anchorCubeId, delta: -1 },
+        ]);
+      });
+    });
   });
 
   steps.forEach((outerStep) => {
@@ -618,6 +906,19 @@ const operationLabel = (operation: SolverOperation) => {
   }
   if (operation.type === "size_delta") {
     return operation.delta > 0 ? "Increase size by 1" : "Decrease size by 1";
+  }
+  if (operation.type === "target_size_delta") {
+    return operation.delta > 0
+      ? "Increase size in tracked cell by 1"
+      : "Decrease size in tracked cell by 1";
+  }
+  if (operation.type === "target_color_sequence") {
+    return "Change color in tracked cell";
+  }
+  if (operation.type === "target_slot_progression") {
+    return operation.mode === "add"
+      ? "Add block in tracked cell"
+      : "Remove block in tracked cell";
   }
   if (operation.type === "color_cycle") {
     return "Cycle colors";
@@ -1314,7 +1615,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
       return;
     }
 
-    const candidates = buildCandidateOperationSets();
+    const candidates = buildCandidateOperationSets(board1);
 
     const matched = candidates.find((operations) => {
       const computedBoard2 = applyOperations(board1, operations);

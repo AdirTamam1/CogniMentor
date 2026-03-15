@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     Image,
     SafeAreaView,
@@ -58,6 +58,7 @@ export const ParticipantEntry: React.FC<Props> = ({
   const [fidelityValidationError, setFidelityValidationError] = useState("");
   const [entryValidationError, setEntryValidationError] = useState("");
   const [buttonLocks, setButtonLocks] = useState<Record<string, boolean>>({});
+  const buttonLocksRef = useRef<Record<string, boolean>>({});
 
   const clearInlineErrors = () => {
     setVerifyError("");
@@ -82,19 +83,15 @@ export const ParticipantEntry: React.FC<Props> = ({
   const isButtonLocked = (key: string) => Boolean(buttonLocks[key]);
 
   const runWithClickGuard = (key: string, action: () => void | Promise<void>) => {
-    let lockAcquired = false;
-
-    setButtonLocks((prev) => {
-      if (prev[key]) return prev;
-      lockAcquired = true;
-      return { ...prev, [key]: true };
-    });
-
-    if (!lockAcquired) {
+    if (buttonLocksRef.current[key]) {
       return;
     }
 
+    buttonLocksRef.current[key] = true;
+    setButtonLocks((prev) => ({ ...prev, [key]: true }));
+
     setTimeout(() => {
+      delete buttonLocksRef.current[key];
       setButtonLocks((prev) => {
         if (!prev[key]) return prev;
         const next = { ...prev };
@@ -317,7 +314,11 @@ export const ParticipantEntry: React.FC<Props> = ({
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
         <View style={styles.mainContent}>
           <View style={styles.avatarWrapper}>
             <View style={styles.avatarCircle}>

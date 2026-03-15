@@ -35,6 +35,10 @@ export const useAdminController = ({
     pathUserId: string,
     body: Record<string, unknown>,
   ) => {
+    if (currentUser && currentUser.type === "researcher" && String(currentUser.id) === pathUserId) {
+      throw new Error("cannot edit the currently signed-in researcher");
+    }
+
     const token = await getAuthToken();
     if (!token) throw new Error("missing auth token");
 
@@ -67,6 +71,10 @@ export const useAdminController = ({
   };
 
   const handleSystemUserDelete = async (pathUserId: string) => {
+    if (currentUser && currentUser.type === "researcher" && String(currentUser.id) === pathUserId) {
+      throw new Error("cannot delete the currently signed-in researcher");
+    }
+
     const token = await getAuthToken();
     if (!token) throw new Error("missing auth token");
 

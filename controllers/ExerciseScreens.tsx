@@ -120,11 +120,6 @@ export const ExerciseScreens: React.FC<Props> = (props) => {
         user={currentUser}
         avatars={serverAvatars}
         backgroundColor="#2563EB"
-        onExit={
-          screen === AppScreen.ExerciseMediated || screen === AppScreen.ExerciseTraining
-            ? undefined
-            : () => props.setScreen(AppScreen.Dashboard)
-        }
         onHome={resetToDashboard}
       />
       <View style={styles.exerciseContainer}>

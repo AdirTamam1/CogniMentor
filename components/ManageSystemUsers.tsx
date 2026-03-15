@@ -164,37 +164,46 @@ export const ManageSystemUsers: React.FC<{
     }
   };
 
-  const renderRow = ({ item }: { item: SystemUser }) => (
-    <View style={styles.row}>
-      <View style={styles.actionsCell}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => void handleDelete(String(item.id))}
-        >
-          <Text style={styles.icon}>🗑️</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => openFormForItem(item)}
-        >
-          <Text style={styles.icon}>✏️</Text>
-        </TouchableOpacity>
+  const renderRow = ({ item }: { item: SystemUser }) => {
+    const isCurrentResearcher =
+      user.type === "researcher" && String(item.id) === String(user.id);
+
+    return (
+      <View style={styles.row}>
+        <View style={styles.actionsCell}>
+          {!isCurrentResearcher && (
+            <>
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => void handleDelete(String(item.id))}
+              >
+                <Text style={styles.icon}>🗑️</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => openFormForItem(item)}
+              >
+                <Text style={styles.icon}>✏️</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+        <Text style={[styles.cell, styles.idCell]}>{item.id}</Text>
+        <Text style={[styles.cell, styles.nameCell]}>
+          {item.firstName} {item.lastName}
+        </Text>
+        <Text style={[styles.cell, styles.roleCell]}>{item.type}</Text>
+        <Text style={[styles.cell, styles.phoneCell]}>
+          {item.mobileNumber || "-"}
+        </Text>
+        <Text style={[styles.cell, styles.emailCell]}>{item.email || "-"}</Text>
+        <Text style={[styles.cell, styles.dateCell]}>
+          {item.createdAt || "-"}
+        </Text>
+        <Text style={[styles.cell, styles.statusCell]}>{item.status || "-"}</Text>
       </View>
-      <Text style={[styles.cell, styles.idCell]}>{item.id}</Text>
-      <Text style={[styles.cell, styles.nameCell]}>
-        {item.firstName} {item.lastName}
-      </Text>
-      <Text style={[styles.cell, styles.roleCell]}>{item.type}</Text>
-      <Text style={[styles.cell, styles.phoneCell]}>
-        {item.mobileNumber || "-"}
-      </Text>
-      <Text style={[styles.cell, styles.emailCell]}>{item.email || "-"}</Text>
-      <Text style={[styles.cell, styles.dateCell]}>
-        {item.createdAt || "-"}
-      </Text>
-      <Text style={[styles.cell, styles.statusCell]}>{item.status || "-"}</Text>
-    </View>
-  );
+    );
+  };
 
   const headerTitle = isCreating ? "עדכון פרטי משתמש" : "ניהול משתמשים";
 
