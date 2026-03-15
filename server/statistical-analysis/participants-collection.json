@@ -19,9 +19,9 @@
     "city": "Haifa",
     "status": "Inactive",
     "createdAt": "10-02-2025",
-    "updatedAt": "2026-03-11",
+    "updatedAt": "2026-03-13",
     "sas": 3,
-    "avatar": "0",
+    "avatar": "3",
     "medication": 0
   },
   {
@@ -44,7 +44,7 @@
     "city": "Jerusalem",
     "status": "Inactive",
     "createdAt": "25-04-2025",
-    "updatedAt": "2026-03-03",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "1",
     "sas": 4
@@ -67,9 +67,9 @@
     ],
     "school": "Makif D",
     "city": "Be'er Sheva",
-    "status": "Active",
+    "status": "Inactive",
     "createdAt": "05-01-2025",
-    "updatedAt": "2026-03-12",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "1",
     "sas": 1
@@ -94,7 +94,7 @@
     "city": "Netanya",
     "status": "Inactive",
     "createdAt": "12-03-2025",
-    "updatedAt": "2026-03-13",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "7",
     "sas": 2
@@ -102,7 +102,7 @@
   {
     "id": "6",
     "currentSession": 1,
-    "currentStep": 1,
+    "currentStep": 2,
     "participantId": "01010",
     "serialId": 6,
     "firstName": "אבג",
@@ -117,10 +117,10 @@
     "medication": 1,
     "school": "משה",
     "city": "מושון",
-    "avatar": "0",
+    "avatar": "7",
     "status": "Inactive",
     "createdAt": "2026-03-10",
-    "updatedAt": "2026-03-10",
+    "updatedAt": "2026-03-14",
     "subgroup": 0,
     "sas": 1
   },
@@ -146,7 +146,7 @@
     "status": "Inactive",
     "subgroup": 2,
     "createdAt": "2026-03-10",
-    "updatedAt": "2026-03-10",
+    "updatedAt": "2026-03-14",
     "sas": 4
   },
   {
@@ -155,8 +155,8 @@
     "currentStep": 1,
     "participantId": "33333",
     "serialId": 8,
-    "firstName": "q",
-    "lastName": "q",
+    "firstName": "בני",
+    "lastName": "בני",
     "gender": 1,
     "dateOfBirth": "12-12-2012",
     "group": 1,
@@ -167,33 +167,11 @@
     "medication": 0,
     "school": "q",
     "city": "q",
-    "avatar": "0",
+    "avatar": "4",
     "status": "Inactive",
     "createdAt": "2026-03-11",
-    "updatedAt": "2026-03-11",
-    "subgroup": 2
-  },
-  {
-    "id": "9",
-    "currentSession": 1,
-    "currentStep": 1,
-    "participantId": "12121",
-    "serialId": 9,
-    "firstName": "arst",
-    "lastName": "שדכג",
-    "gender": 1,
-    "dateOfBirth": "20-02-2020",
-    "group": 0,
-    "diagnoses": [
-      "NONE"
-    ],
-    "medication": 1,
-    "sas": 3,
-    "school": "שדגכ",
-    "city": "זהסב",
-    "avatar": "0",
-    "status": "Inactive",
-    "createdAt": "2026-03-12",
-    "updatedAt": "2026-03-12"
+    "updatedAt": "2026-03-14",
+    "subgroup": 2,
+    "sas": 2
   }
 ]

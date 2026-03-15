@@ -1,47 +1,47 @@
 {
-  "generatedAt": "2026-03-13T15:21:37Z",
+  "generatedAt": "2026-03-14T22:27:24Z",
   "input": {
-    "participantsPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/participants-collection.json",
-    "participantCount": 8
+    "participantsPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/participants-collection.json",
+    "participantCount": 7
   },
   "tests": [
     {
       "name": "Chi-square: gender by group",
       "result": {
         "status": "ok",
-        "statistic": 0.1778,
-        "pValue": 0.6733,
+        "statistic": 0.3646,
+        "pValue": 0.546,
         "df": 1,
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar gender distribution between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
       }
     },
     {
       "name": "Chi-square: diagnosis by group",
       "result": {
         "status": "ok",
-        "statistic": 0.0762,
-        "pValue": 0.7825,
+        "statistic": 0.0243,
+        "pValue": 0.8761,
         "df": 1,
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar distribution of ADHD-only vs any non-ADHD diagnosis between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
       }
     },
     {
       "name": "Chi-square: SES by group",
       "result": {
         "status": "ok",
-        "statistic": 4.55,
-        "pValue": 0.2079,
+        "statistic": 4.9583,
+        "pValue": 0.1749,
         "df": 3,
         "criticalValue": 7.8147,
         "alpha": 0.05,
         "hypothesis": "H0: Similar SAS(1-4) distribution between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
       }
     },
     {

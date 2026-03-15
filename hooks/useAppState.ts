@@ -38,6 +38,8 @@ export const useAppState = () => {
   const [avatarSaving, setAvatarSaving] = useState(false);
   const [fwiExercises, setFwiExercises] = useState<FWIExerciseApiRecord[]>([]);
   const [mediationLockActive, setMediationLockActive] = useState(false);
+  const [manageParticipantsBackScreen, setManageParticipantsBackScreen] =
+    useState<AppScreen>(AppScreen.ResearcherDashboard);
 
   return {
     screen, setScreen,
@@ -68,6 +70,7 @@ export const useAppState = () => {
     avatarSaving, setAvatarSaving,
     fwiExercises, setFwiExercises,
     mediationLockActive, setMediationLockActive,
+    manageParticipantsBackScreen, setManageParticipantsBackScreen,
   };
 };
 
