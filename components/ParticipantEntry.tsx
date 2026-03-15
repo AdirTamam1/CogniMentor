@@ -432,21 +432,6 @@ export const ParticipantEntry: React.FC<Props> = ({
         <View style={styles.footerButtons}>
           <TouchableOpacity
             style={[
-              styles.primaryButton,
-              false && styles.primaryButtonDisabled,
-            ]}
-            onPress={() => {
-              runWithClickGuard("manage-participants", async () => {
-                onManageParticipants();
-              });
-            }}
-            disabled={isButtonLocked("manage-participants")}
-          >
-            <Text style={styles.manageText}>ניהול משתתפים</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
               styles.fidelityButton,
               isFidelityButtonDisabled && styles.primaryButtonDisabled,
             ]}

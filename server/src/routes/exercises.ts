@@ -156,19 +156,53 @@ const boardEquals = (a: BoardLike, b: BoardLike) =>
   JSON.stringify(getBoardSnapshot(a)) === JSON.stringify(getBoardSnapshot(b));
 
 const LEGAL_COLORS = ["ad", "ka", "tz", "ya"] as const;
-const CANONICAL_CELL_IDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-const RULE_PRIORITY = [
-  "rotate_slots",
-  "rotate_cells",
-] as const;
-
-type GeneratorRuleId = (typeof RULE_PRIORITY)[number];
-type GeneratedBoardSeed = {
-  board: BoardLike;
-};
 
 const randomFrom = <T>(items: readonly T[]): T =>
   items[Math.floor(Math.random() * items.length)];
+
+const generateFallbackBoard1 = (): BoardLike => {
+  const useTwoCells = Math.random() > 0.5;
+  const cellIds = useTwoCells ? [1, 2] : [1];
+  const board: BoardLike = {};
+
+  let remaining = 8;
+  for (const cellId of cellIds) {
+    const slots: Record<string, any> = {};
+    const maxForCell = Math.min(4, remaining);
+    const cubeCount = Math.max(
+      1,
+      Math.min(maxForCell, Math.floor(Math.random() * 3) + 1),
+    );
+    remaining -= cubeCount;
+
+    const availableSlots = [1, 2, 3, 4];
+    for (let i = 0; i < cubeCount; i += 1) {
+      const index = Math.floor(Math.random() * availableSlots.length);
+      const slotId = availableSlots.splice(index, 1)[0];
+      slots[String(slotId)] = {
+        color: randomFrom(LEGAL_COLORS),
+        size: Math.floor(Math.random() * 4) + 1,
+      };
+    }
+
+    board[String(cellId)] = { slots };
+  }
+
+  return board;
+};
+
+const sampleTwoDistinct = (source: number[]) => {
+  const items = [...source];
+  const firstIndex = Math.floor(Math.random() * items.length);
+  const first = items.splice(firstIndex, 1)[0];
+  const secondIndex = Math.floor(Math.random() * items.length);
+  const second = items[secondIndex];
+  return [first, second] as [number, number];
+};
+
+const generateRandomRuleIds = (): number[] => {
+  return [1];
+};
 
 const chooseRandomSlots = (count: number) => {
   const pool = [0, 1, 2, 3];
@@ -180,116 +214,84 @@ const chooseRandomSlots = (count: number) => {
   return result;
 };
 
-const sampleDistinct = <T>(source: readonly T[], count: number): T[] => {
-  const pool = [...source];
-  const result: T[] = [];
-  while (result.length < count && pool.length > 0) {
-    const index = Math.floor(Math.random() * pool.length);
-    result.push(pool.splice(index, 1)[0]);
-  }
-  return result;
-};
-
-const chooseGeneratorRules = (): GeneratorRuleId[] => {
-  const baseRulePool = ["rotate_slots", "rotate_cells"] as const;
-  const count = randomFrom([1, 2] as const);
-  return sampleDistinct(baseRulePool, count).sort(
-    (a, b) => RULE_PRIORITY.indexOf(a) - RULE_PRIORITY.indexOf(b),
-  ) as GeneratorRuleId[];
-};
-
-const getCellCubeCount = (board: BoardLike, cellId: number) => {
-  const slots = board[String(cellId)]?.slots;
-  return slots ? Object.keys(slots).length : 0;
-};
-
-
-const generateRandomBoard1 = (_rules: GeneratorRuleId[]): GeneratedBoardSeed => {
+const generateRandomBoard1 = (ruleIds: number[]): BoardLike => {
+  const [cellA, cellB] = sampleTwoDistinct([1, 2, 3, 4, 5, 6, 7, 8]);
   const board: BoardLike = {};
-  const occupiedCellCount = randomFrom([1, 2] as const);
-  const selectedCellIds = sampleDistinct(CANONICAL_CELL_IDS, occupiedCellCount).sort(
-    (a, b) => a - b,
+
+  const countA = Math.floor(Math.random() * 3) + 1;
+  const countB = Math.floor(Math.random() * 3) + 1;
+
+  const slotsA = chooseRandomSlots(countA);
+  const slotsB = chooseRandomSlots(countB);
+
+  board[String(cellA)] = { slots: {} };
+  board[String(cellB)] = { slots: {} };
+
+  for (const slotId of slotsA) {
+    board[String(cellA)]!.slots![String(slotId)] = {
+      color: randomFrom(LEGAL_COLORS),
+      size: Math.floor(Math.random() * 4) + 1,
+    } as any;
+  }
+
+  for (const slotId of slotsB) {
+    board[String(cellB)]!.slots![String(slotId)] = {
+      color: randomFrom(LEGAL_COLORS),
+      size: Math.floor(Math.random() * 4) + 1,
+    } as any;
+  }
+
+  return board;
+};
+
+const buildRulesTextFromRuleIds = (ruleIds: number[]) => {
+  const labels = ruleIds.map(() => {
+    return "????? ??? ????";
+  });
+
+  return `?????: ${labels.join(" + ")}`;
+};
+
+const pickClockwiseSteps = (cellCount: number) => {
+  const candidates = [1, 2, 3].filter(
+    (steps) => cellCount <= 0 || steps % cellCount !== 0,
   );
-  let cubeCounter = 1;
-
-  for (const cellId of selectedCellIds) {
-    const cubeCount = randomFrom([1, 2, 3] as const);
-    const slotIds = chooseRandomSlots(cubeCount).sort((a, b) => a - b);
-    const baseSize = Math.floor(Math.random() * 4) + 1;
-    const colorPool = sampleDistinct(LEGAL_COLORS, LEGAL_COLORS.length);
-    const slots: Record<string, any> = {};
-
-    slotIds.forEach((slotId, index) => {
-      slots[String(slotId)] = {
-        id: `cube-${cubeCounter}`,
-        color: colorPool[index % colorPool.length],
-        size: baseSize,
-      };
-      cubeCounter += 1;
-    });
-
-    board[String(cellId)] = { slots };
+  if (candidates.length === 0) {
+    return 1;
   }
 
-  const hasOccupiedCell = selectedCellIds.some((cellId) => getCellCubeCount(board, cellId) > 0);
-  if (!hasOccupiedCell) {
-    board["1"] = {
-      slots: {
-        "0": {
-          id: "cube-fallback",
-          color: randomFrom(LEGAL_COLORS),
-          size: 1,
-        },
-      },
-    };
-  }
-
-  return {
-    board,
-  };
+  const index = Math.floor(Math.random() * candidates.length);
+  return candidates[index];
 };
 
-const buildRulesTextFromRuleIds = (
-  rules: GeneratorRuleId[],
-  operations: any[],
-) => {
-  return rules
-    .map((ruleId, index) => {
-      const operation = operations[index];
-      if (ruleId === "rotate_slots") {
-        return `חוק: סיבוב בתוך התא ב-${Number(operation?.steps ?? 1)} צעדים עם כיוון השעון`;
-      }
-      return `חוק: סיבוב בין 8 התאים ב-${Number(operation?.steps ?? 1)} צעדים עם כיוון השעון`;
-    })
-    .join("\n");
-};
-
-const buildOperationsFromRuleIds = (rules: GeneratorRuleId[]) => {
+const buildOperationsFromRuleIds = (ruleIds: number[], board1: BoardLike) => {
+  const domainCellIds = getDomainCellIds(board1);
   const operations: any[] = [];
 
-  for (const ruleId of rules) {
-    if (ruleId === "rotate_slots") {
+  for (const ruleId of ruleIds) {
+    if (ruleId === 1) {
       operations.push({
-        type: "rotate_slots_clockwise",
-        steps: Math.floor(Math.random() * 3) + 1,
+        type: "rotate_clockwise",
+        steps: pickClockwiseSteps(domainCellIds.length),
       });
       continue;
     }
-
-    operations.push({
-      type: "rotate_clockwise",
-      steps: Math.floor(Math.random() * 3) + 1,
-    });
   }
 
   return operations;
 };
 
-const buildPatternLogicFromRuleIds = (rules: GeneratorRuleId[]) => {
-  const operations = buildOperationsFromRuleIds(rules);
+const buildPatternLogicFromRuleIds = (ruleIds: number[], board1: BoardLike) => {
+  const operations = buildOperationsFromRuleIds(ruleIds, board1);
+
+  const ruleType =
+    operations.length > 1
+      ? "combined"
+      : "rotation";
+
   return {
-    ruleType: operations.length > 1 ? "combined" : "rotation",
-    ruleDescription: `rules: ${rules.join(",")}`,
+    ruleType,
+    ruleDescription: `rules: ${ruleIds.join(",")}`,
     operations,
   };
 };
@@ -301,7 +303,7 @@ router.post("/hint", async (req, res) => {
     console.log("📥 [Hint] Received request");
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
-      console.error("❌ [Hint] GROQ_API_KEY is not configured");
+      console.error(" [Hint] GROQ_API_KEY is not configured");
       return res.status(503).json({ error: "GROQ_API_KEY is not configured" });
     }
 
@@ -324,7 +326,7 @@ router.post("/hint", async (req, res) => {
     });
 
     if (!exercise || typeof exercise !== "object") {
-      console.error("❌ [Hint] Missing exercise object");
+      console.error(" [Hint] Missing exercise object");
       return res.status(400).json({ error: "missing exercise object" });
     }
 
@@ -335,7 +337,7 @@ router.post("/hint", async (req, res) => {
         : null;
 
     if (boards.length < 3 || !targetBoard) {
-      console.error("❌ [Hint] Invalid exercise structure", {
+      console.error(" [Hint] Invalid exercise structure", {
         boardsLength: boards.length,
         hasTarget: !!targetBoard,
       });
@@ -366,7 +368,7 @@ router.post("/hint", async (req, res) => {
           content: [
             "אתה מדריך בתרגיל בתצורה מרחבית.",
             "",
-            "⚠️ חובה מטלטלת: רק עברית! אפילו אחת! ",
+            " חובה מטלטלת: רק עברית! אפילו אחת! ",
             "🚫 אף מילה באנגלית!",
             "🚫 אין צבעים בשם לטיני (color, size, slot וכו')",
             "",
@@ -396,17 +398,17 @@ router.post("/hint", async (req, res) => {
     });
 
     const hint = completion.choices?.[0]?.message?.content?.trim();
-    console.log("✅ [Hint] Groq returned, hint length:", hint?.length || 0);
+    console.log(" [Hint] Groq returned, hint length:", hint?.length || 0);
 
     if (!hint) {
-      console.error("❌ [Hint] Empty hint response from Groq");
+      console.error(" [Hint] Empty hint response from Groq");
       return res.status(502).json({ error: "empty hint response from model" });
     }
 
     console.log("📤 [Hint] Sending response to client");
     return res.json({ hint, meta: { model } });
   } catch (err) {
-    console.error("❌ [Hint] Error:", err instanceof Error ? err.message : err);
+    console.error(" [Hint] Error:", err instanceof Error ? err.message : err);
     return res.status(500).json({ error: "server error" });
   }
 });
@@ -428,19 +430,21 @@ router.post("/generate", async (req, res) => {
 
     const model = "server-random-seed";
 
-    const requestedMaxAttempts = Number(req.body?.maxAttempts ?? 8);
+    const requestedMaxAttempts = Number(req.body?.maxAttempts ?? 1);
     const maxAttempts =
       Number.isInteger(requestedMaxAttempts) && requestedMaxAttempts > 0
-        ? Math.min(requestedMaxAttempts, 24)
-        : 8;
+        ? Math.min(requestedMaxAttempts, 3)
+        : 1;
     const failures: string[] = [];
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const normalizedRuleIds = chooseGeneratorRules();
-      const generatedBoard = generateRandomBoard1(normalizedRuleIds);
-      const board1 = generatedBoard.board;
+      const normalizedRuleIds = generateRandomRuleIds();
+      let board1 = generateRandomBoard1(normalizedRuleIds);
 
-      const finalPatternLogic = buildPatternLogicFromRuleIds(normalizedRuleIds);
+      let finalPatternLogic = buildPatternLogicFromRuleIds(
+        normalizedRuleIds,
+        board1,
+      );
 
       if (
         !finalPatternLogic ||
@@ -464,6 +468,20 @@ router.post("/generate", async (req, res) => {
           (finalPatternLogic as any).operations,
           domainCellIds,
         );
+
+        if (boardEquals(board1, board2)) {
+          board1 = generateFallbackBoard1();
+          finalPatternLogic = buildPatternLogicFromRuleIds(
+            normalizedRuleIds,
+            board1,
+          );
+          domainCellIds = getDomainCellIds(board1);
+          board2 = applyOperations(
+            board1,
+            (finalPatternLogic as any).operations,
+            domainCellIds,
+          );
+        }
 
         if (boardEquals(board1, board2)) {
           failures.push("board2 must differ from board1");
@@ -490,20 +508,6 @@ router.post("/generate", async (req, res) => {
         continue;
       }
 
-      if (getBoardStats(targetBoard).cubeCount === 0) {
-        failures.push("target board must not be empty");
-        continue;
-      }
-
-      const allGeneratedBoards = [...boards, targetBoard];
-      const hasTooManyOccupiedCells = allGeneratedBoards.some(
-        (board) => getBoardStats(board).uniqueCellCount > 2,
-      );
-      if (hasTooManyOccupiedCells) {
-        failures.push("generated exercise must not use more than 2 occupied cells");
-        continue;
-      }
-
       const sequenceValidation = validateSequenceFromPattern({
         boards,
         targetBoard,
@@ -522,10 +526,7 @@ router.post("/generate", async (req, res) => {
           step,
           boards,
           targetBoard,
-          rules: buildRulesTextFromRuleIds(
-            normalizedRuleIds,
-            (finalPatternLogic as any).operations,
-          ),
+          rules: buildRulesTextFromRuleIds(normalizedRuleIds),
           ruleIds: normalizedRuleIds,
           patternLogic: finalPatternLogic,
         },
@@ -725,4 +726,3 @@ router.get("/fwi", async (req, res) => {
 });
 
 export default router;
-
