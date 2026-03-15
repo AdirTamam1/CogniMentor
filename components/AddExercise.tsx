@@ -943,6 +943,9 @@ type ParserIssuePopup = {
   message: string;
 };
 
+const SOLVE_EXERCISE_TIMEOUT_MS = 30_000;
+const SOLVE_BATCH_SIZE = 150;
+
 type ExpoDocumentPickerModule = typeof import("expo-document-picker");
 
 const loadExpoDocumentPicker = async (): Promise<ExpoDocumentPickerModule | null> => {
@@ -957,6 +960,19 @@ const loadExpoDocumentPicker = async (): Promise<ExpoDocumentPickerModule | null
 const classifyParserMessage = (rawMessage: string): ParserIssuePopup => {
   const message = rawMessage.trim();
   const normalized = message.toLowerCase();
+
+  if (
+    normalized.includes("timed out") ||
+    normalized.includes("timeout") ||
+    normalized.includes("aborterror")
+  ) {
+    return {
+      rank: 7,
+      title: "סריקת התמונה נכשלה, הכנס תמונה ידנית",
+      message:
+        "סריקת התמונה נכשלה, הכנס תמונה ידנית",
+    };
+  }
 
   if (
     normalized.includes("uploaded file must be a png image") ||
@@ -1062,6 +1078,42 @@ const getMostSevereParserIssue = (params: {
   return candidates.sort((left, right) => right.rank - left.rank)[0];
 };
 
+const findMatchingOperationsWithTimeout = async (
+  candidates: SolverOperation[][],
+  board1: BoardState,
+  board2: BoardState,
+  board3: BoardState,
+  timeoutMs: number,
+): Promise<SolverOperation[] | null> => {
+  const deadline = Date.now() + timeoutMs;
+
+  for (let index = 0; index < candidates.length; index += 1) {
+    if (Date.now() > deadline) {
+      throw new Error(`Solve exercise timed out after ${timeoutMs}ms.`);
+    }
+
+    const operations = candidates[index];
+    const computedBoard2 = applyOperations(board1, operations);
+    if (!boardsMatch(computedBoard2, board2)) {
+      if ((index + 1) % SOLVE_BATCH_SIZE === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      continue;
+    }
+
+    const computedBoard3 = applyOperations(board2, operations);
+    if (boardsMatch(computedBoard3, board3)) {
+      return operations;
+    }
+
+    if ((index + 1) % SOLVE_BATCH_SIZE === 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  return null;
+};
+
 interface AddExerciseProps {
   onSave: (exercise: Exercise, action: "create" | "update") => void;
   onCancel: () => void;
@@ -1153,6 +1205,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
   const [loadError, setLoadError] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [imageGenerating, setImageGenerating] = useState(false);
+  const [solvingExercise, setSolvingExercise] = useState(false);
   const [imageDragActive, setImageDragActive] = useState(false);
   const [canEditBoards, setCanEditBoards] = useState(true);
 
@@ -1360,6 +1413,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
 
     setAiGenerating(true);
+    setLoadError("");
     try {
       const generated = await onGenerateWithAI(activeSession, activeStep);
       applyExerciseToBoards(generated);
@@ -1399,6 +1453,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
       lowerName.endsWith(".apng");
 
     if (!isPng) {
+      setLoadError("קובץ לא תקין: יש לבחור קובץ PNG בלבד");
       Alert.alert("קובץ לא נתמך", "יש לבחור קובץ PNG בלבד");
       return;
     }
@@ -1408,6 +1463,7 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     }
 
     setImageGenerating(true);
+    setLoadError("");
     try {
       const generated = await onGenerateFromImage(
         file,
@@ -1427,8 +1483,10 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
       });
 
       if (mostSevereIssue) {
+        setLoadError(`${mostSevereIssue.title}: ${mostSevereIssue.message}`);
         Alert.alert(mostSevereIssue.title, mostSevereIssue.message);
       } else {
+        setLoadError("");
         Alert.alert("נוצר בהצלחה", "התרגיל זוהה ונטען ללוחות");
       }
     } catch (error) {
@@ -1436,6 +1494,11 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
       const fallbackIssue = getMostSevereParserIssue({
         error: error instanceof Error ? error.message : "לא ניתן היה לעבד את קובץ ה-PNG",
       });
+      setLoadError(
+        fallbackIssue
+          ? `${fallbackIssue.title}: ${fallbackIssue.message}`
+          : "לא ניתן היה לעבד את קובץ ה-PNG",
+      );
       Alert.alert(
         fallbackIssue?.title || "יצירה מתמונה נכשלה",
         fallbackIssue?.message || "לא ניתן היה לעבד את קובץ ה-PNG",
@@ -1593,62 +1656,85 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
     })();
   };
 
-  const handleSolveExercise = () => {
+  const handleSolveExercise = async () => {
     if (editorMode !== "new") {
       return;
     }
 
-    const cubesInBoard1 = countCubes(board1);
-    const cubesInBoard2 = countCubes(board2);
-    const cubesInBoard3 = countCubes(board3);
-    const cubesInBoard4 = countCubes(board4);
-
-    if (cubesInBoard1 === 0 || cubesInBoard2 === 0 || cubesInBoard3 === 0) {
-      setLoadError("יש למלא את לוחות 1-3 לפני פתרון");
-      Alert.alert("פתרון נכשל", "יש למלא את לוחות 1-3 לפני פתרון");
+    if (solvingExercise) {
       return;
     }
 
-    if (cubesInBoard4 > 0) {
-      setLoadError("יש להשאיר את לוח 4 ריק לפני פתרון");
-      Alert.alert("פתרון נכשל", "יש להשאיר את לוח 4 ריק לפני פתרון");
-      return;
-    }
+    setSolvingExercise(true);
 
-    const candidates = buildCandidateOperationSets(board1);
+    try {
+      const cubesInBoard1 = countCubes(board1);
+      const cubesInBoard2 = countCubes(board2);
+      const cubesInBoard3 = countCubes(board3);
+      const cubesInBoard4 = countCubes(board4);
 
-    const matched = candidates.find((operations) => {
-      const computedBoard2 = applyOperations(board1, operations);
-      if (!boardsMatch(computedBoard2, board2)) {
-        return false;
+      if (cubesInBoard1 === 0 || cubesInBoard2 === 0 || cubesInBoard3 === 0) {
+        setLoadError("יש למלא את לוחות 1-3 לפני פתרון");
+        Alert.alert("פתרון נכשל", "יש למלא את לוחות 1-3 לפני פתרון");
+        return;
       }
 
-      const computedBoard3 = applyOperations(board2, operations);
-      return boardsMatch(computedBoard3, board3);
-    });
+      if (cubesInBoard4 > 0) {
+        setLoadError("יש להשאיר את לוח 4 ריק לפני פתרון");
+        Alert.alert("פתרון נכשל", "יש להשאיר את לוח 4 ריק לפני פתרון");
+        return;
+      }
 
-    if (!matched) {
-      setLoadError("לא נמצא פתרון חוקי עבור לוחות 1-3");
-      Alert.alert(
-        "לא נמצא פתרון חוקי",
-        "לא נמצאה התאמה לחוקי הסיבוב עבור לוחות 1-3",
+      setLoadError("");
+      const candidates = buildCandidateOperationSets(board1);
+      const matched = await findMatchingOperationsWithTimeout(
+        candidates,
+        board1,
+        board2,
+        board3,
+        SOLVE_EXERCISE_TIMEOUT_MS,
       );
-      return;
+
+      if (!matched) {
+        setLoadError("לא נמצא פתרון חוקי עבור לוחות 1-3");
+        Alert.alert(
+          "לא נמצא פתרון חוקי",
+          "לא נמצאה התאמה לחוקי הסיבוב עבור לוחות 1-3",
+        );
+        return;
+      }
+
+      const solvedBoard4 = applyOperations(board3, matched);
+
+      setPlacements((prev) => ({
+        ...prev,
+        4: toPlacementsForBoard(solvedBoard4, 4),
+      }));
+
+      const rulesLabel = matched
+        .map((operation) => operationLabel(operation))
+        .join(" + ");
+      setInstructionsText(`חוקים: ${rulesLabel}`);
+      setLoadError("");
+      Alert.alert("נמצא פתרון", "לוח 4 חושב אוטומטית לפי חוקי הסיבוב");
+    } catch (error) {
+      const normalized =
+        error instanceof Error ? error.message.toLowerCase() : "";
+
+      if (normalized.includes("timed out") || normalized.includes("timeout")) {
+        const timeoutMessage =
+          "פתרון התרגיל נמשך מעל 30 שניות והופסק אוטומטית";
+        setLoadError(timeoutMessage);
+        Alert.alert("פתרון נכשל בגלל חריגת זמן", timeoutMessage);
+        return;
+      }
+
+      console.warn("Solve exercise failed", error);
+      setLoadError("פתרון התרגיל נכשל. נסה שוב");
+      Alert.alert("פתרון נכשל", "פתרון התרגיל נכשל. נסה שוב");
+    } finally {
+      setSolvingExercise(false);
     }
-
-    const solvedBoard4 = applyOperations(board3, matched);
-
-    setPlacements((prev) => ({
-      ...prev,
-      4: toPlacementsForBoard(solvedBoard4, 4),
-    }));
-
-    const rulesLabel = matched
-      .map((operation) => operationLabel(operation))
-      .join(" + ");
-    setInstructionsText(`חוקים: ${rulesLabel}`);
-    setLoadError("");
-    Alert.alert("נמצא פתרון", "לוח 4 חושב אוטומטית לפי חוקי הסיבוב");
   };
 
   const canSolveExerciseInNewMode =
@@ -1896,13 +1982,19 @@ export const AddExercise: React.FC<AddExerciseProps> = ({
                       ? styles.solveButtonEnabled
                       : styles.solveButtonDisabled,
                   ]}
-                  onPress={handleSolveExercise}
-                  disabled={!canSolveExerciseInNewMode}
+                  onPress={() => void handleSolveExercise()}
+                  disabled={!canSolveExerciseInNewMode || solvingExercise}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.solveButtonText}>פתור תרגיל</Text>
+                  <Text style={styles.solveButtonText}>
+                    {solvingExercise ? "פותר..." : "פתור תרגיל"}
+                  </Text>
                 </TouchableOpacity>
               </View>
+            )}
+
+            {editorMode === "new" && !!loadError && (
+              <Text style={styles.errorTextInline}>{loadError}</Text>
             )}
           </View>
 

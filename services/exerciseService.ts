@@ -2,6 +2,8 @@ import { API_BASE_URL, FWIExerciseApiRecord, ParsedStageUploadPayload, UploadIma
 import { Exercise as ExerciseType } from "../types";
 import { parseJsonText, sendJsonRequest, shouldRetryOnLocalhost } from "./apiClient";
 
+const PARSE_STAGE_TIMEOUT_MS = 30_000;
+
 const normalizeFwiExerciseFromApi = (raw: any): FWIExerciseApiRecord => ({
   id: String(raw?.id ?? "").trim(),
   instruction: String(raw?.instruction ?? "").trim(),
@@ -117,7 +119,7 @@ export const generateExerciseFromImage = async (
   session: number,
   step: number,
 ) => {
-  const sendUploadRequest = async (baseUrl: string) => {
+  const sendUploadRequest = async (baseUrl: string, timeoutMs: number) => {
     const formData = new FormData();
     if (typeof file === "object" && file !== null && "uri" in file) {
       formData.append("image", file as any);
@@ -125,19 +127,45 @@ export const generateExerciseFromImage = async (
       formData.append("image", file as any, fileName || "stage.png");
     }
 
-    const response = await fetch(`${baseUrl}/exercises/upload-from-image`, {
-      method: "POST",
-      body: formData,
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    const rawText = await response.text();
-    const payload = parseJsonText(rawText) as ParsedStageUploadPayload | null;
-    return { response, payload };
+    try {
+      const response = await fetch(`${baseUrl}/exercises/upload-from-image`, {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+
+      const rawText = await response.text();
+      const payload = parseJsonText(rawText) as ParsedStageUploadPayload | null;
+      return { response, payload };
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.name === "AbortError" || error.message.toLowerCase().includes("aborted"))
+      ) {
+        throw new Error("Parse stage request timed out after 30000ms.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
   };
 
-  let result = await sendUploadRequest(API_BASE_URL);
-  if (shouldRetryOnLocalhost(result.response, result.payload)) {
-    result = await sendUploadRequest("http://localhost:4000");
+  const deadline = Date.now() + PARSE_STAGE_TIMEOUT_MS;
+  const remainingBeforeFirstAttempt = deadline - Date.now();
+  if (remainingBeforeFirstAttempt <= 0) {
+    throw new Error("Parse stage request timed out after 30000ms.");
+  }
+
+  let result = await sendUploadRequest(API_BASE_URL, remainingBeforeFirstAttempt);
+  const remainingBeforeRetry = deadline - Date.now();
+  if (
+    shouldRetryOnLocalhost(result.response, result.payload) &&
+    remainingBeforeRetry > 0
+  ) {
+    result = await sendUploadRequest("http://localhost:4000", remainingBeforeRetry);
   }
   if (!result.response.ok || !result.payload) {
     throw new Error(

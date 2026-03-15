@@ -14,6 +14,7 @@ const upload = multer({ dest: os.tmpdir() });
 // Resolve the Python script path relative to this file
 const SCRIPT_DIR = path.resolve(__dirname, "../../upload-stage-from-image");
 const SCRIPT_PATH = path.join(SCRIPT_DIR, "parse_stage.py");
+const PARSE_STAGE_TIMEOUT_MS = 30_000;
 
 // Choose the right Python command for the platform
 const PYTHON_CMD =
@@ -113,6 +114,11 @@ function runPythonParser(imagePath: string): Promise<any> {
     const proc = spawn(PYTHON_CMD, [SCRIPT_PATH, imagePath], {
       cwd: SCRIPT_DIR,
     });
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, PARSE_STAGE_TIMEOUT_MS);
 
     let stdout = "";
     let stderr = "";
@@ -126,7 +132,14 @@ function runPythonParser(imagePath: string): Promise<any> {
     });
 
     proc.on("close", (code) => {
+      clearTimeout(timeoutId);
       try {
+        if (timedOut) {
+          return reject(
+            new Error(`Python parser timed out after ${PARSE_STAGE_TIMEOUT_MS}ms.`),
+          );
+        }
+
         const parsed = parseParserPayload(stdout);
         if (code !== 0) {
           return resolve({
@@ -154,6 +167,7 @@ function runPythonParser(imagePath: string): Promise<any> {
     });
 
     proc.on("error", (err) => {
+      clearTimeout(timeoutId);
       reject(
         new Error(
           `Failed to spawn Python process (${PYTHON_CMD}). Is Python installed?\n${err.message}`
