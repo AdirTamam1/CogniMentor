@@ -12,6 +12,7 @@ The image must contain a single stage from the book.
 | Python      | 3.13+   |
 | pip         | latest  |
 | Node.js     | 18+     |
+| Tesseract OCR binary | installed in PATH |
 
 ## Setup
 
@@ -62,6 +63,14 @@ curl -X POST \
 
 The endpoint returns the stage JSON in the response body.
 
+When parsing is uncertain, the response may include fields such as:
+
+- `uncertain: true`
+- `warnings: string[]`
+- `error: string`
+
+The parser still attempts to return a usable `parsed` payload structure.
+
 Add the `?save=true` query parameter to also persist the exercise to MongoDB
 (requires `session` and `step` fields in the form data):
 
@@ -76,7 +85,7 @@ curl -X POST \
 ## Output format
 
 The output matches the CogniMentor exercise format. See
-[single-stage-example.json](single-stage-example.json) for a reference.
+[test/single-stage-example.json](test/single-stage-example.json) for a reference.
 
 ```jsonc
 {
@@ -117,6 +126,9 @@ Tunable constants live at the top of `parse_stage.py`:
 | `BOARD_HSV_LOW / HIGH`      | see src | HSV range for tan board frame |
 | `CUBE_SATURATION_THRESHOLD` | 35      | Min saturation to detect a cube |
 | `SIZE_THRESHOLDS`           | see src | Area-ratio breakpoints for size 1-4 |
+
+For parser internals and troubleshooting in the main server context, see
+`../README.md`.
 
 ## Credits
 
