@@ -125,6 +125,7 @@ export default function AppRootController() {
     state.setServerSystemUsers([]);
     state.setApiExercise(null);
     state.setMediationLockActive(false);
+    state.setManageParticipantsBackScreen(AppScreen.ResearcherDashboard);
     state.setScreen(AppScreen.Login);
     state.setLoginError("");
     state.setStatsVisible(false);
@@ -158,7 +159,10 @@ export default function AppRootController() {
       onDeleteSystemUser={admin.handleSystemUserDelete}
       onLogout={handleLogout}
       onLoadMetricsAndShow={metrics.loadAllParticipantMetricsAndShow}
-      onOpenManageParticipants={admin.openManageParticipantsForResearcher}
+      onOpenManageParticipants={async () => {
+        state.setManageParticipantsBackScreen(AppScreen.ResearcherDashboard);
+        await admin.openManageParticipantsForResearcher();
+      }}
       onOpenManageUsers={admin.openManageSystemUsersForResearcher}
       onOpenAddExercises={() => state.setScreen(AppScreen.AddExercise)}
       onGoParticipantEntry={() => {
@@ -166,6 +170,13 @@ export default function AppRootController() {
         state.setScreen(AppScreen.ParticipantEntry);
       }}
       onBackToResearcherHome={() => state.setScreen(AppScreen.ResearcherDashboard)}
+      onBackFromManageParticipants={() => {
+        if (state.manageParticipantsBackScreen === AppScreen.ParticipantEntry) {
+          state.setScreen(AppScreen.ParticipantEntry);
+          return;
+        }
+        state.setScreen(AppScreen.ResearcherDashboard);
+      }}
       onRefreshDashboardData={researcherDashboard.refreshDashboardData}
       onExecuteSqlQuery={researcherDashboard.executeSqlQuery}
       onUploadJsonToCollection={researcherDashboard.uploadJsonToCollection}
@@ -202,7 +213,10 @@ export default function AppRootController() {
       onRefreshParticipants={participant.refreshParticipantsForVerification}
       onEnterParticipant={participant.handleParticipantEnter}
       onLogout={handleLogout}
-      onOpenManageParticipants={() => state.setScreen(AppScreen.ManageParticipants)}
+      onOpenManageParticipants={() => {
+        state.setManageParticipantsBackScreen(AppScreen.ParticipantEntry);
+        state.setScreen(AppScreen.ManageParticipants);
+      }}
       onLoadMediationStatus={participant.loadMediationStatusForParticipant}
       onToggleMediation={participant.toggleMediationForParticipant}
       onAddExercise={metrics.addNewExercise}

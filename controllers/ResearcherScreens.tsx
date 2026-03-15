@@ -37,6 +37,7 @@ type Props = {
   onOpenAddExercises: () => void;
   onGoParticipantEntry: () => void;
   onBackToResearcherHome: () => void;
+  onBackFromManageParticipants: () => void;
   onRefreshDashboardData: () => Promise<any>;
   onExecuteSqlQuery: (sql: string) => Promise<any>;
   onUploadJsonToCollection: (collection: string, payload: any) => Promise<any>;
@@ -73,6 +74,7 @@ export const ResearcherScreens: React.FC<Props> = ({
   onOpenAddExercises,
   onGoParticipantEntry,
   onBackToResearcherHome,
+  onBackFromManageParticipants,
   onRefreshDashboardData,
   onExecuteSqlQuery,
   onUploadJsonToCollection,
@@ -100,7 +102,7 @@ export const ResearcherScreens: React.FC<Props> = ({
           onCreateParticipant={onCreateParticipant}
           onUpdateParticipant={onUpdateParticipant}
           onDeleteParticipant={onDeleteParticipant}
-          onBack={onBackToResearcherHome}
+          onBack={onBackFromManageParticipants}
         />
       </SafeAreaView>
     );

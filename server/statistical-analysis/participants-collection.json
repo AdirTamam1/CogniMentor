@@ -44,7 +44,7 @@
     "city": "Jerusalem",
     "status": "Inactive",
     "createdAt": "25-04-2025",
-    "updatedAt": "2026-03-15",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "1",
     "sas": 4
@@ -69,7 +69,7 @@
     "city": "Be'er Sheva",
     "status": "Inactive",
     "createdAt": "05-01-2025",
-    "updatedAt": "2026-03-15",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "1",
     "sas": 1
@@ -94,7 +94,7 @@
     "city": "Netanya",
     "status": "Inactive",
     "createdAt": "12-03-2025",
-    "updatedAt": "2026-03-15",
+    "updatedAt": "2026-03-14",
     "medication": 0,
     "avatar": "7",
     "sas": 2
@@ -146,7 +146,7 @@
     "status": "Inactive",
     "subgroup": 2,
     "createdAt": "2026-03-10",
-    "updatedAt": "2026-03-15",
+    "updatedAt": "2026-03-14",
     "sas": 4
   },
   {
@@ -167,10 +167,10 @@
     "medication": 0,
     "school": "q",
     "city": "q",
-    "avatar": "7",
+    "avatar": "4",
     "status": "Inactive",
     "createdAt": "2026-03-11",
-    "updatedAt": "2026-03-15",
+    "updatedAt": "2026-03-14",
     "subgroup": 2,
     "sas": 2
   }

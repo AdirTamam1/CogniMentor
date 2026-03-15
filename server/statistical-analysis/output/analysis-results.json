@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-03-15T10:12:39Z",
+  "generatedAt": "2026-03-14T22:27:24Z",
   "input": {
-    "participantsPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/participants-collection.json",
+    "participantsPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/participants-collection.json",
     "participantCount": 7
   },
   "tests": [
@@ -15,7 +15,7 @@
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar gender distribution between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_gender_pdf.png"
       }
     },
     {
@@ -28,7 +28,7 @@
         "criticalValue": 3.8415,
         "alpha": 0.05,
         "hypothesis": "H0: Similar distribution of ADHD-only vs any non-ADHD diagnosis between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_diagnosis_pdf.png"
       }
     },
     {
@@ -41,7 +41,7 @@
         "criticalValue": 7.8147,
         "alpha": 0.05,
         "hypothesis": "H0: Similar SAS(1-4) distribution between experiment and control groups",
-        "plotPath": "C:/Users/adirt/Music/pro-co/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
+        "plotPath": "C:/Users/zohr5/CogniMentor/server/statistical-analysis/output/plots/chi_square_ses_pdf.png"
       }
     },
     {
