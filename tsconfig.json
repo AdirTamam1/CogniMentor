@@ -4,7 +4,9 @@
     "strict": true,
     "allowJs": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ]
     }
   },
   "include": [

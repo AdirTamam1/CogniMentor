@@ -188,3 +188,4 @@ __pycache__/
 debug_output/
 .expo/
 /.github/
+.pytest_cache/
