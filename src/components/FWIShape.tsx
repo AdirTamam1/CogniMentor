@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { CubeColor, FWIShapeType, FWISize } from '../../packages/types';
+import { fwiShapeStyles } from '../styles/components/fwiShape';
 
 interface FWIShapeProps {
   shape: FWIShapeType;
@@ -128,24 +129,4 @@ export const FWIShape: React.FC<FWIShapeProps> = ({ shape, color, size }) => {
   return null;
 };
 
-const styles = StyleSheet.create({
-  shapeContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    // Global shadow for the shape against the board
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  square: {
-    borderRadius: 4,
-  },
-  circle: {
-    // borderRadius set dynamically
-  }
-});
+const styles = fwiShapeStyles;

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import {  Image, SafeAreaView, StyleSheet, View, Text, TouchableOpacity} from 'react-native';
+import { Image, SafeAreaView, View, Text, TouchableOpacity } from 'react-native';
 import { Gender, User } from '../../packages/types';
+import { emotionGaugeStyles } from '../styles/components/emotionGauge';
+import { emotionGaugeHe } from '../localization/he/emotionGauge';
 
 const owlImg = require('../assets/images/ya1.png');
 const owlImg2 = require('../assets/images/ya2.png');
@@ -327,90 +329,4 @@ const fallbackParticipant = gender === Gender.Female ? 'שם המשתתפת' : '
   );
 };
 
-const styles = StyleSheet.create({
-  rootIntro: { flex: 1, backgroundColor: '#ffffff' },
-  root: { flex: 1, backgroundColor: '#ffffff', padding: 16 },
-  card: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 16, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6, elevation: 4 },
-  question: { fontSize: 20, fontWeight: '700', textAlign: 'right', marginBottom: 20, color: '#111827' },
-  scaleRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  scaleItem: { alignItems: 'center', flex: 1, marginHorizontal: 4 },
-  scaleTitleWrap: { minHeight: 70, width: '100%', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 4 },
-  scaleTitle: { fontWeight: '700', color: '#111827', textAlign: 'center', width: '88%' },
-  radio: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: '#9ca3af', alignItems: 'center', justifyContent: 'center' },
-  radioActive: { borderColor: '#111827', backgroundColor: '#111827' },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff' },
-  scaleNumber: { marginTop: 8, fontWeight: '700', fontSize: 16 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 'auto' },
-  actionButton: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 },
-  nextButtonDisabled: { backgroundColor: '#d5d9df' },
-  nextButtonActive: { backgroundColor: '#00C853' },
-  backButton: { backgroundColor: '#FF8A80' },
-  nextText: { color: '#111827', fontWeight: '700', fontSize: 16 },
-  backText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  actionDisabled: { backgroundColor: '#d1d5db' },
-  disabledText: { color: '#6b7280' },
-  introContainer: { flex: 1, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12 },
-  introRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 0, marginBottom: 14, justifyContent: 'flex-start' },
-  introTextWrap: { flex: 1, gap: 8, paddingTop: 8, maxWidth: '70%' },
-  greetingLine: { fontSize: 22, fontWeight: '700', color: '#0f172a', textAlign: 'right' },
-  introLine: { fontSize: 18, color: '#0f172a', marginBottom: 2, lineHeight: 26, textAlign: 'right' },
-  legendList: { marginTop: 10, gap: 6 },
-  legendLine: { fontSize: 18, color: '#0f172a', lineHeight: 26, textAlign: 'right' },
-  legendIndex: { fontWeight: '700', color: '#0f172a' },
-  legendBase: { color: '#0f172a', fontWeight: '700' },
-  legendHighlight: { fontWeight: '700' },
-  legendPurple1: { color: '#7e22ce' },
-  legendTeal: { color: '#009f9a' },
-  legendMagenta: { color: '#d946ef' },
-  legendBlue: { color: '#1d4ed8' },
-  legendOrange: { color: '#e67e22' },
-  owl: { width: 170, height: 190, transform: [{ scaleX: -1 }, { translateX: -28 }] },
-  owlInfo: { width: 170, height: 190, marginLeft: 12 },
-  actionsIntro: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', marginTop: 'auto', paddingHorizontal: 16, width: '100%' },
-  actionsBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingHorizontal: 16, width: '100%' },
-  backButtonBetween: { backgroundColor: '#FF8A80' },
-  actionsIntroLeft: { alignSelf: 'flex-start' },
-  calloutRed: { color: '#c62828', fontWeight: '700' },
-  calloutPurple: { color: '#8e24aa', fontWeight: '700' },
-  infoTitle: { fontSize: 22, fontWeight: '700', color: '#0f172a', textAlign: 'right', marginBottom: 8 },
-  nextButtonShiftLeft: { marginLeft: -8 },
-  backButtonShiftRight: { marginRight: -8 },
-  modalOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  modalCard: {
-    width: '92%',
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  modalTitle: { fontSize: 22, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
-  modalSubtitle: { fontSize: 18, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
-  modalBody: { fontSize: 16, color: '#111827', textAlign: 'center', marginBottom: 12 },
-  modalOwl: { width: 140, height: 160, marginVertical: 10 },
-  modalButton: {
-    width: '100%',
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  modalButtonPrimary: { backgroundColor: '#00C853' },
-  modalButtonSecondary: { backgroundColor: '#e5e7eb' },
-  modalButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  modalButtonSecondaryText: { color: '#374151', fontWeight: '700', fontSize: 16 },
-});
+const styles = emotionGaugeStyles;

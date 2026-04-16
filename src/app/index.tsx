@@ -1,13 +1,13 @@
 import React from 'react';
-import { useRouter } from 'expo-router';
+import { Redirect, useRootNavigationState } from 'expo-router';
 import LoadingScreen from '../controllers/LoadingScreen';
 
 export default function Index() {
-  const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
 
-  React.useEffect(() => {
-    router.replace('/login' as any);
-  }, [router]);
+  if (!rootNavigationState?.key) {
+    return <LoadingScreen message="Loading..." />;
+  }
 
-  return <LoadingScreen message="Loading..." />;
+  return <Redirect href="/login" />;
 }

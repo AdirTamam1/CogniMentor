@@ -1,0 +1,77 @@
+/**
+ * Login component styles - migrated from Login.tsx
+ */
+import { StyleSheet } from 'react-native';
+
+export const loginStyles = StyleSheet.create({
+  root: {
+    flexGrow: 1,
+    backgroundColor: '#e5f6fd',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  inner: {
+    backgroundColor: '#fff',
+    width: '100%',
+    maxWidth: 420,
+    padding: 20,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  panelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  brandCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+    padding: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  brandLogo: { width: '100%', height: '100%' },
+  title: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  subtitle: { fontSize: 14, color: '#111827', marginBottom: 6, textAlign: 'right' },
+  multiGenderHebrewSubtitle: { fontFamily: 'AlefMultiGndr-Regular', fontSize: 14, color: '#111827', marginBottom: 6, textAlign: 'right' },
+  formRow: { marginBottom: 10 },
+  label: { fontWeight: '700', marginBottom: 4, color: '#1f2937', textAlign: 'right' },
+  input: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 16,
+    backgroundColor: '#fff',
+    color: '#111827',
+  },
+  loginButton: {
+    backgroundColor: '#00bcd4',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  loginButtonDisabled: {
+    opacity: 0.5,
+  },
+  loginLabel: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  linksRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 12 },
+  link: { color: '#0284c7', fontWeight: '600' },
+  error: { color: '#dc2626', marginBottom: 8, textAlign: 'right' },
+  betaNote: { fontSize: 12, color: '#6b7280', textAlign: 'center', marginBottom: 12 },
+});

@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { Cube as CubeType, CubeColor } from '../../packages/types';
+import { cubeStyles } from '../styles/components/cube';
 
 interface CubeProps {
   cube: CubeType;
@@ -30,19 +31,4 @@ export const Cube: React.FC<CubeProps> = ({ cube, style }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  base: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  label: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-});
+const styles = cubeStyles;

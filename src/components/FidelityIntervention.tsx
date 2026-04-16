@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Image, SafeAreaView, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { Image, SafeAreaView, View, Text, TouchableOpacity } from 'react-native';
+import { fidelityInterventionStyles } from '../styles/components/fidelityIntervention';
 
 const owlImg = require('../assets/images/ya3.png');
 
@@ -159,71 +160,4 @@ export const FidelityIntervention: React.FC<FidelityInterventionProps> = ({ onCo
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#ffffff', padding: 16 },
-  card: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  question: { fontSize: 20, fontWeight: '700', textAlign: 'right', marginBottom: 20, color: '#111827' },
-  scaleRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  scaleItem: { alignItems: 'center', flex: 1, marginHorizontal: 4 },
-  scaleTitleWrap: { minHeight: 70, width: '100%', justifyContent: 'flex-start', alignItems: 'center', paddingTop: 4 },
-  scaleTitle: { fontWeight: '700', color: '#111827', textAlign: 'center', width: '88%' },
-  radio: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: '#9ca3af', alignItems: 'center', justifyContent: 'center' },
-  radioActive: { borderColor: '#111827', backgroundColor: '#111827' },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff' },
-  scaleNumber: { marginTop: 8, fontWeight: '700', fontSize: 16 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 'auto' },
-  actionButton: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10 },
-  nextButtonDisabled: { backgroundColor: '#d5d9df' },
-  nextButtonActive: { backgroundColor: '#00C853' },
-  backButton: { backgroundColor: '#FF8A80' },
-  nextText: { color: '#111827', fontWeight: '700', fontSize: 16 },
-  backText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  disabledText: { color: '#6b7280' },
-  modalOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  modalCard: {
-    width: '92%',
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  modalTitle: { fontSize: 22, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
-  modalSubtitle: { fontSize: 18, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
-  modalOwl: { width: 140, height: 160, marginVertical: 10 },
-  modalButton: {
-    width: '100%',
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  modalButtonPrimary: { backgroundColor: '#00C853' },
-  modalButtonSecondary: { backgroundColor: '#e5e7eb' },
-  modalButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  modalButtonSecondaryText: { color: '#374151', fontWeight: '700', fontSize: 16 },
-});
+const styles = fidelityInterventionStyles;

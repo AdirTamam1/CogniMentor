@@ -1,15 +1,16 @@
 import React from "react";
 import {
-    Dimensions,
-    ImageBackground,
-    Platform,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ImageBackground,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { responsiveWidth } from "react-native-responsive-dimensions";
 import { BoardState, CubeColor, SlotId } from "../../packages/types";
+import { boardStyles } from '../styles/components/board';
 
 // Helper for vw units
 const vw = (percentage: number) => responsiveWidth(percentage);
@@ -17,11 +18,17 @@ const vw = (percentage: number) => responsiveWidth(percentage);
 const lightWood = require("../assets/images/light-wood.png");
 const darkWood = require("../assets/images/dark-wood.png");
 
-const screenHeight = Dimensions.get("window").height;
-// Board size: min(22vw, calc(100vh - 18rem))
-const boardSize = Math.min(vw(22), screenHeight - 288);
-const cellSize = (boardSize - 40) / 3; // board padding + gaps
-const slotSize = (cellSize - 4) / 2; // fill cell with minimal gap
+const getBoardSize = (width: number, height: number) => {
+  if (Platform.OS === "android") {
+    // Keep four boards + arrows visible while using as much space as possible on Android.
+    const byWidth = (width - 150) / 4;
+    const byHeight = height * 0.54;
+    return Math.max(130, Math.min(byWidth, byHeight));
+  }
+
+  // Preserve existing web/iOS sizing behavior.
+  return Math.min(vw(22), height - 288);
+};
 
 const colorMap: Record<CubeColor, string> = {
   [CubeColor.Red]: "#D70808",
@@ -59,6 +66,10 @@ export const Board: React.FC<BoardProps> = ({
   onSlotPress,
   title,
 }) => {
+  const { width, height } = useWindowDimensions();
+  const boardSize = getBoardSize(width, height);
+  const cellSize = (boardSize - 40) / 3; // board padding + gaps
+  const slotSize = (cellSize - 4) / 2; // fill cell with minimal gap
   const bgImage = isTarget ? darkWood : lightWood;
 
   const renderSlot = (cellId: number, slotId: SlotId) => {
@@ -189,97 +200,6 @@ export const Board: React.FC<BoardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    alignItems: "center",
-    marginHorizontal: 2,
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 18,
-    color: "#000",
-    marginBottom: 6,
-  },
-  frame: {
-    padding: 6,
-    borderRadius: 16,
-    borderWidth: 0,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 4,
-    overflow: "hidden",
-  },
-  bgImage: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
-  },
-  bgImageStyle: {
-    borderRadius: 12,
-  },
-  grid: {
-    flex: 1,
-    padding: 6,
-    justifyContent: "space-between",
-  },
-  gridRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  centerCell: {
-    // Empty center - shows wood background
-  },
-  cell: {
-    backgroundColor: "transparent",
-    borderRadius: 8,
-    overflow: "hidden",
-    padding: 2,
-  },
-  slotsGrid: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignContent: "space-between",
-  },
-  slot: {
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    borderColor: "#9CA3AF",
-  },
-  vDivider: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: 0,
-    backgroundColor: "#9CA3AF",
-    zIndex: 5,
-  },
-  hDivider: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#9CA3AF",
-    zIndex: 5,
-  },
-  cubeInSlot: {
-    borderRadius: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  cubeLabel: {
-    color: "#fff",
-    fontWeight: "700",
-  },
-});
+const styles = boardStyles;
 
 export default Board;

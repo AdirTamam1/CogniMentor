@@ -1,5 +1,5 @@
 import React from "react";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 import { AppScreen } from "../../../packages/types";
 import useAdminController from "../../hooks/useAdminController";
 import useAppEffects from "../../hooks/useAppEffects";
@@ -97,6 +97,7 @@ export const pathToScreen = (path: string): AppScreen | null => {
 const useAppSessionValue = () => {
   const router = useRouter();
   const pathname = usePathname();
+  const rootNavigationState = useRootNavigationState();
   const normalizedPath = normalizePath(pathname || "/");
   const state = useAppState();
   const pendingPathRef = React.useRef<string | null>(null);
@@ -119,6 +120,10 @@ const useAppSessionValue = () => {
   );
 
   React.useEffect(() => {
+    if (!rootNavigationState?.key) {
+      return;
+    }
+
     const pendingPath = pendingPathRef.current;
 
     if (pendingPath) {
@@ -148,7 +153,7 @@ const useAppSessionValue = () => {
     if (screenFromRoute !== state.screen) {
       state.setScreen(screenFromRoute);
     }
-  }, [normalizedPath, router, state.screen, state.setScreen]);
+  }, [normalizedPath, rootNavigationState?.key, router, state.screen, state.setScreen]);
 
   const sessionState = React.useMemo(
     () => ({
