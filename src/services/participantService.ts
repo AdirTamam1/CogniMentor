@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiError, normalizeFetchedAvatars, normalizeParticipantFromApi } from "../app/appShared";
+import { API_BASE_URL, ApiError, normalizeFetchedAvatars, normalizeParticipantFromApi } from "../router/appShared";
 import { Exercise as ExerciseType } from "../../packages/types";
 import { sendJsonRequest } from "./apiClient";
 

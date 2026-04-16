@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { AVATARS } from "../../packages/constants";
-import { isMediationEligibleParticipant } from "../app/appShared";
+import { isMediationEligibleParticipant } from "../router/appShared";
 import { fetchMediationStatusWithToken } from "../services/mediationService";
 import { fetchAvatars } from "../services/participantService";
 import { AppScreen, User } from "../../packages/types";

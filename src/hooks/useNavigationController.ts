@@ -1,4 +1,4 @@
-import { getErrorStatus } from "../app/appShared";
+import { getErrorStatus } from "../router/appShared";
 import { fetchFwiExercises } from "../services/exerciseService";
 import { fetchExerciseBySessionStep } from "../services/participantService";
 import { AppScreen, Group, User } from "../../packages/types";

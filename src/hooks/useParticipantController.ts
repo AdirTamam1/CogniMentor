@@ -1,5 +1,5 @@
 import { AVATARS } from "../../packages/constants";
-import { getErrorStatus, isMediatedGroupParticipant } from "../app/appShared";
+import { getErrorStatus, isMediatedGroupParticipant } from "../router/appShared";
 import { clearLastSubgroupWithToken, updateLastSubgroupWithToken } from "../services/authService";
 import {
   createMediationEntryWithToken,

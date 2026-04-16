@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { isMediationEligibleParticipant } from "../app/appShared";
+import { isMediationEligibleParticipant } from "../router/appShared";
 import { MOCK_EXERCISES, participants } from "../../packages/constants";
 import { createExercise, updateExercise } from "../services/exerciseService";
 import { fetchMediationWindowWithToken } from "../services/mediationService";

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "../app/appShared";
+import { API_BASE_URL } from "../router/appShared";
 
 export const parseJsonText = (rawText: string) => {
   try {

@@ -4,7 +4,7 @@ import { DashboardShell } from "../components/DashboardLayout";
 import ParticipantDashboardContent from "../components/ParticipantDashboardContent";
 import StatsModal from "../components/StatsModal";
 import { appStyles as styles } from "../App.styles";
-import { getScreenTitle } from "../app/appShared";
+import { getScreenTitle } from "../router/appShared";
 import { AppScreen, ExerciseMetrics, User } from "../../packages/types";
 
 type Props = {

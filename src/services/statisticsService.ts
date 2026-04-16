@@ -8,7 +8,7 @@ import {
   MongoSqlResult,
   MongoUploadResult,
   ResearchDashboardPayload,
-} from "../app/appShared";
+} from "../router/appShared";
 import { sendJsonRequest } from "./apiClient";
 
 export const createStatistic = async (metrics: ExerciseMetrics) => {

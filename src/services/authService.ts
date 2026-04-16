@@ -1,7 +1,7 @@
 import {
   normalizeUserFromApi,
-} from "../app/appShared";
-import { API_BASE_URL } from "../app/appShared";
+} from "../router/appShared";
+import { API_BASE_URL } from "../router/appShared";
 import { sendJsonRequest } from "./apiClient";
 
 export const verifyTokenAndLoadUser = async (token: string) => {

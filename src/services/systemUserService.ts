@@ -1,4 +1,4 @@
-import { API_BASE_URL, normalizeUserFromApi } from "../app/appShared";
+import { API_BASE_URL, normalizeUserFromApi } from "../router/appShared";
 import { sendJsonRequest } from "./apiClient";
 
 export const fetchSystemUsersWithToken = async (token: string) => {

@@ -1,6 +1,13 @@
 import React from 'react';
-import App from '../App';
+import { useRouter } from 'expo-router';
+import LoadingScreen from '../controllers/LoadingScreen';
 
 export default function Index() {
-  return <App />;
+  const router = useRouter();
+
+  React.useEffect(() => {
+    router.replace('/login' as any);
+  }, [router]);
+
+  return <LoadingScreen message="Loading..." />;
 }

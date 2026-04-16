@@ -2,7 +2,7 @@ import {
   ApiError,
   MediationStatusPayload,
   MediationWindowPayload,
-} from "../app/appShared";
+} from "../router/appShared";
 import { sendJsonRequest } from "./apiClient";
 
 export const sendMediationRequestWithToken = async (

@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect } from "react";
-import { API_BASE_URL } from "../app/appShared";
+import { API_BASE_URL } from "../router/appShared";
 import { AVATARS } from "../../packages/constants";
 import { AppScreen, LoginRequest, User } from "../../packages/types";
 import { fetchExerciseBySessionStep } from "../services/participantService";

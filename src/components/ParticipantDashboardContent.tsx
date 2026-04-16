@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { normalizeAvatarId } from "../../packages/avatarHelpers";
 import { appStyles as styles } from "../App.styles";
-import { getAvatarImageUri } from "../../src/app/appShared";
+import { getAvatarImageUri } from "../router/appShared";
 import { getAvatarUri } from "../../packages/constants";
 import { AppScreen, User } from "../../packages/types";
 

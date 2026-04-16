@@ -1,4 +1,4 @@
-import { API_BASE_URL, FWIExerciseApiRecord, ParsedStageUploadPayload, UploadImageInput, extractParsedBoards } from "../app/appShared";
+import { API_BASE_URL, FWIExerciseApiRecord, ParsedStageUploadPayload, UploadImageInput, extractParsedBoards } from "../router/appShared";
 import { Exercise as ExerciseType } from "../../packages/types";
 import { parseJsonText, sendJsonRequest, shouldRetryOnLocalhost } from "./apiClient";
 

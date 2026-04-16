@@ -254,6 +254,8 @@ export const getScreenTitle = (screen: AppScreen) => {
       return "אימות משתתף";
     case AppScreen.ResearcherDashboard:
       return "דשבורד חוקר";
+    case AppScreen.ResearcherStatisticsDashboard:
+      return "Research Dashboard";
     case AppScreen.FWIHeb:
       return "אתגר הצורות";
     case AppScreen.FidelityIntervention:

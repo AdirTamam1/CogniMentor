@@ -6,7 +6,7 @@ import {
   Exercise as ExerciseType,
   User,
 } from "../../packages/types";
-import { FWIExerciseApiRecord, ResearchDashboardPayload } from "../app/appShared";
+import { FWIExerciseApiRecord, ResearchDashboardPayload } from "../router/appShared";
 
 export const useAppState = () => {
   const [screen, setScreen] = useState<AppScreen>(AppScreen.Login);
