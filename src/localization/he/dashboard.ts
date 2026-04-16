@@ -9,7 +9,7 @@ export const dashboardHe = {
   training: 'אימון',
   emotionGauge: 'מד רגשות',
   avatarSelection: 'בחירת אווטר',
-  participantEntry: 'אימות משתתף',
+  participantEntry: 'אימות מתאמן',
   researcherDashboard: 'דשבורד חוקר',
   researcherStatistics: 'Research Dashboard',
   fwiChallenge: 'אתגר הצורות',

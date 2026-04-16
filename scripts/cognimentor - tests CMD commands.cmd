@@ -14,12 +14,12 @@ REM add to cold boot
 -no-snapshot-load
 
 REM 2 from PS
-cd .\server; npm start
+cd .\server; npm run build && npm start
 
 REM 3
+npm start
+REM 3 for re-compiling
 npm run android
-REM 3
-npx expo run:android
 
 
 REM until we get our hands on the physical tablet

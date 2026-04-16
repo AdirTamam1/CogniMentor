@@ -2299,7 +2299,7 @@ router.get("/researcher-dashboard", requireAuth, async (req: AuthRequest, res) =
       {
         id: "chi-ses",
         title: "חי בריבוע χ2: מצב סוציו-אקונומי",
-        description: "התפלגות משתתפים לפי מצב סוציו-אקונומי בקבוצות המחקר.",
+        description: "התפלגות מתאמנים לפי מצב סוציו-אקונומי בקבוצות המחקר.",
         phaseLabel: "מבחנים מקדימים",
         unlockStage: 1,
         visualization: "splitBars",

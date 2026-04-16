@@ -502,7 +502,7 @@ export const ResearcherStatisticsDashboard: React.FC<
 }) => {
   const researchStages = useMemo(
     () => [
-      "גיוס משתתפים",
+      "גיוס מתאמנים",
       "איסוף מבחני FWI מקדימים",
       "מספר מפגש ביישום המחקר",
       "איסוף מבחני FWI מסכמים",
@@ -618,7 +618,7 @@ export const ResearcherStatisticsDashboard: React.FC<
         progressPct: recruitmentPct,
         hasIssue: recruitmentIssue,
         hintText: formatProgressHint(
-          "מספר משתתפים",
+          "מספר מתאמנים",
           recruitmentCurrent,
           recruitmentTarget,
           recruitmentPct >= 100,
@@ -744,7 +744,7 @@ export const ResearcherStatisticsDashboard: React.FC<
       {
         id: "chi-ses",
         title: "חי בריבוע χ2: מצב סוציו-אקונומי",
-        description: "התפלגות משתתפים לפי מצב סוציו-אקונומי בקבוצות המחקר.",
+        description: "התפלגות מתאמנים לפי מצב סוציו-אקונומי בקבוצות המחקר.",
         phaseLabel: "מבחנים מקדימים",
         unlockStage: 1,
         visualization: "splitBars",
@@ -1181,7 +1181,7 @@ export const ResearcherStatisticsDashboard: React.FC<
   };
 
   const submitNaturalLanguageRequest = () => {
-    const userText = queryInput.trim() || "הצג סיכום משתתפים לפי קבוצת מחקר";
+    const userText = queryInput.trim() || "הצג סיכום מתאמנים לפי קבוצת מחקר";
     setQueryMode("natural");
     setHasQueryInteraction(true);
     setQueryOutput(
@@ -1455,7 +1455,7 @@ export const ResearcherStatisticsDashboard: React.FC<
       currentStageIndex === 1 ? (
       <>
       <View style={styles.sectionHeaderWrap}>
-        <Text style={styles.sectionTitle}>ניתוחי נתונים מגיוס המשתתפים - מבחני χ² לאיזון מאפייני בסיס</Text>
+        <Text style={styles.sectionTitle}>ניתוחי נתונים מגיוס המתאמנים - מבחני χ² לאיזון מאפייני בסיס</Text>
         <Text style={styles.sectionSubtitle}>
           שלב איסוף מבחני FWI מקדימים | רמת מובהקות α={chiSquareAlpha.toFixed(2)}
         </Text>
@@ -1491,7 +1491,7 @@ export const ResearcherStatisticsDashboard: React.FC<
       stageProgressMeta.hasIssue ? (
       <View style={styles.laggingParticipantsCard}>
         <Text style={styles.laggingParticipantsTitle}>
-          רשימת משתתפים שטרם השלימו מפגש בקבוצה שלהם:
+          רשימת מתאמנים שטרם השלימו מפגש בקבוצה שלהם:
         </Text>
         {laggingSessionParticipants.length ? (
           laggingSessionParticipants.map((participant, index) => (
@@ -1504,7 +1504,7 @@ export const ResearcherStatisticsDashboard: React.FC<
           ))
         ) : (
           <Text style={styles.laggingParticipantsEmptyText}>
-            לא נמצאו משתתפים בפיגור ביחס לקבוצה
+            לא נמצאו מתאמנים בפיגור ביחס לקבוצה
           </Text>
         )}
       </View>

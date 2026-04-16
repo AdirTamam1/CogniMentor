@@ -73,5 +73,7 @@ export const loginStyles = StyleSheet.create({
   linksRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 12 },
   link: { color: '#0284c7', fontWeight: '600' },
   error: { color: '#dc2626', marginBottom: 8, textAlign: 'right' },
+  errorLinkContainer: { marginBottom: 8, alignSelf: 'flex-end' },
+  errorLink: { color: '#0284c7', fontWeight: '700', textDecorationLine: 'underline', textAlign: 'right' },
   betaNote: { fontSize: 12, color: '#6b7280', textAlign: 'center', marginBottom: 12 },
 });

@@ -1,5 +1,5 @@
 
-participantId — מזהה המשתתף (למשל "45678").
+participantId — מזהה המתאמן (למשל "45678").
 exerciseId — מזהה התרגיל (למשל "SQ14-L").
 session — מספר מפגש (מספר שלם: 1,2,3...).
 step — מספר שלב בתוך המפגש (מספר שלם: 1,2,3...).
@@ -26,6 +26,6 @@ dimensionScores — ציוני מימדים (color/size/number/location, כל א
 errorFlags — אותם מימדים כבוליאני (true/false).
 successRate — כרגע תואם להצלחה מלאה (1 או 0).
 
-userBoard — הלוח שהמשתתף הגיש בפועל.
+userBoard — הלוח שהמתאמן הגיש בפועל.
 targetBoard — לוח היעד הנכון.
 createdAt / updatedAt — תאריך יצירה/עדכון הרשומה במסד.

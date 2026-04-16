@@ -3,18 +3,30 @@ import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 import { LoginRequest } from '../../packages/types';
 import { loginStyles } from '../styles/components/login';
 import { loginHe } from '../localization/he/login';
+import { PASSWORD_EXPIRED_CODE } from '../hooks/useSessionController';
 
 interface LoginProps {
   onLogin: (request: LoginRequest) => void;
   errorMessage?: string;
+  errorCode?: string | null;
+  onPasswordExpiredPress?: () => void;
 }
 
-const paddedLink = (label: string) => label;
 const brandLogo = require('../assets/images/reallogo.png');
 
-export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
+export const Login: React.FC<LoginProps> = ({
+  onLogin,
+  errorMessage,
+  errorCode,
+  onPasswordExpiredPress,
+}) => {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
+
+  const showPasswordExpiredLink =
+    Boolean(errorMessage) &&
+    errorCode === PASSWORD_EXPIRED_CODE &&
+    typeof onPasswordExpiredPress === 'function';
 
   const canSubmit = userId.trim().length > 0 && password.trim().length > 0;
 
@@ -56,7 +68,22 @@ export const Login: React.FC<LoginProps> = ({ onLogin, errorMessage }) => {
           />
         </View>
 
-        {!!errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
+        {!!errorMessage &&
+          (showPasswordExpiredLink ? (
+            <View style={styles.errorLinkContainer}>
+              <Text style={{ textAlign: 'right' }}>
+                <Text style={{ color: '#dc2626', fontWeight: 'bold' }}>תוקף הסיסמה פג! </Text>
+                <Text
+                  onPress={onPasswordExpiredPress}
+                  style={styles.errorLink}
+                >
+                  יצירת סיסמה חדשה
+                </Text>
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.error}>{errorMessage}</Text>
+          ))}
 
         <TouchableOpacity
           onPress={handleLogin}

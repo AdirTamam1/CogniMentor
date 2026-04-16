@@ -4,6 +4,7 @@ import {
   AppScreen,
   ExerciseMetrics,
   Exercise as ExerciseType,
+  PasswordResetIdentity,
   User,
 } from "../../packages/types";
 import { FWIExerciseApiRecord, ResearchDashboardPayload } from "../router/appShared";
@@ -13,6 +14,9 @@ export const useAppState = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [loginError, setLoginError] = useState("");
+  const [loginErrorCode, setLoginErrorCode] = useState<string | null>(null);
+  const [passwordResetIdentity, setPasswordResetIdentity] =
+    useState<PasswordResetIdentity | null>(null);
   const [authBootstrapping, setAuthBootstrapping] = useState(true);
   const [demoIndex, setDemoIndex] = useState(0);
   const [practiceIndex, setPracticeIndex] = useState(0);
@@ -46,6 +50,8 @@ export const useAppState = () => {
     currentUser, setCurrentUser,
     authToken, setAuthToken,
     loginError, setLoginError,
+    loginErrorCode, setLoginErrorCode,
+    passwordResetIdentity, setPasswordResetIdentity,
     authBootstrapping, setAuthBootstrapping,
     demoIndex, setDemoIndex,
     practiceIndex, setPracticeIndex,

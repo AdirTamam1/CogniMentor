@@ -186,6 +186,6 @@ app-example
 /.vscode/settings.json
 __pycache__/
 debug_output/
-.expo/
 /.github/
 .pytest_cache/
+/scripts/mongoDB-CLI/
