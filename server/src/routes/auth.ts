@@ -3,8 +3,34 @@ import { AuthRequest, requireAuth } from "../middleware/auth";
 import { SystemUser } from "../models/SystemUser";
 import { User } from "../models/User";
 import { signToken } from "../utils/jwt";
+import {
+  isPasswordExpired,
+  PASSWORD_CONFIRM_MISMATCH_CODE,
+  PASSWORD_CURRENT_MISMATCH_CODE,
+  PASSWORD_EXPIRED_CODE,
+  PASSWORD_POLICY_INVALID_CODE,
+  PASSWORD_REUSED_REASON,
+  validatePasswordAgainstPolicy,
+} from "../utils/passwordPolicy";
 
 const router = Router();
+const PASSWORD_HISTORY_LIMIT = 10;
+
+const toPasswordResetUser = (user: any) => ({
+  id: String(user?.id ?? ""),
+  firstName: String(user?.firstName ?? ""),
+  lastName: String(user?.lastName ?? ""),
+});
+
+const normalizePasswordHistory = (history: unknown) => {
+  if (!Array.isArray(history)) {
+    return [] as string[];
+  }
+
+  return history
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+};
 
 // POST /auth/login
 // body: { id, password }
@@ -24,13 +50,25 @@ router.post("/login", async (req, res) => {
       (await User.findOne({ id }).lean());
     if (!user) return res.status(401).json({ error: "user not found" });
 
-    // NOTE: this scaffold compares raw passwords from the DB. For production,
-    // store hashed passwords (bcrypt) and compare here.
     if (String((user as any).password ?? "").trim() !== password) {
       return res.status(401).json({ error: "invalid credentials" });
     }
 
-    const { password: _p, ...userSafe } = user as any;
+    const updatedPasswordValue = (user as any).updatedPassword;
+    const isUpdatedPasswordMissing = 
+      updatedPasswordValue === undefined || 
+      updatedPasswordValue === null || 
+      updatedPasswordValue === "";
+
+    if (isUpdatedPasswordMissing || isPasswordExpired(updatedPasswordValue)) {
+      return res.status(403).json({
+        error: "תוקף הסיסמה פג! יצירת סיסמה חדשה",
+        code: PASSWORD_EXPIRED_CODE,
+        user: toPasswordResetUser(user),
+      });
+    }
+
+    const { password: _p, passwordHistory: _h, ...userSafe } = user as any;
     const token = signToken({ id: user.id });
     return res.json({ token, user: userSafe });
   } catch (err) {
@@ -42,8 +80,93 @@ router.post("/login", async (req, res) => {
 // GET /auth/me
 router.get("/me", requireAuth, async (req: AuthRequest, res) => {
   const user = req.user;
-  const { password: _p, ...userSafe } = user as any;
+  const { password: _p, passwordHistory: _h, ...userSafe } = user as any;
   return res.json({ user: userSafe });
+});
+
+// POST /auth/update-password
+// body: { id, firstName, lastName, currentPassword, newPassword, confirmPassword }
+router.post("/update-password", async (req, res) => {
+  try {
+    const id = String(req.body?.id ?? "").trim();
+    const currentPassword = String(req.body?.currentPassword ?? "").trim();
+    const newPassword = String(req.body?.newPassword ?? "").trim();
+    const confirmPassword = String(req.body?.confirmPassword ?? "").trim();
+
+    if (!id || !currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ error: "missing required fields" });
+    }
+
+    const userDoc =
+      (await SystemUser.findOne({ id })) ||
+      (await User.findOne({ id }));
+
+    if (!userDoc) {
+      return res.status(404).json({ error: "user not found" });
+    }
+
+    const userObject = userDoc.toObject() as any;
+    const currentStoredPassword = String(userObject.password ?? "").trim();
+    const history = normalizePasswordHistory(userObject.passwordHistory);
+    const historyWithCurrent = Array.from(
+      new Set([...history, currentStoredPassword].filter(Boolean)),
+    );
+    const historyRuleSatisfied = !historyWithCurrent.includes(newPassword);
+
+    if (currentStoredPassword !== currentPassword) {
+      return res.status(401).json({
+        error: "current password mismatch",
+        code: PASSWORD_CURRENT_MISMATCH_CODE,
+        historyRuleSatisfied,
+      });
+    }
+
+    if (confirmPassword !== newPassword) {
+      return res.status(400).json({
+        error: "password confirmation mismatch",
+        code: PASSWORD_CONFIRM_MISMATCH_CODE,
+        historyRuleSatisfied,
+      });
+    }
+
+    const validation = validatePasswordAgainstPolicy(newPassword, id);
+    if (!validation.isValid) {
+      return res.status(400).json({
+        error: "new password violates policy",
+        code: PASSWORD_POLICY_INVALID_CODE,
+        reason: validation.reason,
+        historyRuleSatisfied,
+      });
+    }
+
+    if (!historyRuleSatisfied) {
+      return res.status(400).json({
+        error: "new password violates policy",
+        code: PASSWORD_POLICY_INVALID_CODE,
+        reason: PASSWORD_REUSED_REASON,
+        historyRuleSatisfied: false,
+      });
+    }
+
+    const nextHistory = [...historyWithCurrent, newPassword].slice(-PASSWORD_HISTORY_LIMIT);
+
+    (userDoc as any).password = newPassword;
+    (userDoc as any).updatedPassword = new Date();
+    (userDoc as any).passwordHistory = nextHistory;
+
+    await userDoc.save();
+
+    const savedObject = userDoc.toObject() as any;
+
+    return res.json({
+      ok: true,
+      historyRuleSatisfied: true,
+      user: toPasswordResetUser(savedObject),
+    });
+  } catch (err) {
+    console.error("update password error", err);
+    return res.status(500).json({ error: "server error" });
+  }
 });
 
 // PATCH /auth/last-subgroup
@@ -107,7 +230,7 @@ router.patch("/last-subgroup", requireAuth, async (req: AuthRequest, res) => {
       return res.status(404).json({ error: "user not found" });
     }
 
-    const { password: _p, ...userSafe } = updatedUser as any;
+    const { password: _p, passwordHistory: _h, ...userSafe } = updatedUser as any;
     return res.json({ user: userSafe });
   } catch (err) {
     console.error("update lastSubgroup error", err);

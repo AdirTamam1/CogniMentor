@@ -1,4 +1,5 @@
 import React from "react";
+import { useRouter } from "expo-router";
 import { SafeAreaView, StatusBar } from "react-native";
 import { appStyles as styles } from "../../App.styles";
 import { Login } from "../../components/Login";
@@ -8,6 +9,7 @@ import { AppScreen } from "../../../packages/types";
 
 export default function LoginRoute() {
   const app = useAppSession();
+  const router = useRouter();
 
   React.useEffect(() => {
     if (!app.currentUser) {
@@ -38,7 +40,12 @@ export default function LoginRoute() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <Login onLogin={app.handleLogin} errorMessage={app.loginError} />
+      <Login
+        onLogin={app.handleLogin}
+        errorMessage={app.loginError}
+        errorCode={app.loginErrorCode}
+        onPasswordExpiredPress={() => router.push("/update-password")}
+      />
     </SafeAreaView>
   );
 }

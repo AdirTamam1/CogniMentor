@@ -149,7 +149,7 @@ export const EmotionGauge: React.FC<EmotionGaugeProps> = ({ gender, user, onComp
   const greeting = gender === Gender.Female ? 'ברוכה' : 'ברוך';
   const welcoming = gender === Gender.Female ? 'הבאה' : 'הבא';
   const participantName = `${user.firstName} ${user.lastName}`.trim();
-const fallbackParticipant = gender === Gender.Female ? 'שם המשתתפת' : 'שם המשתתף';
+const fallbackParticipant = gender === Gender.Female ? 'שם המתאמנת' : 'שם המתאמן';
   const displayName = participantName || fallbackParticipant;
 
   const readVerb = gender === Gender.Female ? 'קראי' : 'קרא';

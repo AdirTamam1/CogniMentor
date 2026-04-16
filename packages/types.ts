@@ -82,6 +82,7 @@ export interface User {
   status: "Active" | "Inactive";
   createdAt: string;
   updatedAt: string;
+  updatedPassword?: string;
   password?: string;
 }
 
@@ -202,6 +203,12 @@ export interface DragItem {
 export interface LoginRequest {
   userId: string;
   password: string;
+}
+
+export interface PasswordResetIdentity {
+  id: string;
+  firstName: string;
+  lastName: string;
 }
 
 export interface ExerciseItem {

@@ -7,6 +7,7 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    Alert,
 } from "react-native";
 import { User } from "../../packages/types";
 import { AppHeader } from "./DashboardLayout";
@@ -142,7 +143,11 @@ export const ManageSystemUsers: React.FC<{
       if (editingPathUserId) {
         await onUpdateSystemUser(editingPathUserId, payload);
       } else {
-        await onCreateSystemUser(payload);
+        const createdUser = await onCreateSystemUser(payload);
+        // Show the generated password directly to the admin in the UI.
+        if (createdUser.password) {
+          Alert.alert("משתמש הוקם בהצלחה", `הסיסמה הזמנית שנוצרה היא: ${createdUser.password}\nאנא שמור סיסמה זו ומסור אותה למשתמש.`);
+        }
       }
 
       setIsCreating(false);
@@ -253,7 +258,7 @@ export const ManageSystemUsers: React.FC<{
             contentContainerStyle={styles.formWrap}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.formLabel}>מזהה משתתף</Text>
+            <Text style={styles.formLabel}>מזהה מתאמן</Text>
             <TextInput
               value={newUser.participantId}
               onChangeText={(text) =>

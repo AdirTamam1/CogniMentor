@@ -2,7 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect } from "react";
 import { API_BASE_URL } from "../router/appShared";
 import { AVATARS } from "../../packages/constants";
-import { AppScreen, LoginRequest, User } from "../../packages/types";
+import {
+  AppScreen,
+  LoginRequest,
+  PasswordResetIdentity,
+  User,
+} from "../../packages/types";
 import { fetchExerciseBySessionStep } from "../services/participantService";
 import { verifyTokenAndLoadUser } from "../services/authService";
 import {
@@ -15,11 +20,17 @@ import { Exercise as ExerciseType } from "../../packages/types";
 
 export const AUTH_TOKEN_KEY = "auth:token";
 export const AUTH_USER_KEY = "auth:user";
+export const PASSWORD_EXPIRED_CODE = "PASSWORD_EXPIRED";
+export const PASSWORD_EXPIRED_MESSAGE = "תוקף הסיסמה פג! יצירת סיסמה חדשה";
 
 type Params = {
   authToken: string | null;
   setAuthToken: React.Dispatch<React.SetStateAction<string | null>>;
   setLoginError: React.Dispatch<React.SetStateAction<string>>;
+  setLoginErrorCode: React.Dispatch<React.SetStateAction<string | null>>;
+  setPasswordResetIdentity: React.Dispatch<
+    React.SetStateAction<PasswordResetIdentity | null>
+  >;
   setStatsVisible: React.Dispatch<React.SetStateAction<boolean>>;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   setServerParticipants: React.Dispatch<React.SetStateAction<User[]>>;
@@ -47,6 +58,8 @@ export const useSessionController = ({
   authToken,
   setAuthToken,
   setLoginError,
+  setLoginErrorCode,
+  setPasswordResetIdentity,
   setStatsVisible,
   setCurrentUser,
   setServerParticipants,
@@ -80,6 +93,8 @@ export const useSessionController = ({
   const handleLogin = async (request: LoginRequest) => {
     try {
       setLoginError("");
+      setLoginErrorCode(null);
+      setPasswordResetIdentity(null);
       const userId = String(request.userId ?? "").trim();
       const password = String(request.password ?? "").trim();
 
@@ -101,6 +116,21 @@ export const useSessionController = ({
 
       const payload = await response.json();
       if (!response.ok) {
+        const responseCode =
+          typeof payload?.code === "string" ? payload.code : null;
+        setLoginErrorCode(responseCode);
+
+        if (responseCode === PASSWORD_EXPIRED_CODE) {
+          const identityFromPayload = {
+            id: String(payload?.user?.id ?? userId),
+            firstName: String(payload?.user?.firstName ?? ""),
+            lastName: String(payload?.user?.lastName ?? ""),
+          };
+          setPasswordResetIdentity(identityFromPayload);
+          setLoginError(PASSWORD_EXPIRED_MESSAGE);
+          return;
+        }
+
         setLoginError(payload?.error || "Login failed");
         return;
       }
@@ -146,10 +176,13 @@ export const useSessionController = ({
 
       setAuthToken(token);
       setStatsVisible(false);
+      setPasswordResetIdentity(null);
       setCurrentUser(verifiedUser);
       navigateByUserType(verifiedUser, setScreen);
     } catch (error) {
       console.warn("Login request failed", error);
+      setLoginErrorCode(null);
+      setPasswordResetIdentity(null);
       setLoginError("התחברות נכשלה, בדוק חיבור לשרת");
     }
   };

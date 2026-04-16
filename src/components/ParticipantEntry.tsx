@@ -223,7 +223,7 @@ export const ParticipantEntry: React.FC<Props> = ({
     clearInlineErrors();
 
     if (isStartMediationDisabled) {
-      setMediationError("קודם יש להכניס משתתפים על מנת לתווך אותם");
+      setMediationError("קודם יש להכניס מתאמנים על מנת לתווך אותם");
       return;
     }
 
@@ -302,7 +302,7 @@ export const ParticipantEntry: React.FC<Props> = ({
           </View>
           <Text style={styles.brandText}>CogniMentor</Text>
         </View>
-        <Text style={styles.headerTitle}>הפעלת משתתפים</Text>
+        <Text style={styles.headerTitle}>הפעלת מתאמנים</Text>
         <Text style={styles.headerDate}>
           {currentTime.toLocaleString("en-GB", {
             day: "2-digit",
@@ -340,7 +340,7 @@ export const ParticipantEntry: React.FC<Props> = ({
 
           <View style={styles.form}>
             <View style={styles.row}>
-              <Text style={styles.label}>מזהה משתתף</Text>
+              <Text style={styles.label}>מזהה מתאמן</Text>
               <View style={styles.inputContainer}>
                 <TextInput
                   value={participantId}

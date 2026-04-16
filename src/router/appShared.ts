@@ -145,6 +145,9 @@ export const normalizeUserFromApi = (raw: any): User => ({
   status: raw?.status === "Inactive" ? "Inactive" : "Active",
   createdAt: String(raw?.createdAt ?? ""),
   updatedAt: String(raw?.updatedAt ?? ""),
+  updatedPassword: raw?.updatedPassword
+    ? String(raw.updatedPassword)
+    : undefined,
   email: raw?.email,
   mobileNumber: raw?.mobileNumber ?? raw?.mobile,
 });
@@ -251,7 +254,7 @@ export const getScreenTitle = (screen: AppScreen) => {
     case AppScreen.AvatarSelection:
       return "בחירת אווטר";
     case AppScreen.ParticipantEntry:
-      return "אימות משתתף";
+      return "אימות מתאמן";
     case AppScreen.ResearcherDashboard:
       return "דשבורד חוקר";
     case AppScreen.ResearcherStatisticsDashboard:

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { AuthRequest, requireAuth } from "../middleware/auth";
 import { SystemUser } from "../models/SystemUser";
+import { generatePolicyCompliantPassword } from "../utils/passwordPolicy";
 
 const router = Router();
 
@@ -71,7 +72,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
 
     const users = await SystemUser.find({}).sort({ id: 1 }).lean();
     const usersSafe = users.map((u: any) => {
-      const { password: _p, ...rest } = u;
+      const { password: _p, passwordHistory: _h, ...rest } = u;
       return rest;
     });
 
@@ -125,6 +126,17 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       return res.status(409).json({ error: "id already exists" });
     }
 
+    let generatedPassword: string;
+    try {
+      generatedPassword = generatePolicyCompliantPassword(effectiveId);
+    } catch (error) {
+      console.error("systemUsers password generation error", error);
+      return res.status(400).json({
+        error:
+          "cannot generate password that matches policy for this user id",
+      });
+    }
+
     const systemUser = await SystemUser.create({
       id: effectiveId,
       firstName: String(payload.firstName ?? "").trim(),
@@ -134,12 +146,15 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       mobile: String(payload.mobile ?? "").trim(),
       email: String(payload.email ?? "").trim(),
       status: normalizeStatus(payload.status),
-      password: "password",
+      password: generatedPassword,
+      passwordHistory: [generatedPassword],
+      updatedPassword: new Date(0),
     });
 
     const userObject = systemUser.toObject() as any;
-    const { password: _p, ...safeUser } = userObject;
-    return res.status(201).json({ systemUser: safeUser });
+    const { passwordHistory: _h, ...safeUserWithPassword } = userObject;
+    safeUserWithPassword.password = generatedPassword;
+    return res.status(201).json({ systemUser: safeUserWithPassword });
   } catch (err) {
     console.error("systemUsers create error", err);
     return res.status(500).json({ error: "server error" });
@@ -208,7 +223,7 @@ router.put("/:id", requireAuth, async (req: AuthRequest, res) => {
     await systemUser.save();
 
     const userObject = systemUser.toObject() as any;
-    const { password: _p, ...safeUser } = userObject;
+    const { password: _p, passwordHistory: _h, ...safeUser } = userObject;
     return res.json({ systemUser: safeUser });
   } catch (err) {
     console.error("systemUsers update error", err);

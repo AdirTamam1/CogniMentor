@@ -60,6 +60,7 @@ export const pathToScreen = (path: string): AppScreen | null => {
   switch (normalizePath(path)) {
     case "/":
     case "/login":
+    case "/update-password":
       return AppScreen.Login;
     case "/participant-entry":
       return AppScreen.ParticipantEntry;
@@ -271,6 +272,8 @@ const useAppSessionValue = () => {
     state.setManageParticipantsBackScreen(AppScreen.ResearcherDashboard);
     setScreenWithRoute(AppScreen.Login);
     state.setLoginError("");
+    state.setLoginErrorCode(null);
+    state.setPasswordResetIdentity(null);
     state.setStatsVisible(false);
     await clearAuthSession();
   }, [clearAuthSession, participant, setScreenWithRoute, state]);

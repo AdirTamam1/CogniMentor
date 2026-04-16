@@ -3,6 +3,8 @@ import mongoose, { Document, Schema } from "mongoose";
 export interface ISystemUser extends Document {
   id: string;
   password?: string;
+  passwordHistory?: string[];
+  updatedPassword?: Date;
   firstName?: string;
   lastName?: string;
   mobile?: string;
@@ -17,6 +19,8 @@ const SystemUserSchema: Schema = new Schema(
   {
     id: { type: String, required: true, unique: true },
     password: { type: String },
+    passwordHistory: [{ type: String }],
+    updatedPassword: { type: Date },
     firstName: { type: String },
     lastName: { type: String },
     mobile: { type: String },

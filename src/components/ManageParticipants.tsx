@@ -431,7 +431,7 @@ export const ManageParticipants: React.FC<Props> = ({
   return (
     <SafeAreaView style={styles.safeArea}>
       <AppHeader
-        title="ניהול משתתפים"
+        title="ניהול מתאמנים"
         user={user}
         roleLabel="חוקר"
         roleIconSymbol={"🔍"}
@@ -456,7 +456,7 @@ export const ManageParticipants: React.FC<Props> = ({
               style={styles.createButton}
               onPress={() => setIsCreating(true)}
             >
-              <Text style={styles.createButtonText}>הקמת משתתף חדש</Text>
+              <Text style={styles.createButtonText}>הקמת מתאמן חדש</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -497,7 +497,7 @@ export const ManageParticipants: React.FC<Props> = ({
 
             <View style={styles.formSectionRow}>
               <View style={styles.formColumnWide}>
-                <Text style={styles.formLabel}>מזהה משתתף</Text>
+                <Text style={styles.formLabel}>מזהה מתאמן</Text>
                 <TextInput
                   value={formState.participantId}
                   onChangeText={(value) =>
@@ -747,10 +747,10 @@ export const ManageParticipants: React.FC<Props> = ({
                 פעולות
               </Text>
               <Text style={[styles.headerCell, styles.serialCell]}>
-                סידורי משתתף
+                סידורי מתאמן
               </Text>
-              <Text style={[styles.headerCell, styles.idCell]}>מזהה משתתף</Text>
-              <Text style={[styles.headerCell, styles.nameCell]}>שם משתתף</Text>
+              <Text style={[styles.headerCell, styles.idCell]}>מזהה מתאמן</Text>
+              <Text style={[styles.headerCell, styles.nameCell]}>שם מתאמן</Text>
               <Text style={[styles.headerCell, styles.groupCell]}>קבוצה</Text>
               <Text style={[styles.headerCell, styles.institutionCell]}>
                 מזהה מוסד + בית ספר

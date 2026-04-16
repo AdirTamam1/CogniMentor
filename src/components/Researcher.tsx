@@ -68,9 +68,9 @@ export const Researcher: React.FC<ResearcherProps> = ({
           <View style={styles.navList}>
             <NavButton label="מבט כללי" onPress={onShowStats} />
             <NavButton label="ניהול תרגילי אימון" onPress={onAddExercises} />
-            <NavButton label="ניהול משתתפים" onPress={onManageParticipants} />
+            <NavButton label="ניהול מתאמנים" onPress={onManageParticipants} />
             <NavButton label="ניהול משתמשים" onPress={onManageUsers} />
-            <NavButton label="ממשק למשתתף" onPress={onParticipantEntry} />
+            <NavButton label="ממשק למתאמן" onPress={onParticipantEntry} />
           </View>
           <TouchableOpacity
             onPress={onLogout}
