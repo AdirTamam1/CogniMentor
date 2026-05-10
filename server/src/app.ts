@@ -13,6 +13,16 @@ import path from "path";
 
 const app = express();
 
+// todo Enforce TLS 1.3: Set HSTS header to require HTTPS
+app.use((req, res, next) => {
+  // HSTS: require HTTPS for 1 year, including subdomains
+  res.setHeader(
+    "Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains; preload",
+  );
+  next();
+});
+
 app.use(cors());
 app.use(express.json({ limit: "20mb" }));
 
