@@ -5,9 +5,9 @@ import 'react-native-reanimated';
 import { AppSessionProvider } from '../router/state/AppSessionContext';
 
 export default function RootLayout() {
-  useFonts({
-    'AlefMultiGndr-Regular': require('../assets/fonts/AlefMultiGndr-Regular.ttf'),
-  });
+  // useFonts({
+  //   'AlefMultiGndr-Regular': require('../assets/fonts/AlefMultiGndr-Regular.ttf'),
+  // });
 
   return (
     <>
