@@ -156,9 +156,6 @@ export const appStyles = StyleSheet.create({
   avatarButtonPrimary: {
     backgroundColor: "#f87171",
   },
-  avatarButtonSecondary: {
-    backgroundColor: "#e5e7eb",
-  },
   avatarButtonSecondaryEnabled: {
     backgroundColor: "#22c55e",
   },
@@ -173,6 +170,9 @@ export const appStyles = StyleSheet.create({
   avatarButtonTextSecondaryEnabled: {
     color: "#fff",
     fontWeight: "700",
+  },
+  disabledBG_Color: {
+    backgroundColor: "#e5e7eb",
   },
   modalOverlay: {
     flex: 1,

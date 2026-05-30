@@ -196,6 +196,9 @@ export const exerciseStyles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     alignItems: 'center',
   },
+  disabledBG_Color: {
+    backgroundColor: ColorPalette.neutral.gray200,
+  },
   hintModalCloseButtonText: {
     color: ColorPalette.neutral.white,
     fontSize: FontSizes.base,

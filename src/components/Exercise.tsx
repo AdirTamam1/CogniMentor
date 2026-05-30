@@ -325,6 +325,11 @@ export const Exercise: React.FC<ExerciseProps> = ({
     [placements],
   );
 
+  const isBoard4Empty = useMemo(
+    () => Object.keys(board4State).length === 0,
+    [board4State],
+  );
+
   const usedCubes = useMemo(() => {
     const counts: Record<string, number> = {};
     Object.values(board4State).forEach((cell) => {
@@ -575,8 +580,12 @@ export const Exercise: React.FC<ExerciseProps> = ({
             </TouchableOpacity>
             <TouchableOpacity
               onPress={completeExercise}
-              style={styles.completeButton}
+              style={[
+                styles.completeButton,
+                isBoard4Empty && styles.disabledBG_Color,
+              ]}
               activeOpacity={0.85}
+              disabled={isBoard4Empty}
             >
               <Text style={styles.completeButtonText}>סיימתי</Text>
             </TouchableOpacity>

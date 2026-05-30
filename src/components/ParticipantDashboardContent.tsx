@@ -138,7 +138,7 @@ export const ParticipantDashboardContent: React.FC<
               styles.avatarButton,
               canSaveAvatar
                 ? styles.avatarButtonSecondaryEnabled
-                : styles.avatarButtonSecondary,
+                : styles.disabledBG_Color,
             ]}
           >
             <Text
