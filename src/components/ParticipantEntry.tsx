@@ -159,7 +159,7 @@ export const ParticipantEntry: React.FC<Props> = ({
     } else {
       setVerifiedUser(null);
       clearInlineErrors();
-      setVerifyError("פרטי המשתמש אינם קיימים במערכת");
+      setVerifyError("פרטי המשתתף שהוזנו אינם קיימים במערכת");
       setSubgroupWarning("");
       setIsMediationActive(false);
     }
@@ -411,7 +411,7 @@ export const ParticipantEntry: React.FC<Props> = ({
 
             {verifiedUser && !verifyError && (
               <Text style={styles.successText}>
-                המשתמש קיים במערכת ניתן להיכנס כעת
+                אנא בדוק שפרטי המשתתף נכונים
               </Text>
             )}
 
