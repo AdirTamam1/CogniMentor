@@ -1,217 +1,193 @@
 # CogniMentor
 
-CogniMentor is a full-stack cognitive training platform for board-based reasoning exercises.
+A full-stack research platform for board-based cognitive training studies — exercise authoring, participant sessions, live mediation, and statistical analysis in one system.
 
-The project includes:
+Final project built with [Zohar Mzhen](https://github.com/Mzhenian). I built the backend and much of the original client; see [My contribution](#my-contribution).
 
-- An Expo (React Native based) client for participants and researchers
-- A Node.js/Express API server with MongoDB persistence
-- A Python image parser that converts PNG stage images into structured exercise JSON
-- Exercise generation, solving support, mediation/fidelity flows, and research statistics
+---
 
-## What The Project Does
+## What it does
 
-- Lets researchers create and manage participants, system users, and exercises
-- Runs participant sessions (demo/training/mediated) and tracks progress
-- Supports FWI-Heb and intervention fidelity-related workflows
-- Generates exercises and provides hint/solver endpoints
-- Parses uploaded stage images using Python CV/OCR and can save results to MongoDB
-- Produces statistical outputs and plots (R-based server pipeline)
+CogniMentor supports a full research workflow around spatial-reasoning exercises on an 8-cell, 4-slot board:
 
-## Tech Stack
+- **Authoring** — researchers define exercises by rule, or upload a PNG of a board stage that a Python CV/OCR pipeline converts into structured JSON
+- **Generation** — the server generates valid exercise sequences from a declarative pattern-logic spec
+- **Sessions** — participants work through demo, training and mediated modes with progress tracked per session and step
+- **Live mediation** — researchers start, monitor and stop mediation sessions against active participants in real time
+- **Assistance** — graded hint and solver endpoints support participants mid-exercise
+- **Analysis** — FWI-Heb and intervention-fidelity workflows feed an R pipeline producing statistics and plots
 
-- Frontend: Expo, React Native, TypeScript
-- Backend: Node.js, Express, TypeScript
-- Database: MongoDB
-- Vision/OCR: Python, OpenCV, NumPy, pytesseract, Tesseract OCR
-- Statistics: R (`ggplot2`, `dplyr`)
+## Engineering highlights
 
-## Prerequisites
+**A declarative rule engine for exercise validity.** Exercises aren't hand-checked — each is defined by a `patternLogic` spec of composable operations (`rotate_clockwise`, `slot_progression`, `color_cycle`, `size_delta`, `target_color_sequence`, `delete_at`, and others). The validator applies the operation chain to each board in sequence and verifies the result matches the next board, so an invalid exercise can't be saved. Adding a new puzzle type means adding one operation, not new validation code.
 
-Install the following before running locally:
+**Content-addressed deduplication.** Generated exercises are hashed with an FNV-1a fingerprint over a canonicalized board representation — cells and slots sorted, shape/color/size normalized — so logically identical exercises hash identically regardless of key order or insertion history. A unique sparse index on the fingerprint makes duplicate prevention a database guarantee rather than application logic.
 
-1. Node.js 18+ and npm
-2. MongoDB (local or Atlas URI)
-3. Python 3.13+ with pip
-4. Tesseract OCR executable available in PATH
-5. R (with `Rscript` available in PATH)
+**Three languages in one request path.** A Node/Express server spawns Python for image parsing and R for statistics, with structured data crossing both boundaries. Process discovery, environment setup and error propagation across runtimes was a real design problem — the R dependency check runs automatically as an npm `pre` hook so a fresh clone works without manual setup.
 
-### R packages
+**OCR on real-world input.** Stage images are photographs and scans, not clean renders, so the parser runs an OpenCV preprocessing chain ahead of Tesseract rather than relying on OCR alone.
 
-The project auto-checks/installs required R packages on start via scripts:
+## My contribution
 
-- `ggplot2`
-- `dplyr`
+**Backend — built end to end:**
 
-If automatic install is skipped or fails, run manually:
+- Express application bootstrap, middleware stack and server entry point
+- JWT issuing and verification, plus the `requireAuth` middleware resolving tokens against two user collections
+- All Mongoose models: `Exercise`, `Participant`, `MediationSession`, `ParticipantMediationLink`, `Statistic`
+- `/exercises` — generation, hint/solver, session-step addressing, FWI retrieval
+- `/mediations` — the full live-mediation lifecycle: start/stop (single and bulk), participant entry and leave, link and unlink, status queries
+- `/participants` and `/avatars`
+- `exerciseSequenceValidation.ts` — the rule engine described above
+- `exerciseFingerprint.ts` — canonicalization and FNV-1a hashing for deduplication
+- Database seeding and the smoke-test harness
+
+**Client — original implementation of:**
+
+`App.tsx` and the root controller, `AddExercise`, `Exercise`, `Board`, `ManageParticipants`, `ManageSystemUsers`, `ParticipantEntry`, `DashboardLayout`, `EmotionGauge`, plus the controller/hook/service layer connecting them to the API.
+
+**Zohar built** the statistics subsystem (`/statistics`, the researcher dashboard, the R analysis pipeline), the Python stage parser, FWI-Heb and fidelity-intervention flows, password policy, and the localization and styling layers — including the later restructure of the client into `src/`.
+
+> Note on the contributors graph: the `src/` restructure rewrote file authorship across the client, so GitHub attributes many files I originally wrote to the commit that moved them. `git log --numstat` reflects the actual split.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Client | Expo, React Native, TypeScript, Expo Router |
+| API | Node.js, Express, TypeScript |
+| Database | MongoDB (Mongoose) |
+| Auth | JWT |
+| Vision / OCR | Python, OpenCV, NumPy, pytesseract, Tesseract |
+| Statistics | R (ggplot2, dplyr) |
+
+## Architecture
+
+```
+src/
+  app/           Expo Router entry layer and route shell
+  components/    UI components, exercise and fidelity flows
+  controllers/   Screen orchestration and app-level flow control
+  hooks/         Domain-specific controller hooks
+  services/      API client and feature service calls
+  router/        Session context and navigation state
+  localization/  Translations
+  styles/        Component and shared styles
+
+packages/        Types and helpers shared between client and server
+
+server/
+  src/routes/              auth, avatars, exercises, mediations,
+                           participants, statistics, systemUsers,
+                           upload-stage
+  src/models/              Mongoose models
+  src/middleware/          Auth middleware
+  src/utils/               JWT, fingerprinting, sequence validation
+  src/scripts/             Database seeding
+  upload-stage-from-image/ Python CV/OCR parser
+  statistical-analysis/    R scripts and generated output
+  tests/                   API smoke tests
+```
+
+---
+
+## Running locally
+
+### Prerequisites
+
+- Node.js 18+ and npm
+- MongoDB (local or an Atlas URI)
+- Python 3.13+ with pip
+- Tesseract OCR on PATH
+- R with `Rscript` on PATH
+
+### Setup
+
+```bash
+npm install
+cd server && npm install
+```
+
+Environment:
+
+```bash
+cd server
+cp .env.example .env          # Windows: Copy-Item .env.example .env
+```
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `MONGODB_URI` | yes | Mongo connection string |
+| `JWT_SECRET` | yes | Token signing secret |
+| `PORT` | no | Defaults to 4000 |
+| `GROQ_API_KEY` | no | AI-assisted features |
+| `PYTHON_CMD` | no | Override if Python isn't auto-discovered |
+| `EXPO_PUBLIC_API_BASE_URL` | no | Force the client's API base |
+
+Python parser:
+
+```bash
+cd server/upload-stage-from-image
+python -m venv .venv
+.venv\Scripts\activate         # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+R packages (`ggplot2`, `dplyr`) install automatically via the `ensure:r-packages` pre-hook. Manually:
 
 ```bash
 Rscript -e "install.packages(c('ggplot2','dplyr'), repos='https://cloud.r-project.org')"
 ```
 
-### Python parser dependencies
+### Run
 
-From the project root:
+Backend first, then the client.
 
 ```bash
-cd server/upload-stage-from-image
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS/Linux
-# source .venv/bin/activate
-pip install -r requirements.txt
+# Terminal 1
+cd server && npm run dev       # http://localhost:4000
+
+# Terminal 2
+npm start                      # or: npm run web / android / ios
 ```
 
-## Environment Configuration
+### Commands
 
-Create server environment file:
+| Location | Command | Does |
+|---|---|---|
+| root | `npm start` / `web` / `android` / `ios` | Launch the Expo client |
+| root | `npm run lint` | Lint |
+| root | `npm run reset-project` | Reset local project state |
+| server | `npm run dev` | Dev server with hot reload |
+| server | `npm run build` / `start` | Compile and run |
+| server | `npm run seed` | Seed the database |
+| server | `npm run test:smoke` | API smoke tests |
 
-```bash
-cd server
-# macOS/Linux
-cp .env.example .env
-# Windows PowerShell
-Copy-Item .env.example .env
-```
+## Image parsing
 
-Set at least:
-
-- `MONGODB_URI` - Mongo connection string
-- `JWT_SECRET` - token signing secret
-- `PORT` (optional, default `4000`)
-- `GROQ_API_KEY` (optional, for AI-related features)
-
-Optional parser override:
-
-- `PYTHON_CMD` (for example `python` or `python3`) if your Python executable is not discovered correctly.
-
-Frontend API base URL:
-
-- By default the app resolves API base automatically.
-- You can force it with `EXPO_PUBLIC_API_BASE_URL`.
-
-Example:
+`POST /exercises/upload-from-image` routes uploads through `server/upload-stage-from-image/parse_stage.py`.
 
 ```bash
-EXPO_PUBLIC_API_BASE_URL=http://localhost:4000
-```
+# Parse only
+curl -X POST -F "image=@path/to/stage.png" \
+  http://localhost:4000/exercises/upload-from-image
 
-## Installation
-
-Install dependencies for both app and server:
-
-```bash
-# project root
-npm install
-
-# server
-cd server
-npm install
-```
-
-## How To Run (Development)
-
-Run the backend first, then the Expo client.
-
-### 1) Start backend API
-
-```bash
-cd server
-npm run dev
-```
-
-Expected server URL: `http://localhost:4000`
-
-### 2) Start frontend app
-
-In a new terminal:
-
-```bash
-# from project root
-npm start
-```
-
-You can also use:
-
-```bash
-npm run web
-npm run android
-npm run ios
-```
-
-## Useful Commands
-
-From root:
-
-```bash
-npm run lint
-npm run ensure:r-packages
-npm run reset-project
-```
-
-From `server`:
-
-```bash
-npm run dev
-npm run build
-npm run start
-npm run seed
-npm run test:smoke
-```
-
-## Image Parsing Flow
-
-The upload endpoint uses the Python parser at `server/upload-stage-from-image/parse_stage.py`.
-
-Endpoint:
-
-- `POST /exercises/upload-from-image`
-
-Example (while server is running):
-
-```bash
-curl -X POST -F "image=@path/to/stage.png" http://localhost:4000/exercises/upload-from-image
-```
-
-To persist parsed stage to DB:
-
-```bash
-curl -X POST \
-  -F "image=@path/to/stage.png" \
-  -F "session=4" \
-  -F "step=1" \
+# Parse and persist
+curl -X POST -F "image=@path/to/stage.png" -F "session=4" -F "step=1" \
   "http://localhost:4000/exercises/upload-from-image?save=true"
 ```
 
 ## Troubleshooting
 
-- Parser spawn errors: ensure Python is installed and set `PYTHON_CMD` if needed.
-- OCR issues: ensure Tesseract is installed and accessible from command line.
-- Mongo errors: verify `MONGODB_URI` and network access.
-- R analysis errors: verify `Rscript` command and install `ggplot2`, `dplyr` manually.
+| Symptom | Fix |
+|---|---|
+| Parser spawn errors | Check Python is installed; set `PYTHON_CMD` |
+| OCR failures | Verify Tesseract runs from the command line |
+| Mongo connection errors | Check `MONGODB_URI` and network access |
+| R analysis errors | Verify `Rscript`; install `ggplot2` and `dplyr` manually |
 
-## Notes
+## Further documentation
 
-- `.expo/` is machine-local state and should not be committed.
-- The project includes Expo Router setup, but major app flow is still managed by internal screen state controllers.
+- Backend and API: [`server/README.md`](server/README.md)
+- Python stage parser: [`server/upload-stage-from-image/README.md`](server/upload-stage-from-image/README.md)
 
-## Documentation Map
-
-Use these documents to navigate the codebase quickly:
-
-- Root overview and run instructions: `README.md`
-- Backend/API details: `server/README.md`
-- Python stage parser details: `server/upload-stage-from-image/README.md`
-
-## Codebase Structure (High Level)
-
-- `app/`: Expo Router entry layer and route shell
-- `components/`: UI components and exercise/fidelity flows
-- `controllers/`: screen orchestration and app-level flow control
-- `hooks/`: domain-specific controller hooks
-- `services/`: API client and feature service calls
-- `server/src/routes/`: backend route modules by domain
-- `server/src/models/`: MongoDB models
-- `server/statistical-analysis/`: R scripts and generated analysis outputs
-- `server/upload-stage-from-image/`: Python CV/OCR parser
+`.expo/` is machine-local state and is not committed. The project uses Expo Router, though the main app flow is still driven by internal screen-state controllers.

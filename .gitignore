@@ -190,3 +190,4 @@ debug_output/
 .pytest_cache/
 /scripts/mongoDB-CLI/
 /specs/
+server/server.err
